@@ -1,15 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr" class="h-full bg-gray-50 dark:bg-gray-900">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="ltr" class="h-full bg-gray-50 dark:bg-gray-900">
 
 <head>
-    <script>
-        (function () {
-            if (localStorage.getItem('dir') === 'rtl') document.documentElement.setAttribute('dir', 'rtl');
-        })();
-    </script>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/images/favicon/favicon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ asset('assets/images/favicon/apple-touch-icon.png') }}">
 
     @include('layouts.head-meta')
 
@@ -150,6 +148,12 @@
             @include('layouts.app-header')
             <!-- app header end -->
             <div class="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
+                @if (session('status'))
+                    <x-ui.alert variant="success" class="mb-6 p-4">
+                        <x-svg.check-circle class="size-5" />
+                        <x-ui.alert.description>{{ session('status') }}</x-ui.alert.description>
+                    </x-ui.alert>
+                @endif
                 @yield('content')
             </div>
         </div>

@@ -1,570 +1,225 @@
-# TailAdmin Laravel - Tailwind CSS Free Laravel Dashboard
+# myPolka — Marketplace analytics for sellers
 
-**TailAdmin Laravel** is a modern, production-ready admin dashboard template powered by **Laravel 12**, **Tailwind CSS v4**, **Alpine.js**, and a clean, modular architecture. TailAdmin is one of the most popular Tailwind CSS dashboard now also available for Larvael. It’s designed for building fast, scalable admin panels, CRM dashboards, SaaS backends, and any data-driven application where clarity and performance matter.
-![TailAdmin - Next.js Dashboard Preview](./tailadmin-laravel.png)
+myPolka is a lightweight SaaS dashboard for sellers on Wildberries, Ozon, and Yandex Market.
+It is built on **Laravel 12**, **Blade**, **Tailwind CSS v4**, **Alpine.js**, and **ApexCharts**, using the
+[TailAdmin Laravel](https://github.com/TailAdmin/tailadmin-laravel) free template for the layout, UI
+primitives, dark/light theme store, and chart setup.
 
+## Features
 
-## Quick Links
+- **Guest landing** with product sections, responsive navigation, and a live ApexCharts preview.
+  The preview includes a marketplace donut whose ApexCharts series colors and HTML legend dots are
+  both driven by `config/marketplaces.php`.
+- **Authentication** — sign in, sign up, forgot password, reset password, logout, and login throttling.
+  Auth pages are built with TailAdmin's `x-ui.field` components.
+- **Seller workspace** with TailAdmin sidebar, sticky top header, page breadcrumb, and flash messages.
+  - 30-day revenue, order count, average order value, and units-sold cards with comparisons.
+  - Revenue-by-month area chart and revenue-by-marketplace donut (ApexCharts, theme-aware).
+  - Dashboard shows the latest 10 orders as a compact snapshot (no filters or pagination).
+- **Orders section** at `/orders` with an async table backed by `GET /api/orders`: all sorting,
+  status/marketplace filters, pagination, active-filter chips, skeletons, error + retry state, URL
+  state via `history.pushState`, and a page-size selector (`10`, `30`, `50`, `100`, `500`).
+- **Localization** — English and Russian UI, including auth, landing, dashboard, orders table,
+  validation messages, dates via Carbon, and numbers/currencies via `NumberFormatter`.
+  Use the language switcher in the profile menu or the compact switcher on the landing/auth pages.
+  The choice is stored in the session and a one-year `locale` cookie.
+- **Profile** — edit name, email, store name, and an optional store avatar. Validation is server-side
+  and the form uses `x-ui.field` components.
+- **Demo data** — every new registration gets a realistic demo workspace; the seeder additionally
+  creates a demo account.
+- **myPolka branding** — full SVG logos for light/dark themes, an icon mark, SVG/ICO favicons and an
+  Apple touch icon in `public/`. Brand colors and marketplace accents live in config and CSS tokens.
+- **Dark / light theme** on the landing page, auth pages, dashboard, and profile. The preference is
+  remembered in `localStorage`.
+- **Docker / Laravel Sail** with MySQL, Redis, and Mailpit; Vite is configured for access from the host.
 
-* [✨ Get TailAdmin Laravel](https://tailadmin.com/laravel)
-* [📄 Documentation](https://tailadmin.com/docs)
-* [⬇️ Download](https://tailadmin.com/download)
-* [🌐 Live Demo](https://laravel-demo.tailadmin.com)
+## Pages
 
-Here’s a tighter, more search-friendly version that highlights value and avoids fluff while keeping your structure intact.
+| URL | Access | Description |
+| --- | --- | --- |
+| `/` | Guest | Landing page |
+| `/login` | Guest | Sign in |
+| `/register` | Guest | Create seller account |
+| `/forgot-password` | Guest | Request a password reset link |
+| `/reset-password/{token}` | Guest | Choose a new password |
+| `/dashboard` | Auth | Seller dashboard + latest 10 orders |
+| `/orders` | Auth | Full orders section: sort, filters, pagination and page-size |
+| `/profile` | Auth | Seller profile |
+| `/api/orders` | Auth (JSON) | Seller orders: `sort`, `dir`, `page`, `per_page`, `status`, `marketplace` |
+| `/locale/{locale}` | Guest/Auth | Switch UI language (`en` or `ru`) |
 
-## ✨ Key Features
+Legacy TailAdmin URLs `/signin` and `/signup` redirect to `/login` and `/register`.
 
-* 🚀 **Laravel 12 Core** - Built on the latest Laravel release with improved routing, security, and Blade templating
-* 🎨 **Tailwind CSS v4** - Utility-first styling for rapid, consistent UI development
-* ⚡ **Alpine.js Interactivity** - Lightweight reactivity without a heavy JavaScript framework
-* 📦 **Vite Build System** - Fast dev server, instant HMR, and optimized production builds
-* 📱 **Fully Responsive Layouts** - Smooth, mobile-first design that adapts across all screen sizes
-* 🌙 **Built-in Dark Mode** - Ready-to-use modern dark theme for better usability and aesthetics
-* 📊 **Advanced UI Components** - Charts, data tables, forms, calendars, modals, and reusable blocks for complex dashboards
-* 🎯 **Production-Ready Dashboard UI** - Clean, modern interface crafted for real apps, not placeholder demos
+The orders API accepts only whitelisted values:
 
-### Other Versions
+- `sort`: `date`, `number`, `marketplace`, `total`, `status`
+- `dir`: `asc`, `desc`
+- `page`: positive integer (pages past the end are clamped to the last page)
+- `per_page`: `10`, `30`, `50`, `100`, `500` (default `10`)
+- `status`: `processing`, `shipped`, `delivered`, `cancelled`, `returned`
+- `marketplace`: `wildberries`, `ozon`, `yandex_market`
 
-- [Next.js Version](https://github.com/TailAdmin/free-nextjs-admin-dashboard)
-- [React.js Version](https://github.com/TailAdmin/free-react-tailwind-admin-dashboard)
-- [Vue.js Version](https://github.com/TailAdmin/vue-tailwind-admin-dashboard)
-- [Angular Version](https://github.com/TailAdmin/free-angular-tailwind-dashboard)
-- [Laravel Version](https://github.com/TailAdmin/tailadmin-laravel)
+## Demo account
 
-## 📋 Requirements
-To set up TailAdmin Laravel, make sure your environment includes:
-
-* **PHP 8.2+**
-* **Composer** (PHP dependency manager)
-* **Node.js 18+** and **npm** (for compiling frontend assets)
-* **Database** - Works with SQLite (default), MySQL, or PostgreSQL
-
-### Tailwind CSS Laravel Dashboard
-
-TailAdmin delivers a refined Tailwind CSS Laravel Dashboard experience, combining Laravel’s robust backend with Tailwind’s flexible utility classes. The result is a clean, fast, and customizable dashboard that helps developers build modern admin interfaces without the usual front-end complexity. It’s ideal for teams looking for a Tailwind-powered Laravel starter that stays lightweight and easy to scale.
-
-### Laravel Admin Dashboard
-
-If you’re searching for a dependable Laravel Admin Dashboard template that’s easy to set up and ready for production, TailAdmin fits the job. It offers a polished UI, reusable components, optimized performance, and all the essentials needed to launch dashboards, CRM systems, and internal tools quickly. It gives developers a solid foundation, so projects move faster with fewer decisions to worry about.
-
-### Check Your Environment
-
-Verify your installations:
-
-```bash
-php -v
-composer -V
-node -v
-npm -v
+```text
+Email:    demo@mypolka.test
+Password: password
 ```
 
-## 🐳 Docker & Laravel Sail Setup (Official)
+New registrations also receive deterministic demo orders, so the dashboard is populated immediately.
 
-TailAdmin Laravel includes pre-configured, official support for **Docker** powered by **Laravel Sail** (PHP 8.4, MySQL 8.0, Redis, and Mailpit).
+## Localization
 
-### Prerequisites
-Make sure [Docker Desktop](https://www.docker.com/products/docker-desktop/) is installed and running on your machine.
+Application strings live in:
 
-### Quick Start with Docker & Sail
+- `lang/en/mypolka.php` and `lang/ru/mypolka.php` — all product copy
+- `lang/{en,ru}/auth.php`, `passwords.php`, `validation.php`, `pagination.php` — framework messages
+- `lang/en.json` — TailAdmin template strings that are not part of the product copy
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/TailAdmin/tailadmin-laravel.git
-   cd tailadmin-laravel
-   ```
+Supported locales are defined in `config/app.php` under `available_locales`. `SetLocale` middleware
+reads the locale from the session, then the `locale` cookie, then the application default, and syncs
+PHP, Carbon, and `NumberFormatter` to it. `config/marketplaces.php` holds marketplace labels, brand
+colors, and Tailwind dot classes; the same colors are mirrored as CSS variables in
+`resources/css/app.css`.
 
-2. **Configure environment:**
-   ```bash
-   cp .env.example .env
-   ```
-   In your `.env` file, ensure container networking is set:
-   ```env
-   DB_HOST=mysql
-   DB_USERNAME=sail
-   DB_PASSWORD=password
-   REDIS_HOST=redis
-   ```
+## Tech stack
 
-3. **Install Composer dependencies (if PHP is not installed locally):**
-   ```bash
-   docker run --rm \
-       -u "$(id -u):$(id -g)" \
-       -v "$(pwd):/var/www/html" \
-       -w /var/www/html \
-       laravelsail/php84-composer:latest \
-       composer install --ignore-platform-reqs
-   ```
-   *(Or simply run `composer install` if you have PHP and Composer locally).*
+- Laravel 12 (PHP 8.4)
+- MySQL 8.0, Redis, Mailpit
+- Laravel Sail / Docker Compose
+- Blade + Alpine.js (no React/Vue/Livewire)
+- Tailwind CSS v4 via `@tailwindcss/vite`
+- ApexCharts (already bundled by TailAdmin)
+- Vite 7
 
-4. **Start Docker containers:**
-   ```bash
-   ./vendor/bin/sail up -d
-   ```
+## Getting started (Docker / Sail)
 
-5. **Generate application key & run migrations:**
-   ```bash
-   ./vendor/bin/sail artisan key:generate
-   ./vendor/bin/sail artisan migrate
-   ```
-
-6. **Install frontend dependencies & start Vite dev server:**
-   ```bash
-   ./vendor/bin/sail npm install
-   ./vendor/bin/sail npm run dev
-   ```
-
-7. **Access the application:**
-   - **TailAdmin Dashboard:** [http://localhost](http://localhost) (or [http://localhost:8000](http://localhost:8000) if `APP_PORT=8000`)
-   - **Vite Dev Server:** [http://localhost:5173](http://localhost:5173) (auto-proxied with HMR)
-   - **Mailpit Web UI:** [http://localhost:8025](http://localhost:8025)
-
-### Convenient Sail Shell Alias
-To avoid typing `./vendor/bin/sail` repeatedly, add an alias to your shell profile (`~/.zshrc` or `~/.bashrc`):
-```bash
-alias sail='[ -f sail ] && sh sail || sh vendor/bin/sail'
-```
-Now you can run:
-```bash
-sail up -d
-sail artisan migrate
-sail npm run dev
-sail down
-```
-
-### Container Networking & Vite Architecture
-- **Vite Dev Server (Port 5173)**: Pre-configured in `vite.config.js` with `server.host: "0.0.0.0"` and `server.hmr.host: "localhost"`. This ensures the host browser can access assets directly without `ERR_EMPTY_RESPONSE` connection errors.
-- **Volume File Watcher**: File polling (`usePolling: true`) is enabled in `vite.config.js` to guarantee instant hot reload when editing code on macOS, Windows, or Linux host filesystems.
-- **Container Database Host**: Inside the Docker bridge network, services communicate via container names. Set `DB_HOST=mysql` and `REDIS_HOST=redis` inside Docker.
-- **Tailwind CSS v4**: Seamlessly compiled inside containers via `@tailwindcss/vite` without legacy v3 config conflicts.
-
----
-
-## 🚀 Quick Start Installation (Local / Native)
-
-### Step 1: Clone the Repository
-
-```bash
-git clone https://github.com/TailAdmin/tailadmin-laravel.git
-cd tailadmin-laravel
-```
-
-### Step 2: Install PHP Dependencies
-
-```bash
-composer install
-```
-
-This command will install all Laravel dependencies defined in `composer.json`.
-
-### Step 3: Install Node.js Dependencies
-
-```bash
-npm install
-```
-
-Or if you prefer yarn or pnpm:
-
-```bash
-# Using yarn
-yarn install
-
-# Using pnpm
-pnpm install
-```
-
-### Step 4: Environment Configuration
-
-Copy the example environment file:
+Prerequisites: Docker with Compose, and Composer (or use the container command below).
+Node 22+ is only needed if you want to run Vite on the host instead of inside Sail.
 
 ```bash
 cp .env.example .env
+
+# Install PHP dependencies if vendor/ is missing (uses PHP 8.4 even if your host PHP is different).
+docker run --rm -u "$(id -u):$(id -g)" \
+    -v "$(pwd):/var/www/html" -w /var/www/html \
+    laravelsail/php84-composer:latest composer install --ignore-platform-reqs
+
+./vendor/bin/sail up -d
+./vendor/bin/sail artisan key:generate   # only if APP_KEY is empty
+./vendor/bin/sail artisan migrate --seed
+./vendor/bin/sail artisan storage:link
 ```
 
-**For Windows users:**
-
-```bash
-copy .env.example .env
-```
-
-**Or create it programmatically:**
-
-```bash
-php -r "file_exists('.env') || copy('.env.example', '.env');"
-```
-
-### Step 5: Generate Application Key
-
-```bash
-php artisan key:generate
-```
-
-This creates a unique encryption key for your application.
-
-### Step 6: Configure Database
-
-#### Option A: SQLite (default)
-
-`.env.example` already sets `DB_CONNECTION=sqlite`, so no credentials are needed. Create the database file and run the migrations:
-
-```bash
-touch database/database.sqlite
-php artisan migrate
-```
-
-> **Using MySQL?** No code changes are needed. Only update the `DB_*` values in your `.env` file (set `DB_CONNECTION=mysql` and your credentials), then run `php artisan migrate`.
-
-#### Option B: Using MySQL/PostgreSQL
-
-Update your `.env` file with your database credentials:
+The database settings in `.env.example` already match the Sail MySQL service:
 
 ```env
 DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
+DB_HOST=mysql
 DB_PORT=3306
-DB_DATABASE=tailadmin_db
-DB_USERNAME=your_username
-DB_PASSWORD=your_password
+DB_DATABASE=marketplace_analytics
+DB_USERNAME=sail
+DB_PASSWORD=password
 ```
 
-Create the database:
+Then build the frontend:
 
 ```bash
-# MySQL
-mysql -u root -p -e "CREATE DATABASE tailadmin_db;"
-
-# PostgreSQL
-createdb tailadmin_db
-```
-
-Run migrations:
-
-```bash
-php artisan migrate
-```
-
-### Step 7: (Optional) Seed the Database
-
-If you want sample data:
-
-```bash
-php artisan db:seed
-```
-
-### Step 8: Storage Link
-
-Create a symbolic link for file storage:
-
-```bash
-php artisan storage:link
-```
-
-## 🏃 Running the Application
-
-### Development Mode (Recommended)
-
-The easiest way to start development is using the built-in script:
-
-```bash
-composer run dev
-```
-
-This single command starts:
-- ✅ Laravel development server (http://localhost:8000)
-- ✅ Vite dev server for hot module reloading
-- ✅ Queue worker for background jobs
-- ✅ Log monitoring
-
-**Access your application at:** [http://localhost:8000](http://localhost:8000)
-
-### Manual Development Setup
-
-If you prefer to run services individually in separate terminal windows:
-
-**Terminal 1 - Laravel Server:**
-```bash
-php artisan serve
-```
-
-**Terminal 2 - Frontend Assets:**
-```bash
-npm run dev
-```
-
-### Building for Production
-
-#### Build Frontend Assets
-
-```bash
-npm run build
-```
-
-#### Optimize Laravel
-
-```bash
-# Clear and cache configuration
-php artisan config:cache
-
-# Cache routes
-php artisan route:cache
-
-# Cache views
-php artisan view:cache
-
-# Optimize autoloader
-composer install --optimize-autoloader --no-dev
-```
-
-#### Production Environment
-
-Update your `.env` for production:
-
-```env
-APP_ENV=production
-APP_DEBUG=false
-APP_URL=https://yourdomain.com
-```
-
-
-## 🧪 Testing
-
-Run the test suite using Pest:
-
-```bash
-composer run test
-```
-
-Or manually:
-
-```bash
-php artisan test
-```
-
-Run with coverage:
-
-```bash
-php artisan test --coverage
-```
-
-Run specific tests:
-
-```bash
-php artisan test --filter=ExampleTest
-```
-
-## 📜 Available Commands
-
-### Composer Scripts
-
-```bash
-# Start development environment
-composer run dev
-
-# Run tests
-composer run test
-
-# Code formatting (if configured)
-composer run format
-
-# Static analysis (if configured)
-composer run analyze
-```
-
-### NPM Scripts
-
-```bash
-# Start Vite dev server
-npm run dev
-
-# Build for production
-npm run build
-
-# Preview production build
-npm run preview
-
-# Lint JavaScript/TypeScript
-npm run lint
-
-# Format code
-npm run format
-```
-
-### Artisan Commands
-
-```bash
-# Start development server
-php artisan serve
-
-# Run migrations
-php artisan migrate
-
-# Rollback migrations
-php artisan migrate:rollback
-
-# Fresh migrations with seeding
-php artisan migrate:fresh --seed
-
-# Generate application key
-php artisan key:generate
-
-# Clear all caches
-php artisan optimize:clear
-
-# Cache everything for production
-php artisan optimize
-
-# Create symbolic link for storage
-php artisan storage:link
-
-# Start queue worker
-php artisan queue:work
-
-# List all routes
-php artisan route:list
-
-# Create a new controller
-php artisan make:controller YourController
-
-# Create a new model
-php artisan make:model YourModel -m
-
-# Create a new migration
-php artisan make:migration create_your_table
-```
-
-## 📁 Project Structure
-
-```
-tailadmin-laravel/
-├── app/                    # Application logic
-│   ├── Http/              # Controllers, Middleware, Requests
-│   ├── Models/            # Eloquent models
-│   └── Providers/         # Service providers
-├── bootstrap/             # Framework bootstrap files
-├── config/                # Configuration files
-├── database/              # Migrations, seeders, factories
-│   ├── migrations/
-│   ├── seeders/
-│   └── factories/
-├── public/                # Public assets (entry point)
-│   ├── build/            # Compiled assets (generated)
-│   └── index.php         # Application entry point
-├── resources/             # Views and raw assets
-│   ├── css/              # Stylesheets (Tailwind)
-│   ├── js/               # JavaScript files (Alpine.js)
-│   └── views/            # Blade templates
-├── routes/                # Route definitions
-│   ├── web.php           # Web routes
-│   └── console.php       # Console routes
-├── storage/               # Logs, cache, uploads
-│   ├── app/
-│   ├── framework/
-│   └── logs/
-├── tests/                 # Pest test files
-│   ├── Feature/
-│   └── Unit/
-├── docker-compose.yml     # Docker & Laravel Sail configuration
-├── .env.example           # Example environment file
-├── artisan                # Artisan CLI
-├── composer.json          # PHP dependencies
-├── package.json           # Node dependencies
-├── vite.config.js         # Vite configuration with container networking
-└── resources/css/app.css  # Tailwind CSS v4 configuration (@theme)
-```
-
-## 🐛 Troubleshooting
-
-### Common Issues
-
-#### "Class not found" errors
-```bash
-composer dump-autoload
-```
-
-#### Permission errors on storage/bootstrap/cache
-```bash
-chmod -R 775 storage bootstrap/cache
-```
-
-#### NPM build errors
-```bash
-rm -rf node_modules package-lock.json
 npm install
+npm run build
 ```
 
-#### Clear all caches
+or start the Vite dev server, which is reachable from the host on port **5173**:
+
 ```bash
-php artisan optimize:clear
+npm run dev                 # from the host
+# or
+./vendor/bin/sail npm install
+./vendor/bin/sail npm run dev
 ```
 
-#### Database connection errors
-- Check `.env` database credentials
-- Ensure database server is running
-- Verify database exists
+Open [http://localhost](http://localhost). Mailpit is available at
+[http://localhost:8025](http://localhost:8025).
 
-## 🔄 Update Log
+If you use a fresh clone and `vendor/` already exists, `./vendor/bin/sail up -d` is enough to start
+the containers (after `.env` is present). `docker compose up -d` works as well once the Sail binary
+and environment are in place.
 
-### Version 1.3.1 - [November 17, 2026]
+## Environment notes
 
-- **RTL Improvements**: Improved RTL support for alerts, buttons, dropdown menus, and charts.
-- **Fixes**: Hid the native arrow on phone number country selects.
+- `APP_NAME=myPolka`; the mail sender defaults to `noreply@mypolka.test`.
+- `DB_HOST=mysql` (container service name, not `127.0.0.1`).
+- Ports published to the host by `docker-compose.yml`: app `80`, Vite `5173`, MySQL `3306`,
+  Redis `6379`, Mailpit `1025` and `8025`.
+- `WWWUSER` / `WWWGROUP` can be adjusted in `.env` if your host user differs.
+- Session and cache use the `file` stores in `.env`; the default `database` stores also work after
+  migrations.
+- Uploaded avatars are stored on the `public` disk (`storage/app/public/avatars`). Run
+  `sail artisan storage:link` once after cloning.
 
-### Version 1.3.0 - [October 28, 2026]
+## Tests
 
-#### Major Updates & Enhancements
+```bash
+./vendor/bin/sail artisan test
+```
 
-- **Design System Refresh**: Refactored UI components as Blade components with Alpine.js, including dropdown menus, selects, sidebars, dialogs, tooltips, and more. Updated components are organized in `resources/views/components/ui`.
-- **Updated Pages**: Refreshed and updated all pages for improved consistency, usability, and design.
-- **Improve Project Structure**: Reorganized components by feature for better maintainability and scalability.
-- **RTL Improvements**: Enhanced right-to-left (RTL) layout support and fixed related styling and alignment issues.
-- **Dependencies**: Added `tw-animate-css` and a PHP `TwMerge` helper (`app/Support/TwMerge.php`) to support the updated UI system and styling workflow.
-- **Page Metadata**: Added unique page titles and meta descriptions for every route in `config/page-meta.php`.
-- **Modular Blade Partials**: Decoupled page templates into reusable Blade partials under `resources/views/components/main`, grouped by feature.
-- **Charts**: Modularized ApexCharts with a dedicated JavaScript module per chart in `resources/js/components/chart`.
-- **Animations & Dark Mode Fixes**: The mobile sidebar now slides in with a fading overlay, and verification code inputs have a proper dark mode background.
-- **Assets**: Moved static images to `public/assets/images` and added the `/images` page route.
-- **Cleanup**: Removed unused class components, Blade partials, JavaScript modules and images, and refreshed `AGENTS.md` with common agent workflows and verification commands.
-- **Database**: The default database changed from MySQL to SQLite (`DB_CONNECTION=sqlite` in `.env.example`), so no database server is needed to get started. To use MySQL instead, only update the `DB_*` values in your `.env` file; no code changes are required.
+The suite uses Laravel's testing environment with in-memory SQLite (as configured in `phpunit.xml`),
+so it does not touch the MySQL database. It covers registration, login/logout, password reset,
+dashboard metrics/charts + latest-10 snapshot, the dedicated orders page and page-size selector,
+localization (session/cookie switching and Russian copy), marketplace color consistency, the orders
+JSON API (whitelist validation, sorting, filters, pagination, page sizes, tenant isolation), and
+profile updates including avatar upload/removal.
 
-### Version 1.2.0 - [September 13, 2026]
+## Project structure (highlights)
 
-- **Dependency updates**: FullCalendar upgraded to v7 and ApexCharts / Swiper bumped to latest versions.
-- **RTL layout support**: Added right-to-left (RTL) direction support with automatic layout flipping and toggle.
-- **Language / RTL switcher**: Added switcher in user dropdown with persistent direction state in `localStorage`.
-- **Keyboard & dropdown improvements**: Enhanced dropdown behavior and click-outside handling.
-- **Tailwind CSS v4 optimizations**: Applied CSS logical properties across sidebar, tables, header, and components.
+```text
+app/
+├── Http/Controllers/Api/OrderController.php  # async orders endpoint
+├── Http/Controllers/Auth/                    # session auth + password reset controllers
+├── Http/Controllers/DashboardController.php
+├── Http/Controllers/LocaleController.php
+├── Http/Controllers/OrdersController.php
+├── Http/Controllers/ProfileController.php
+├── Http/Middleware/SetLocale.php
+├── Http/Requests/                            # auth, profile, and OrderIndexRequest validation
+├── Models/                                   # User, Seller, Order, OrderItem
+├── Services/DemoDataService.php              # deterministic demo workspace generator
+└── Support/Format.php                        # locale-aware number/currency/date formatting
 
-### [1.1.2] - 2026-09-02
+config/
+├── app.php                                   # available_locales
+├── marketplaces.php                          # labels, brand colors, dot classes
+└── page-meta.php
 
-- **Dependency updates**: FullCalendar upgraded to v7 and ApexCharts / Swiper bumped to latest versions.
-- **RTL layout support**: Added right-to-left (RTL) direction support with automatic layout flipping and toggle.
-- **Language / RTL switcher**: Added switcher in user dropdown with persistent direction state in `localStorage`.
-- **Keyboard & dropdown improvements**: Enhanced dropdown behavior and click-outside handling.
-- **Tailwind CSS v4 optimizations**: Applied CSS logical properties across sidebar, tables, header, and components.
+lang/
+├── en/ and ru/                               # mypolka, auth, passwords, validation, pagination
+└── en.json                                   # TailAdmin template strings
 
+resources/views/
+├── pages/landing.blade.php
+├── pages/auth/                               # signin, signup, forgot-password, reset-password
+├── pages/dashboard.blade.php
+├── pages/orders.blade.php
+├── pages/profile.blade.php
+├── components/locale-switcher.blade.php
+├── components/brand/                         # myPolka logo + mark
+└── components/main/
+    ├── auth/shell.blade.php
+    ├── landing/hero-preview.blade.php
+    └── dashboard/seller/                     # metrics, charts, recent-orders and async orders table
 
-### [2026-05-23]
+resources/js/components/
+├── chart/dashboard/landing-revenue.js
+├── chart/dashboard/seller-revenue.js
+├── chart/dashboard/seller-marketplaces.js
+└── orders-table.js                           # Alpine async Orders table
 
-- Added **AI Settings** page to configure models, keys, and token limits.
-- Added **Maps** page with MapLibre GL, Leaflet, and iframe styles.
-- Added **Vector Maps** page powered by AmCharts 5 geodata (World & USA).
-- Added **Radar Charts** page with 3 unique formats.
-- Added **Radial Progress Charts** page featuring 4 custom layout templates.
-- Introduced new **Bar Charts Five & Six** and **Pie Charts Four & Five**.
+public/assets/images/
+├── logo/                                     # myPolka SVG logos
+└── favicon/                                  # SVG, PNG, Apple touch icon
+```
 
-### [April 28, 2026]
-- Added **AI Dashboard** with token usage and revenue tracking.
-- Added **Sales Dashboard** with retention and multi-channel analytics.
-- Added **Finance Dashboard** with cashflow and balance management.
-- Introduced **6 New Layout variations** for improved UI flexibility.
-- Integrated **Advanced Data Visualization** with 7+ new chart types.
+## Credits
 
-### [2026-03-15]
-- Fixed PHP 8.5 deprecation warning
-
-### [2025-12-29]
-- Added Date Picker in Statistics Chart
-
-## License
-
-Refer to our [LICENSE](https://tailadmin.com/license) page for more information.
+Based on the free [TailAdmin Laravel](https://github.com/TailAdmin/tailadmin-laravel) template.
+Keep the original `LICENSE` in mind when reusing the template.

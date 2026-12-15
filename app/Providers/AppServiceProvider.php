@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -26,22 +28,38 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        // Blade Component Aliases for main feature modules
-        Blade::anonymousComponentPath(resource_path('views/components/main/dashboard'), 'dashboard');
-        Blade::anonymousComponentPath(resource_path('views/components/main/dashboard/finance'), 'finance');
-        Blade::anonymousComponentPath(resource_path('views/components/main/dashboard/hr'), 'hr');
-        Blade::anonymousComponentPath(resource_path('views/components/main/dashboard/logistics'), 'logistics');
-        Blade::anonymousComponentPath(resource_path('views/components/main/dashboard/sales'), 'sales');
-        Blade::anonymousComponentPath(resource_path('views/components/main/dashboard/ai'), 'ai-dashboard');
-        Blade::anonymousComponentPath(resource_path('views/components/main/ai-assistant'), 'ai');
-        Blade::anonymousComponentPath(resource_path('views/components/main/e-commerce'), 'ecommerce');
-        Blade::anonymousComponentPath(resource_path('views/components/main/forms'), 'form');
-        Blade::anonymousComponentPath(resource_path('views/components/main/profile'), 'profile');
-        Blade::anonymousComponentPath(resource_path('views/components/main/tables'), 'tables');
-        Blade::anonymousComponentPath(resource_path('views/components/main/task'), 'task');
-        Blade::anonymousComponentPath(resource_path('views/components/main/pages/faq'), 'faq');
-        Blade::anonymousComponentPath(resource_path('views/components/main/pages/file-manager'), 'file-manager');
-        Blade::anonymousComponentPath(resource_path('views/components/main/pages/pricing-tables'), 'pricing');
-        Blade::anonymousComponentPath(resource_path('views/components/main/pages/integrations'), 'integration');
+        // Where Laravel should send guests and already-authenticated users.
+        Authenticate::redirectUsing(fn () => route('login'));
+        RedirectIfAuthenticated::redirectUsing(fn () => route('dashboard'));
+
+        // Blade component aliases for the feature modules shipped with this template.
+        // Some upstream aliases point at Pro-only directories, so only register
+        // paths that actually exist in this installation.
+        $componentPaths = [
+            'dashboard' => 'main/dashboard',
+            'finance' => 'main/dashboard/finance',
+            'hr' => 'main/dashboard/hr',
+            'logistics' => 'main/dashboard/logistics',
+            'sales' => 'main/dashboard/sales',
+            'ai-dashboard' => 'main/dashboard/ai',
+            'ai' => 'main/ai-assistant',
+            'ecommerce' => 'main/e-commerce',
+            'form' => 'main/forms',
+            'profile' => 'main/profile',
+            'tables' => 'main/tables',
+            'task' => 'main/task',
+            'faq' => 'main/pages/faq',
+            'file-manager' => 'main/pages/file-manager',
+            'pricing' => 'main/pages/pricing-tables',
+            'integration' => 'main/pages/integrations',
+        ];
+
+        foreach ($componentPaths as $alias => $relativePath) {
+            $path = resource_path('views/components/'.$relativePath);
+
+            if (is_dir($path)) {
+                Blade::anonymousComponentPath($path, $alias);
+            }
+        }
     }
 }

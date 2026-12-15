@@ -57,13 +57,15 @@
     @mouseenter="if (!$store.sidebar.isExpanded) $store.sidebar.setHovered(true)"
     @mouseleave="$store.sidebar.setHovered(false)">
     <!-- Logo Section -->
-    <div class="py-8 flex items-center gap-2" :class="(!$store.sidebar.isExpanded && !$store.sidebar.isHovered && !$store.sidebar.isMobileOpen) ? 'justify-center' : 'justify-between'">
-        <a href="/">
-            <div class="hidden [.sidebar-expanded_&]:block">
-                <img class="dark:hidden" src="/assets/images/logo/logo.svg" alt="Logo" width="150" height="40" />
-                <img class="hidden dark:block" src="/assets/images/logo/logo-dark.svg" alt="Logo" width="150" height="40" />
-            </div>
-            <img class="block [.sidebar-expanded_&]:hidden" src="/assets/images/logo/logo-icon.svg" alt="Logo" width="32" height="32" />
+    <div class="flex items-center gap-2 py-8" :class="(!$store.sidebar.isExpanded && !$store.sidebar.isHovered && !$store.sidebar.isMobileOpen) ? 'justify-center' : 'justify-start'">
+        <a href="{{ route('home') }}" class="hidden items-center [.sidebar-expanded_&]:flex">
+            <img src="{{ asset('assets/images/logo/mypolka-logo.svg') }}" alt="{{ config('app.name', 'myPolka') }}"
+                class="h-9 w-auto dark:hidden" />
+            <img src="{{ asset('assets/images/logo/mypolka-logo-dark.svg') }}" alt="{{ config('app.name', 'myPolka') }}"
+                class="hidden h-9 w-auto dark:block" />
+        </a>
+        <a href="{{ route('home') }}" class="flex [.sidebar-expanded_&]:hidden" aria-label="{{ config('app.name', 'myPolka') }}">
+            <x-brand.mark />
         </a>
     </div>
 
@@ -119,7 +121,7 @@
                                                         :class="isActive('{{ $item['path'] ?? '' }}') ?
                                                             'menu-dropdown-badge menu-dropdown-badge-active' :
                                                             'menu-dropdown-badge menu-dropdown-badge-inactive'">
-                                                        {{ __('new') }}
+                                                        {{ __('mypolka.common.new') }}
                                                     </span>
                                                 @endif
                                             </span>
@@ -146,7 +148,7 @@
                                                                         :class="isActive('{{ $subItem['path'] }}') ?
                                                                             'menu-dropdown-badge menu-dropdown-badge-active' :
                                                                             'menu-dropdown-badge menu-dropdown-badge-inactive'">
-                                                                        {{ __('new') }}
+                                                                        {{ __('mypolka.common.new') }}
                                                                     </span>
                                                                 @endif
                                                                 @if (!empty($subItem['pro']))
@@ -154,7 +156,7 @@
                                                                         :class="isActive('{{ $subItem['path'] }}') ?
                                                                             'menu-dropdown-badge-pro menu-dropdown-badge-pro-active' :
                                                                             'menu-dropdown-badge-pro menu-dropdown-badge-pro-inactive'">
-                                                                        {{ __('pro') }}
+                                                                        {{ __('mypolka.common.pro') }}
                                                                     </span>
                                                                 @endif
                                                             </span>
@@ -189,7 +191,7 @@
                                                 @if (!empty($item['new']))
                                                     <span
                                                         class="ltr:ml-2 rtl:mr-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-brand-500 text-white">
-                                                        {{ __('new') }}
+                                                        {{ __('mypolka.common.new') }}
                                                     </span>
                                                 @endif
                                             </span>
@@ -202,11 +204,6 @@
                 @endforeach
             </div>
         </nav>
-
-        <!-- Sidebar Widget -->
-        <div x-data x-show="$store.sidebar.isExpanded || $store.sidebar.isHovered || $store.sidebar.isMobileOpen" x-transition class="mt-auto">
-            @include('layouts.sidebar-widget')
-        </div>
 
     </div>
 </aside>

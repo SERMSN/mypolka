@@ -9,6 +9,7 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 @source '../../app/Support/**/*.php';
+@source '../../config/*.php';
 
 
 @custom-variant dark (&:is(.dark *));
@@ -73,6 +74,11 @@
   --color-brand-800: #252dae;
   --color-brand-900: #262e89;
   --color-brand-950: #161950;
+
+  /* Marketplace brand colors (mirrored in config/marketplaces.php). */
+  --color-marketplace-wildberries: #CB11AB;
+  --color-marketplace-ozon: #005BFF;
+  --color-marketplace-yandex-market: #FFCC00;
 
   --color-blue-light-25: #f5fbff;
   --color-blue-light-50: #f0f9ff;

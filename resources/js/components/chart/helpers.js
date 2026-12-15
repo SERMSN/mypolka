@@ -7,6 +7,23 @@ export const isDark = () => document.documentElement.classList.contains('dark');
 /** Reads the JSON config rendered on the chart element (`data-config`). */
 export const readConfig = (el) => JSON.parse(el.dataset.config || '{}');
 
+/** Locale-aware ruble formatting shared by charts and their tooltips. */
+export const currencyFormatter = (locale) =>
+    new Intl.NumberFormat(locale || undefined, {
+        style: 'currency',
+        currency: 'RUB',
+        maximumFractionDigits: 0,
+    });
+
+/** Compact currency formatter for chart axis labels. */
+export const compactCurrencyFormatter = (locale) =>
+    new Intl.NumberFormat(locale || undefined, {
+        style: 'currency',
+        currency: 'RUB',
+        notation: 'compact',
+        maximumFractionDigits: 1,
+    });
+
 /**
  * Renders an ApexCharts instance and rebuilds its options when the light / dark theme is toggled.
  * `build(dark)` must return the full options object.

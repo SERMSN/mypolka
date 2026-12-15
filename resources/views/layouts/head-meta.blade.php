@@ -1,7 +1,12 @@
 @php
     $pageMeta = config('page-meta.' . str_replace('.', '\.', '/' . trim(request()->path(), '/')));
-    $metaTitle = $pageMeta['title'] ?? 'Laravel ' . ($title ?? 'Dashboard') . ' | TailAdmin - Laravel Dashboard Template';
-    $metaDescription = $pageMeta['description'] ?? 'This is Laravel ' . ($title ?? 'Dashboard') . ' page for TailAdmin - Laravel Tailwind CSS Admin Dashboard Template';
+    $appName = config('app.name', 'myPolka');
+    $metaTitle = isset($pageMeta['title'])
+        ? __($pageMeta['title'])
+        : ($title ?? $appName);
+    $metaDescription = isset($pageMeta['description'])
+        ? __($pageMeta['description'])
+        : __('mypolka.meta.default.description');
 @endphp
 <title>{{ $metaTitle }}</title>
 <meta name="description" content="{{ $metaDescription }}">
