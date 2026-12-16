@@ -25,6 +25,18 @@ return [
         'title' => 'mypolka.meta.orders.title',
         'description' => 'mypolka.meta.orders.description',
     ],
+    '/products' => [
+        'title' => 'mypolka.meta.products.title',
+        'description' => 'mypolka.meta.products.description',
+    ],
+    '/stocks' => [
+        'title' => 'mypolka.meta.stocks.title',
+        'description' => 'mypolka.meta.stocks.description',
+    ],
+    '/finance' => [
+        'title' => 'mypolka.meta.finance.title',
+        'description' => 'mypolka.meta.finance.description',
+    ],
     '/profile' => [
         'title' => 'mypolka.meta.profile.title',
         'description' => 'mypolka.meta.profile.description',

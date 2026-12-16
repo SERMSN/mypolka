@@ -20,6 +20,15 @@
             display: none !important;
         }
     </style>
+    @php
+        $cabinetFilterConfig = [
+            'marketplaces' => array_keys(config('marketplaces', [])),
+            'periods' => \App\Support\Cabinet\CabinetPeriod::values(),
+            'defaultMarketplace' => 'all',
+            'defaultPeriod' => \App\Support\Cabinet\CabinetPeriod::DEFAULT_VALUE,
+            'storageKey' => 'mypolka.cabinetFilter.'.(auth()->id() ?? 'guest'),
+        ];
+    @endphp
     <!-- Theme Store -->
     <script>
         document.addEventListener('alpine:init', () => {
@@ -114,6 +123,125 @@
                         this.isHovered = val;
                     }
                 }
+            });
+
+            Alpine.store('cabinetFilter', {
+                config: @json($cabinetFilterConfig),
+                marketplace: 'all',
+                period: 'month',
+
+                init() {
+                    const params = new URLSearchParams(window.location.search);
+                    const stored = this.readStorage();
+                    const marketplaceCandidates = [
+                        params.get('marketplace'),
+                        stored.marketplace,
+                        this.config.defaultMarketplace,
+                    ];
+                    const periodCandidates = [
+                        params.get('period'),
+                        stored.period,
+                        this.config.defaultPeriod,
+                    ];
+
+                    this.marketplace = marketplaceCandidates.find(
+                        (value) => value === 'all' || this.config.marketplaces.includes(value),
+                    ) ?? this.config.defaultMarketplace;
+                    this.period = periodCandidates.find(
+                        (value) => this.config.periods.includes(value),
+                    ) ?? this.config.defaultPeriod;
+
+                    this.persist();
+                    this.syncUrl();
+                },
+
+                readStorage() {
+                    try {
+                        return JSON.parse(localStorage.getItem(this.config.storageKey) || '{}') || {};
+                    } catch {
+                        return {};
+                    }
+                },
+
+                persist() {
+                    try {
+                        localStorage.setItem(
+                            this.config.storageKey,
+                            JSON.stringify({
+                                marketplace: this.marketplace,
+                                period: this.period,
+                            }),
+                        );
+                    } catch {
+                        // Storage can be unavailable in private browsing contexts.
+                    }
+                },
+
+                setMarketplace(value) {
+                    const marketplace = value === 'all' || this.config.marketplaces.includes(value)
+                        ? value
+                        : this.config.defaultMarketplace;
+
+                    if (marketplace === this.marketplace) {
+                        return;
+                    }
+
+                    this.marketplace = marketplace;
+                    this.changed();
+                },
+
+                setPeriod(value) {
+                    const period = this.config.periods.includes(value)
+                        ? value
+                        : this.config.defaultPeriod;
+
+                    if (period === this.period) {
+                        return;
+                    }
+
+                    this.period = period;
+                    this.changed();
+                },
+
+                changed() {
+                    this.persist();
+                    this.syncUrl();
+
+                    window.dispatchEvent(new CustomEvent('cabinet-filter-changed', {
+                        detail: {
+                            marketplace: this.marketplace,
+                            period: this.period,
+                        },
+                    }));
+                },
+
+                applyTo(params) {
+                    params.set('period', this.period);
+
+                    if (this.marketplace !== 'all') {
+                        params.set('marketplace', this.marketplace);
+                    } else {
+                        params.delete('marketplace');
+                    }
+
+                    return params;
+                },
+
+                queryParams() {
+                    return this.applyTo(new URLSearchParams());
+                },
+
+                queryString() {
+                    return this.queryParams().toString();
+                },
+
+                syncUrl() {
+                    const params = this.applyTo(new URLSearchParams(window.location.search));
+                    const query = params.toString();
+                    const url = window.location.pathname + (query ? `?${query}` : '') + window.location.hash;
+
+                    window.history.replaceState({}, '', url);
+                },
             });
         });
     </script>

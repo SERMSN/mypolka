@@ -1,8 +1,17 @@
-@props(['align' => 'end'])
+@props([
+    'align' => 'end',
+    'variant' => 'outline',
+    'size' => 'icon',
+    'triggerClass' => null,
+])
 
 <x-ui.dropdown-menu>
     <x-ui.dropdown-menu.trigger as-child>
-        <x-ui.button variant="outline" size="icon" aria-label="{{ __('mypolka.locales.switch') }}">
+        <x-ui.button
+            variant="{{ $variant }}"
+            size="{{ $size }}"
+            :class="$triggerClass"
+            aria-label="{{ __('mypolka.locales.switch') }}">
             <x-svg.globe class="size-5" />
         </x-ui.button>
     </x-ui.dropdown-menu.trigger>

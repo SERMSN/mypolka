@@ -1,27 +1,50 @@
 import { compactCurrencyFormatter, currencyFormatter, mountChart, readConfig } from '../helpers';
 
 export default (el) => {
-    const { categories, data, seriesName, locale } = readConfig(el);
+    const {
+        categories,
+        current,
+        previous = [],
+        currentName,
+        previousName,
+        locale,
+        currentColor = '#465FFF',
+        previousColor = '#12B886',
+    } = readConfig(el);
     const currency = currencyFormatter(locale);
     const compactCurrency = compactCurrencyFormatter(locale);
+    const hasPrevious = Array.isArray(previous) && previous.length > 0;
+    const labelStep = Math.max(1, Math.ceil(categories.length / (window.innerWidth < 640 ? 4 : 8)));
+    const labelIndexes = new Map(categories.map((label, index) => [label, index]));
+
+    const series = [{ name: currentName, type: 'area', data: current }];
+
+    if (hasPrevious) {
+        series.push({ name: previousName, type: 'line', data: previous });
+    }
 
     mountChart(el, (dark) => ({
-        series: [{ name: seriesName, data }],
+        series,
         chart: {
-            type: 'area',
-            height: 310,
+            id: 'sellerOverviewChart',
+            type: 'line',
+            height: 330,
             fontFamily: 'Outfit, sans-serif',
             toolbar: { show: false },
             zoom: { enabled: false },
         },
-        colors: ['#465FFF'],
+        colors: hasPrevious ? [currentColor, previousColor] : [currentColor],
         dataLabels: { enabled: false },
-        stroke: { curve: 'smooth', width: 2.5 },
+        stroke: {
+            curve: 'smooth',
+            width: hasPrevious ? [2.5, 1.5] : 2.5,
+            dashArray: hasPrevious ? [0, 5] : [0],
+        },
         fill: {
             type: 'gradient',
             gradient: {
                 shadeIntensity: 1,
-                opacityFrom: 0.35,
+                opacityFrom: 0.32,
                 opacityTo: 0.02,
                 stops: [0, 95, 100],
             },
@@ -44,6 +67,18 @@ export default (el) => {
             axisBorder: { show: false },
             axisTicks: { show: false },
             labels: {
+                hideOverlappingLabels: true,
+                formatter: (value) => {
+                    const index = labelIndexes.get(value);
+
+                    if (index === undefined) {
+                        return value;
+                    }
+
+                    return index === 0 || index === categories.length - 1 || index % labelStep === 0
+                        ? value
+                        : '';
+                },
                 style: {
                     colors: dark ? '#94A3B8' : '#6B7280',
                     fontSize: '12px',
@@ -63,6 +98,8 @@ export default (el) => {
         },
         tooltip: {
             theme: dark ? 'dark' : 'light',
+            shared: true,
+            intersect: false,
             x: { show: true },
             y: { formatter: (value) => currency.format(Number(value)) },
         },

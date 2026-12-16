@@ -1,6 +1,11 @@
 // Chart initialization
 // Dashboard charts (resources/views/components/dashboard/*): `<div data-dashboard-chart="<file name in ./dashboard>" data-config='{...}'>`
-const dashboardCharts = import.meta.glob("./dashboard/*.js");
+// The overview chart is imported directly by the overview component, so it is
+// deliberately left out of the generic data-dashboard-chart registry.
+const dashboardCharts = import.meta.glob([
+    "./dashboard/*.js",
+    "!./dashboard/seller-overview-chart.js",
+]);
 
 // Chart pages (resources/views/components/main/others/charts/*): `<div data-others-chart="<file name in ./others>">`
 const othersCharts = import.meta.glob("./others/*.js");

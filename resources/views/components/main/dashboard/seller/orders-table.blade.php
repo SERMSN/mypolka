@@ -6,21 +6,12 @@
         ->map(fn ($labelKey, $key) => ['key' => $key, 'label' => __($labelKey)])
         ->values();
 
-    $marketplaceOptions = collect(config('marketplaces'))
-        ->map(fn ($marketplace, $key) => [
-            'key' => $key,
-            'label' => __($marketplace['label']),
-            'dot' => $marketplace['dot_class'],
-        ])
-        ->values();
-
     $perPageOptions = \App\Models\Order::PER_PAGE_OPTIONS;
 
     $tableConfig = [
         'endpoint' => route('api.orders'),
         'allowedSorts' => ['date', 'number', 'marketplace', 'total', 'status'],
         'statuses' => array_keys(\App\Models\Order::STATUSES),
-        'marketplaces' => array_keys(config('marketplaces')),
         'perPageOptions' => $perPageOptions,
         'defaultPerPage' => \App\Models\Order::DEFAULT_PER_PAGE,
         'classes' => [
@@ -52,6 +43,7 @@
 
 <div x-data="ordersTable({{ Js::from($tableConfig) }})" x-init="boot()"
     x-on:popstate.window="readUrl(); fetchOrders('none')"
+    x-on:cabinet-filter-changed.window="onCabinetFilterChanged()"
     class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
     <div class="flex flex-col gap-4 px-5 pt-5 pb-4 sm:px-6">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -100,41 +92,7 @@
                     </x-ui.dropdown-menu.content>
                 </x-ui.dropdown-menu>
 
-                <x-ui.dropdown-menu>
-                    <x-ui.dropdown-menu.trigger as-child>
-                        <x-ui.button variant="outline" size="sm" class="gap-2">
-                            <span x-show="marketplace" x-cloak class="size-1.5 rounded-full bg-brand-500"></span>
-                            {{ __('mypolka.dashboard.orders.filters.marketplace') }}
-                            <x-svg.chevron-down class="size-4" />
-                        </x-ui.button>
-                    </x-ui.dropdown-menu.trigger>
-
-                    <x-ui.dropdown-menu.content class="w-60 p-2">
-                        <div x-on:click="setFilter('marketplace', '')">
-                            <x-ui.dropdown-menu.item class="p-0">
-                                <span class="flex w-full items-center gap-3 px-3 py-2.5">
-                                    <span class="flex-1">{{ __('mypolka.dashboard.orders.filters.all_marketplaces') }}</span>
-                                    <x-svg.check x-show="marketplace === ''" x-cloak class="size-4 text-brand-500 dark:text-brand-400" />
-                                </span>
-                            </x-ui.dropdown-menu.item>
-                        </div>
-
-                        @foreach ($marketplaceOptions as $option)
-                            <div x-on:click="setFilter('marketplace', '{{ $option['key'] }}')">
-                                <x-ui.dropdown-menu.item class="p-0">
-                                    <span class="flex w-full items-center gap-3 px-3 py-2.5">
-                                        <span class="size-2 shrink-0 rounded-full {{ $option['dot'] }}"></span>
-                                        <span class="flex-1">{{ $option['label'] }}</span>
-                                        <x-svg.check x-show="marketplace === '{{ $option['key'] }}'" x-cloak
-                                            class="size-4 text-brand-500 dark:text-brand-400" />
-                                    </span>
-                                </x-ui.dropdown-menu.item>
-                            </div>
-                        @endforeach
-                    </x-ui.dropdown-menu.content>
-                </x-ui.dropdown-menu>
-
-                <x-ui.button type="button" variant="ghost" size="sm" x-show="status || marketplace" x-cloak
+                <x-ui.button type="button" variant="ghost" size="sm" x-show="status" x-cloak
                     x-on:click="resetFilters()">
                     {{ __('mypolka.dashboard.orders.filters.reset') }}
                 </x-ui.button>
@@ -155,7 +113,7 @@
             </div>
         </div>
 
-        <div x-show="status || marketplace" x-cloak class="flex flex-wrap items-center gap-2">
+        <div x-show="status" x-cloak class="flex flex-wrap items-center gap-2">
             @foreach ($statusOptions as $option)
                 <x-ui.badge x-show="status === '{{ $option['key'] }}'" x-cloak color="gray" size="lg" class="gap-2">
                     {{ __('mypolka.dashboard.orders.filters.status') }}:
@@ -167,17 +125,6 @@
                 </x-ui.badge>
             @endforeach
 
-            @foreach ($marketplaceOptions as $option)
-                <x-ui.badge x-show="marketplace === '{{ $option['key'] }}'" x-cloak color="gray" size="lg" class="gap-2">
-                    <span class="size-2 shrink-0 rounded-full {{ $option['dot'] }}"></span>
-                    {{ __('mypolka.dashboard.orders.filters.marketplace') }}:
-                    <span class="font-semibold">{{ $option['label'] }}</span>
-                    <button type="button" class="inline-flex size-5 items-center justify-center rounded-full hover:bg-gray-200 dark:hover:bg-white/10"
-                        x-on:click="setFilter('marketplace', '')" aria-label="{{ __('mypolka.dashboard.orders.filters.remove') }}">
-                        <x-svg.x class="size-3.5" />
-                    </button>
-                </x-ui.badge>
-            @endforeach
         </div>
     </div>
 

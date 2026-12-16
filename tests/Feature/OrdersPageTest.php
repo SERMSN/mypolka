@@ -20,8 +20,10 @@ test('the orders section renders the full async orders table and page size optio
 
     $response->assertOk()
         ->assertSee('<title>Orders · myPolka</title>', false)
-        ->assertSee('All orders across all marketplaces.')
+        ->assertSee('All orders matching the selected filter.')
         ->assertSee('x-data="ordersTable(', false)
+        ->assertSee('aria-label="Cabinet filter"', false)
+        ->assertSee('1 month')
         ->assertSee('Status')
         ->assertSee('Marketplace')
         ->assertSee('Rows per page')
@@ -32,6 +34,6 @@ test('the orders section renders the full async orders table and page size optio
         ->assertSee('value="100"', false)
         ->assertSee('value="500"', false)
         ->assertSee('href="/orders"', false)
-        ->assertDontSee('Latest 10 orders across all marketplaces.')
+        ->assertDontSee('Latest 10 orders for the selected filter.')
         ->assertDontSee($order->order_number);
 });

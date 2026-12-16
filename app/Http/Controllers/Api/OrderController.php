@@ -5,8 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\OrderIndexRequest;
 use App\Models\Order;
+use App\Services\Orders\OrderPresenter;
+use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Format;
-use App\Support\Ui\BadgeVariants;
 use Illuminate\Http\JsonResponse;
 
 class OrderController extends Controller
@@ -19,7 +20,7 @@ class OrderController extends Controller
         'status' => 'status',
     ];
 
-    public function index(OrderIndexRequest $request): JsonResponse
+    public function index(OrderIndexRequest $request, OrderPresenter $presenter): JsonResponse
     {
         $seller = $request->user()->ensureSeller();
         $validated = $request->validated();
@@ -28,12 +29,18 @@ class OrderController extends Controller
         $dir = $validated['dir'] ?? 'desc';
         $status = $validated['status'] ?? null;
         $marketplace = $validated['marketplace'] ?? null;
+        $period = isset($validated['period'])
+            ? CabinetPeriod::fromValue($validated['period'])
+            : null;
         $perPage = (int) ($validated['per_page'] ?? Order::DEFAULT_PER_PAGE);
+
+        $range = $period?->range();
 
         $query = $seller->orders()
             ->with('items')
             ->when($status, fn ($query) => $query->where('status', $status))
             ->when($marketplace, fn ($query) => $query->where('marketplace', $marketplace))
+            ->when($range, fn ($query) => $query->whereBetween('ordered_at', $range))
             ->orderBy(self::SORT_COLUMNS[$sort], $dir)
             ->orderBy('id', 'desc');
 
@@ -45,7 +52,7 @@ class OrderController extends Controller
         }
 
         return response()->json([
-            'data' => $orders->getCollection()->map(fn (Order $order) => $this->transform($order))->values(),
+            'data' => $orders->getCollection()->map(fn (Order $order) => $presenter->present($order))->values(),
             'meta' => [
                 'current_page' => $orders->currentPage(),
                 'last_page' => $orders->lastPage(),
@@ -71,6 +78,7 @@ class OrderController extends Controller
                 'per_page' => $orders->perPage(),
                 'status' => $status,
                 'marketplace' => $marketplace,
+                'period' => $period?->value,
                 'url' => route('orders.index', array_filter([
                     'sort' => $sort,
                     'dir' => $dir,
@@ -78,41 +86,10 @@ class OrderController extends Controller
                     'per_page' => $orders->perPage(),
                     'status' => $status,
                     'marketplace' => $marketplace,
+                    'period' => $period?->value,
                 ], fn ($value) => $value !== null && $value !== '')),
             ],
         ]);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function transform(Order $order): array
-    {
-        $firstItem = $order->items->first();
-        $more = max(0, $order->items->count() - 1);
-
-        return [
-            'id' => $order->id,
-            'number' => $order->order_number,
-            'customer' => $order->customer_name,
-            'date' => Format::date($order->ordered_at),
-            'marketplace' => [
-                'key' => $order->marketplace,
-                'label' => $order->marketplaceLabel(),
-                'dot_class' => config('marketplaces.'.$order->marketplace.'.dot_class'),
-            ],
-            'product' => $firstItem?->product_name,
-            'more' => $more > 0
-                ? __('mypolka.dashboard.orders.more', ['count' => Format::number($more)])
-                : null,
-            'items_count' => Format::number((int) $order->items_count),
-            'total' => Format::currency((float) $order->total),
-            'status' => [
-                'key' => $order->status,
-                'label' => $order->statusLabel(),
-                'badge_class' => BadgeVariants::classes('light', $order->statusBadgeColor(), 'sm'),
-            ],
-        ];
     }
 
     /**

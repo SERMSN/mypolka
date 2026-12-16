@@ -2,6 +2,8 @@ import ApexCharts from 'apexcharts';
 
 window.ApexCharts = ApexCharts;
 
+const chartInstances = new WeakMap();
+
 export const isDark = () => document.documentElement.classList.contains('dark');
 
 /** Reads the JSON config rendered on the chart element (`data-config`). */
@@ -29,11 +31,28 @@ export const compactCurrencyFormatter = (locale) =>
  * `build(dark)` must return the full options object.
  */
 export function mountChart(el, build) {
+    destroyChart(el);
+
     const chart = new ApexCharts(el, build(isDark()));
     chart.render();
-    new MutationObserver(() => chart.updateOptions(build(isDark()))).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    const observer = new MutationObserver(() => chart.updateOptions(build(isDark())));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    chartInstances.set(el, { chart, observer });
 
     return chart;
+}
+
+export function destroyChart(el) {
+    const instance = chartInstances.get(el);
+
+    if (instance) {
+        instance.observer.disconnect();
+        instance.chart.destroy();
+        chartInstances.delete(el);
+    }
+
+    el.innerHTML = '';
 }
 
 /** Shared "area chart" tooltip used by the statistics / employee growth style charts. */

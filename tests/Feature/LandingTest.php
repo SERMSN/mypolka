@@ -8,6 +8,16 @@ test('guests can view the landing page', function () {
         ->assertSee('Create free account');
 });
 
+test('the landing presents the Aurora hero without demo messaging', function () {
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('One clear picture.')
+        ->assertSee('No credit card')
+        ->assertSee('Three steps to clarity')
+        ->assertDontSee('Demo data')
+        ->assertDontSee('View demo');
+});
+
 test('guests can open the authentication pages', function () {
     $this->get('/login')
         ->assertOk()

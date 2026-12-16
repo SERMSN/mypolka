@@ -9,7 +9,6 @@ export default function ordersTable(config) {
         endpoint: config.endpoint,
         allowedSorts: config.allowedSorts ?? [],
         statuses: config.statuses ?? [],
-        marketplaces: config.marketplaces ?? [],
         perPageOptions: config.perPageOptions ?? [10, 30, 50, 100, 500],
         defaultPerPage: config.defaultPerPage ?? 10,
         classes: config.classes ?? {},
@@ -20,7 +19,6 @@ export default function ordersTable(config) {
         page: 1,
         perPage: config.defaultPerPage ?? 10,
         status: "",
-        marketplace: "",
 
         orders: [],
         meta: {
@@ -51,14 +49,12 @@ export default function ordersTable(config) {
             const page = Number.parseInt(params.get("page") || "1", 10);
             const perPage = Number.parseInt(params.get("per_page") || String(this.defaultPerPage), 10);
             const status = params.get("status") || "";
-            const marketplace = params.get("marketplace") || "";
 
             this.sort = this.allowedSorts.includes(sort) ? sort : "date";
             this.dir = params.get("dir") === "asc" ? "asc" : "desc";
             this.page = Number.isFinite(page) && page > 0 ? page : 1;
             this.perPage = this.perPageOptions.includes(perPage) ? perPage : this.defaultPerPage;
             this.status = this.statuses.includes(status) ? status : "";
-            this.marketplace = this.marketplaces.includes(marketplace) ? marketplace : "";
         },
 
         queryParams() {
@@ -72,11 +68,7 @@ export default function ordersTable(config) {
                 params.set("status", this.status);
             }
 
-            if (this.marketplace) {
-                params.set("marketplace", this.marketplace);
-            }
-
-            return params;
+            return this.$store.cabinetFilter.applyTo(params);
         },
 
         targetUrl() {
@@ -131,7 +123,6 @@ export default function ordersTable(config) {
                 this.page = payload.state?.page ?? this.page;
                 this.perPage = payload.state?.per_page ?? this.perPage;
                 this.status = payload.state?.status ?? "";
-                this.marketplace = payload.state?.marketplace ?? "";
 
                 if (historyMode === "push") {
                     window.history.pushState({}, "", this.targetUrl());
@@ -170,8 +161,6 @@ export default function ordersTable(config) {
         setFilter(key, value) {
             if (key === "status") {
                 this.status = value;
-            } else if (key === "marketplace") {
-                this.marketplace = value;
             } else {
                 return;
             }
@@ -194,9 +183,13 @@ export default function ordersTable(config) {
 
         resetFilters() {
             this.status = "";
-            this.marketplace = "";
             this.page = 1;
             this.fetchOrders("push");
+        },
+
+        onCabinetFilterChanged() {
+            this.page = 1;
+            this.fetchOrders("replace");
         },
 
         goToPage(page) {

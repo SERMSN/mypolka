@@ -2,347 +2,439 @@
 
 @php
     $isAuthenticated = auth()->check();
-    $features = [
-        ['icon' => 'bar-chart', 'key' => 'revenue'],
-        ['icon' => 'table', 'key' => 'orders'],
-        ['icon' => 'calendar', 'key' => 'months'],
-        ['icon' => 'target', 'key' => 'marketplaces'],
-        ['icon' => 'user-circle', 'key' => 'profile'],
-        ['icon' => 'moon', 'key' => 'themes'],
-    ];
     $steps = ['create', 'explore', 'decide'];
+
+    $marketplaceSeries = [1250000, 1120000, 850000];
+    $marketplaceTotal = array_sum($marketplaceSeries);
     $marketplaces = collect(config('marketplaces'))
         ->map(fn ($marketplace, $key) => [
             'key' => $key,
-            'label' => $marketplace['label'],
+            'label' => __($marketplace['label']),
             'dot' => $marketplace['dot_class'],
             'color' => $marketplace['color'],
         ])
-        ->values();
+        ->values()
+        ->map(function ($marketplace, $index) use ($marketplaceSeries, $marketplaceTotal) {
+            $marketplace['share'] = $marketplaceTotal > 0
+                ? (int) round($marketplaceSeries[$index] / $marketplaceTotal * 100)
+                : 0;
+
+            return $marketplace;
+        });
+
+    $revenueValue = \App\Support\Format::currency(452960);
+    $averageValue = \App\Support\Format::currency(8546);
+    $revenueChange = \App\Support\Format::percent(12.8, 1, true);
+    $averageChange = \App\Support\Format::percent(4.1, 1, true);
+
+    $bentoOrders = [
+        [
+            'number' => 'MP-1-00381',
+            'product' => __('mypolka.landing.bento.products.yogaMat'),
+            'amount' => 2190,
+            'items' => 1,
+            'status' => 'delivered',
+        ],
+        [
+            'number' => 'MP-1-00380',
+            'product' => __('mypolka.landing.bento.products.backpack'),
+            'amount' => 11970,
+            'items' => 3,
+            'status' => 'cancelled',
+        ],
+        [
+            'number' => 'MP-1-00379',
+            'product' => __('mypolka.landing.bento.products.mug'),
+            'amount' => 790,
+            'items' => 1,
+            'status' => 'shipped',
+        ],
+    ];
+
+    $iconButtonClass = 'rounded-full border border-gray-200/70 bg-white/70 text-gray-600 shadow-none backdrop-blur hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10';
 @endphp
 
 @section('content')
-    <div class="min-h-screen bg-white text-gray-900 dark:bg-gray-900 dark:text-white">
-        <header class="sticky top-0 z-50 border-b border-gray-200/80 bg-white/90 backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/90"
-            x-data="{ open: false }">
-            <div class="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                <x-brand.logo />
+    <div class="landing-aurora">
+        <header class="site-header" x-data="{ open: false }">
+            <div class="container">
+                <div class="nav">
+                    <x-brand.logo class="brand" />
 
-                <nav class="hidden items-center gap-8 lg:flex" aria-label="{{ __('mypolka.nav.primary') }}">
-                    <a href="#features"
-                        class="text-theme-sm font-medium text-gray-600 transition-colors hover:text-brand-500 dark:text-gray-400 dark:hover:text-brand-400">
-                        {{ __('mypolka.nav.features') }}
-                    </a>
-                    <a href="#how-it-works"
-                        class="text-theme-sm font-medium text-gray-600 transition-colors hover:text-brand-500 dark:text-gray-400 dark:hover:text-brand-400">
-                        {{ __('mypolka.nav.howItWorks') }}
-                    </a>
-                </nav>
+                    <nav class="nav-links" aria-label="{{ __('mypolka.nav.primary') }}">
+                        <a href="#features">{{ __('mypolka.nav.features') }}</a>
+                        <a href="#preview">{{ __('mypolka.nav.dashboard') }}</a>
+                        <a href="#how-it-works">{{ __('mypolka.nav.howItWorks') }}</a>
+                    </nav>
 
-                <div class="flex items-center gap-2 sm:gap-3">
-                    <x-locale-switcher />
+                    <div class="nav-actions">
+                        <div class="flex items-center gap-2">
+                            <x-locale-switcher :trigger-class="$iconButtonClass" />
 
-                    <x-ui.button variant="outline" size="icon" aria-label="{{ __('mypolka.nav.theme') }}"
-                        @click="$store.theme.toggle()">
-                        <x-svg.sun class="hidden size-5 dark:block" />
-                        <x-svg.moon class="size-5 dark:hidden" />
-                    </x-ui.button>
-
-                    <div class="hidden items-center gap-2 sm:flex">
-                        @if ($isAuthenticated)
-                            <x-ui.button as="a" href="{{ route('dashboard') }}">
-                                {{ __('mypolka.nav.dashboard') }}
+                            <x-ui.button variant="outline" size="icon" :class="$iconButtonClass"
+                                aria-label="{{ __('mypolka.nav.theme') }}" @click="$store.theme.toggle()">
+                                <x-svg.sun class="hidden size-5 dark:block" aria-hidden="true" />
+                                <x-svg.moon class="size-5 dark:hidden" aria-hidden="true" />
                             </x-ui.button>
-                        @else
-                            <x-ui.button as="a" href="{{ route('login') }}" variant="ghost">
-                                {{ __('mypolka.nav.signIn') }}
-                            </x-ui.button>
-                            <x-ui.button as="a" href="{{ route('register') }}">
-                                {{ __('mypolka.nav.signUp') }}
-                            </x-ui.button>
-                        @endif
+                        </div>
+
+                        <div class="hidden items-center gap-4 md:flex">
+                            @if ($isAuthenticated)
+                                <a href="{{ route('profile.edit') }}" class="nav-login">
+                                    {{ __('mypolka.nav.profile') }}
+                                </a>
+                                <a href="{{ route('dashboard') }}" class="btn btn-primary btn-small">
+                                    {{ __('mypolka.nav.dashboard') }}
+                                </a>
+                            @else
+                                <a href="{{ route('login') }}" class="nav-login">
+                                    {{ __('mypolka.nav.signIn') }}
+                                </a>
+                                <a href="{{ route('register') }}" class="btn btn-primary btn-small">
+                                    {{ __('mypolka.nav.signUp') }}
+                                </a>
+                            @endif
+                        </div>
+
+                        <x-ui.button variant="outline" size="icon" :class="$iconButtonClass . ' lg:hidden'"
+                            x-on:click="open = !open" x-bind:aria-expanded="open ? 'true' : 'false'"
+                            aria-controls="mobile-navigation" aria-label="{{ __('mypolka.nav.menu') }}">
+                            <x-svg.menu x-show="!open" class="size-5" aria-hidden="true" />
+                            <x-svg.x x-show="open" class="size-5" aria-hidden="true" />
+                        </x-ui.button>
                     </div>
-
-                    <button type="button"
-                        class="inline-flex size-10 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition-colors hover:bg-gray-50 lg:hidden dark:border-gray-800 dark:text-gray-300 dark:hover:bg-white/5"
-                        x-on:click="open = !open" x-bind:aria-expanded="open ? 'true' : 'false'"
-                        aria-controls="mobile-navigation" aria-label="{{ __('mypolka.nav.menu') }}">
-                        <x-svg.menu x-show="!open" class="size-5" />
-                        <x-svg.x x-show="open" class="size-5" />
-                    </button>
                 </div>
-            </div>
 
-            <div id="mobile-navigation" x-show="open" x-cloak
-                class="border-t border-gray-200 bg-white px-4 py-4 lg:hidden dark:border-gray-800 dark:bg-gray-900">
-                <nav class="mx-auto flex max-w-7xl flex-col gap-1" aria-label="{{ __('mypolka.nav.primary') }}">
-                    <a href="#features" x-on:click="open = false"
-                        class="rounded-lg px-3 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/5">
-                        {{ __('mypolka.nav.features') }}
-                    </a>
-                    <a href="#how-it-works" x-on:click="open = false"
-                        class="rounded-lg px-3 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/5">
-                        {{ __('mypolka.nav.howItWorks') }}
-                    </a>
+                <div id="mobile-navigation" x-show="open" x-cloak class="mobile-menu lg:hidden">
+                    <nav class="mobile-menu-links" aria-label="{{ __('mypolka.nav.primary') }}">
+                        <a href="#features" x-on:click="open = false">{{ __('mypolka.nav.features') }}</a>
+                        <a href="#preview" x-on:click="open = false">{{ __('mypolka.nav.dashboard') }}</a>
+                        <a href="#how-it-works" x-on:click="open = false">{{ __('mypolka.nav.howItWorks') }}</a>
+                    </nav>
 
-                    <div class="mt-2 flex flex-col gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+                    <div class="mobile-menu-actions">
                         @if ($isAuthenticated)
-                            <x-ui.button as="a" href="{{ route('dashboard') }}" class="w-full">
+                            <a href="{{ route('dashboard') }}" class="btn btn-primary">
                                 {{ __('mypolka.nav.dashboard') }}
-                            </x-ui.button>
-                            <x-ui.button as="a" href="{{ route('profile.edit') }}" variant="outline" class="w-full">
+                            </a>
+                            <a href="{{ route('profile.edit') }}" class="btn btn-ghost">
                                 {{ __('mypolka.nav.profile') }}
-                            </x-ui.button>
+                            </a>
                         @else
-                            <x-ui.button as="a" href="{{ route('login') }}" variant="outline" class="w-full">
-                                {{ __('mypolka.nav.signIn') }}
-                            </x-ui.button>
-                            <x-ui.button as="a" href="{{ route('register') }}" class="w-full">
+                            <a href="{{ route('register') }}" class="btn btn-primary">
                                 {{ __('mypolka.nav.signUp') }}
-                            </x-ui.button>
+                            </a>
+                            <a href="{{ route('login') }}" class="btn btn-ghost">
+                                {{ __('mypolka.nav.signIn') }}
+                            </a>
                         @endif
                     </div>
-                </nav>
+                </div>
             </div>
         </header>
 
-        <section class="relative overflow-hidden">
-            <x-common.common-grid-shape />
-            <div class="relative z-1 mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-24">
-                <div>
-                    <span class="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-600 dark:border-brand-500/20 dark:bg-brand-500/10 dark:text-brand-400">
-                        <span class="size-1.5 rounded-full bg-brand-500"></span>
-                        {{ __('mypolka.landing.badge') }}
-                    </span>
-
-                    <h1 class="mt-6 text-title-md font-semibold tracking-tight text-gray-900 lg:text-title-xl dark:text-white">
-                        {{ __('mypolka.landing.title') }}
-                        <span class="block text-brand-500 dark:text-brand-400">{{ __('mypolka.landing.titleAccent') }}</span>
-                    </h1>
-
-                    <p class="mt-6 max-w-xl text-base leading-7 text-gray-500 dark:text-gray-400">
-                        {{ __('mypolka.landing.subtitle') }}
-                    </p>
-
-                    <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-                        @if ($isAuthenticated)
-                            <x-ui.button as="a" href="{{ route('dashboard') }}" size="lg">
-                                {{ __('mypolka.nav.dashboard') }}
-                                <x-svg.arrow-right class="size-4 rtl:rotate-180" />
-                            </x-ui.button>
-                            <x-ui.button as="a" href="{{ route('profile.edit') }}" size="lg" variant="outline">
-                                {{ __('mypolka.nav.profile') }}
-                            </x-ui.button>
-                        @else
-                            <x-ui.button as="a" href="{{ route('register') }}" size="lg">
-                                {{ __('mypolka.landing.primaryCta') }}
-                                <x-svg.arrow-right class="size-4 rtl:rotate-180" />
-                            </x-ui.button>
-                            <x-ui.button as="a" href="{{ route('login') }}" size="lg" variant="outline">
-                                {{ __('mypolka.nav.signIn') }}
-                            </x-ui.button>
-                        @endif
-                    </div>
-
-                    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ __('mypolka.landing.note') }}</p>
-
-                    <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-gray-500 dark:text-gray-400">
-                        <span class="inline-flex items-center gap-2">
-                            <x-svg.check-circle class="size-4 text-success-500" />
-                            {{ __('mypolka.landing.checks.revenue') }}
-                        </span>
-                        <span class="inline-flex items-center gap-2">
-                            <x-svg.check-circle class="size-4 text-success-500" />
-                            {{ __('mypolka.landing.checks.orders') }}
-                        </span>
-                        <span class="inline-flex items-center gap-2">
-                            <x-svg.check-circle class="size-4 text-success-500" />
-                            {{ __('mypolka.landing.checks.themes') }}
-                        </span>
-                    </div>
-                </div>
-
-                <x-main.landing.hero-preview />
-            </div>
-        </section>
-
-        <section class="border-y border-gray-100 bg-gray-50/70 py-10 dark:border-gray-800 dark:bg-white/[0.02]">
-            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <p class="text-center text-xs font-semibold tracking-[0.18em] text-gray-400 uppercase">
-                    {{ __('mypolka.landing.marketplaces.title') }}
-                </p>
-                <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
-                    @foreach ($marketplaces as $marketplace)
-                        <span class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-theme-xs dark:border-gray-800 dark:bg-white/3 dark:text-gray-300">
-                            <span class="size-2 rounded-full {{ $marketplace['dot'] }}"></span>
-                            {{ __($marketplace['label']) }}
-                        </span>
-                    @endforeach
-                </div>
-            </div>
-        </section>
-
-        <section id="features" class="py-16 lg:py-24">
-            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <div class="mx-auto max-w-2xl text-center">
-                    <p class="text-xs font-semibold tracking-[0.18em] text-brand-500 uppercase dark:text-brand-400">
-                        {{ __('mypolka.landing.features.eyebrow') }}
-                    </p>
-                    <h2 class="mt-3 text-title-md font-semibold tracking-tight text-gray-900 dark:text-white">
-                        {{ __('mypolka.landing.features.title') }}
-                    </h2>
-                    <p class="mt-4 text-base leading-7 text-gray-500 dark:text-gray-400">
-                        {{ __('mypolka.landing.features.subtitle') }}
-                    </p>
-                </div>
-
-                <div class="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                    @foreach ($features as $feature)
-                        <x-ui.card class="h-full gap-4 transition-colors hover:border-brand-200 dark:hover:border-brand-500/30">
-                            <div class="flex size-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
-                                <x-dynamic-component :component="'svg.' . $feature['icon']" class="size-5" />
-                            </div>
-                            <div>
-                                <h3 class="text-title-sm font-semibold text-gray-900 dark:text-white">
-                                    {{ __('mypolka.landing.features.items.' . $feature['key'] . '.title') }}
-                                </h3>
-                                <p class="mt-2 text-theme-sm text-gray-500 dark:text-gray-400">
-                                    {{ __('mypolka.landing.features.items.' . $feature['key'] . '.text') }}
-                                </p>
-                            </div>
-                        </x-ui.card>
-                    @endforeach
-                </div>
-            </div>
-        </section>
-
-        <section id="how-it-works"
-            class="border-y border-gray-100 bg-gray-50/70 py-16 lg:py-24 dark:border-gray-800 dark:bg-white/[0.02]">
-            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <div class="mx-auto max-w-2xl text-center">
-                    <p class="text-xs font-semibold tracking-[0.18em] text-brand-500 uppercase dark:text-brand-400">
-                        {{ __('mypolka.landing.how.eyebrow') }}
-                    </p>
-                    <h2 class="mt-3 text-title-md font-semibold tracking-tight text-gray-900 dark:text-white">
-                        {{ __('mypolka.landing.how.title') }}
-                    </h2>
-                    <p class="mt-4 text-base leading-7 text-gray-500 dark:text-gray-400">
-                        {{ __('mypolka.landing.how.subtitle') }}
-                    </p>
-                </div>
-
-                <div class="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
-                    @foreach ($steps as $step)
-                        <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-theme-xs dark:border-gray-800 dark:bg-gray-900">
-                            <span class="flex size-11 items-center justify-center rounded-full bg-brand-500 text-sm font-semibold text-white shadow-theme-xs">
-                                {{ $loop->iteration }}
+        <main>
+            <section class="hero" id="preview" aria-labelledby="hero-title">
+                <div class="container">
+                    <div class="hero-grid">
+                        <div class="hero-copy">
+                            <span class="eyebrow">
+                                <span class="eyebrow-dot"></span>
+                                {{ __('mypolka.landing.badge') }}
                             </span>
-                            <h3 class="mt-5 text-title-sm font-semibold text-gray-900 dark:text-white">
-                                {{ __('mypolka.landing.how.steps.' . $step . '.title') }}
-                            </h3>
-                            <p class="mt-2 text-theme-sm text-gray-500 dark:text-gray-400">
-                                {{ __('mypolka.landing.how.steps.' . $step . '.text') }}
-                            </p>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        </section>
 
-        <section class="py-16 lg:py-24">
-            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <div class="rounded-3xl bg-brand-950 px-6 py-12 text-center sm:px-12 lg:px-16 lg:py-16 dark:bg-brand-500/10 dark:ring-1 dark:ring-brand-500/20">
-                    <h2 class="text-title-md font-semibold tracking-tight text-white">
-                        {{ __('mypolka.landing.cta.title') }}
-                    </h2>
-                    <p class="mx-auto mt-4 max-w-xl text-base leading-7 text-gray-300 dark:text-gray-400">
-                        {{ __('mypolka.landing.cta.subtitle') }}
-                    </p>
-                    <div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-                        @if ($isAuthenticated)
-                            <x-ui.button as="a" href="{{ route('dashboard') }}" size="lg">
-                                {{ __('mypolka.nav.dashboard') }}
-                                <x-svg.arrow-right class="size-4 rtl:rotate-180" />
-                            </x-ui.button>
-                        @else
-                            <x-ui.button as="a" href="{{ route('register') }}" size="lg">
-                                {{ __('mypolka.landing.cta.button') }}
-                                <x-svg.arrow-right class="size-4 rtl:rotate-180" />
-                            </x-ui.button>
-                            <x-ui.button as="a" href="{{ route('login') }}" size="lg" variant="outline"
-                                class="border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white dark:border-white/20 dark:bg-white/5 dark:text-white dark:hover:bg-white/10">
-                                {{ __('mypolka.nav.signIn') }}
-                            </x-ui.button>
-                        @endif
-                    </div>
-                </div>
-            </div>
-        </section>
+                            <h1 id="hero-title">
+                                {{ __('mypolka.landing.title') }}
+                                <span class="headline-accent">{{ __('mypolka.landing.titleAccent') }}</span>
+                            </h1>
 
-        <footer class="border-t border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-            <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-                <div class="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
-                    <div class="max-w-sm">
-                        <x-brand.logo />
-                        <p class="mt-4 text-sm leading-6 text-gray-500 dark:text-gray-400">
-                            {{ __('mypolka.landing.footer.tagline') }}
-                        </p>
-                    </div>
+                            <p class="lead">{{ __('mypolka.landing.subtitle') }}</p>
 
-                    <div class="grid grid-cols-2 gap-8 sm:gap-16">
-                        <div>
-                            <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-                                {{ __('mypolka.landing.footer.product') }}
-                            </h3>
-                            <ul class="mt-4 space-y-2 text-sm text-gray-500 dark:text-gray-400">
-                                <li>
-                                    <a href="#features" class="transition-colors hover:text-brand-500 dark:hover:text-brand-400">
-                                        {{ __('mypolka.nav.features') }}
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="#how-it-works" class="transition-colors hover:text-brand-500 dark:hover:text-brand-400">
-                                        {{ __('mypolka.nav.howItWorks') }}
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-                        <div>
-                            <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-                                {{ __('mypolka.landing.footer.account') }}
-                            </h3>
-                            <ul class="mt-4 space-y-2 text-sm text-gray-500 dark:text-gray-400">
+                            <div class="hero-actions">
                                 @if ($isAuthenticated)
-                                    <li>
-                                        <a href="{{ route('dashboard') }}" class="transition-colors hover:text-brand-500 dark:hover:text-brand-400">
-                                            {{ __('mypolka.nav.dashboard') }}
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <a href="{{ route('profile.edit') }}" class="transition-colors hover:text-brand-500 dark:hover:text-brand-400">
-                                            {{ __('mypolka.nav.profile') }}
-                                        </a>
-                                    </li>
+                                    <a href="{{ route('dashboard') }}" class="btn btn-primary">
+                                        {{ __('mypolka.nav.dashboard') }}
+                                        <x-svg.arrow-right aria-hidden="true" />
+                                    </a>
+                                    <a href="{{ route('profile.edit') }}" class="btn btn-ghost">
+                                        {{ __('mypolka.nav.profile') }}
+                                    </a>
                                 @else
-                                    <li>
-                                        <a href="{{ route('login') }}" class="transition-colors hover:text-brand-500 dark:hover:text-brand-400">
-                                            {{ __('mypolka.nav.signIn') }}
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <a href="{{ route('register') }}" class="transition-colors hover:text-brand-500 dark:hover:text-brand-400">
-                                            {{ __('mypolka.landing.primaryCta') }}
-                                        </a>
-                                    </li>
+                                    <a href="{{ route('register') }}" class="btn btn-primary">
+                                        {{ __('mypolka.landing.primaryCta') }}
+                                        <x-svg.arrow-right aria-hidden="true" />
+                                    </a>
                                 @endif
+                            </div>
+
+                            <ul class="trust-list" aria-label="{{ __('mypolka.landing.trust.label') }}">
+                                <li>
+                                    <x-svg.check aria-hidden="true" />
+                                    {{ __('mypolka.landing.trust.noCard') }}
+                                </li>
+                                <li>
+                                    <x-svg.check aria-hidden="true" />
+                                    {{ __('mypolka.landing.trust.marketplaces') }}
+                                </li>
+                                <li>
+                                    <x-svg.check aria-hidden="true" />
+                                    {{ __('mypolka.landing.trust.themes') }}
+                                </li>
                             </ul>
                         </div>
+
+                        <x-main.landing.hero-preview />
                     </div>
                 </div>
+            </section>
 
-                <div class="mt-10 flex flex-col gap-2 border-t border-gray-100 pt-6 text-xs text-gray-400 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
-                    <p>&copy; {{ date('Y') }} {{ config('app.name', 'myPolka') }}. {{ __('mypolka.landing.footer.rights') }}</p>
-                    <p>{{ __('mypolka.landing.footer.builtWith') }}</p>
+            <section class="market-strip" aria-label="{{ __('mypolka.landing.marketplaces.title') }}">
+                <div class="container">
+                    <div class="market-row">
+                        <span class="market-label">{{ __('mypolka.landing.marketplaces.title') }}</span>
+
+                        <div class="market-pills">
+                            @foreach ($marketplaces as $marketplace)
+                                <span class="market-pill">
+                                    <span class="dot {{ $marketplace['dot'] }}"></span>
+                                    {{ $marketplace['label'] }}
+                                </span>
+                            @endforeach
+                        </div>
+
+                        <span class="market-note">{{ __('mypolka.landing.marketplaces.note') }}</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="features" id="features">
+                <div class="container">
+                    <div class="section-head">
+                        <span class="section-kicker">{{ __('mypolka.landing.features.eyebrow') }}</span>
+                        <h2>{{ __('mypolka.landing.features.title') }}</h2>
+                        <p>{{ __('mypolka.landing.features.subtitle') }}</p>
+                    </div>
+
+                    <div class="bento">
+                        <article class="bento-card bento-wide">
+                            <div class="card-head">
+                                <h3 class="card-kicker">{{ __('mypolka.landing.preview.revenue') }}</h3>
+                                <span class="card-link">
+                                    {{ __('mypolka.landing.preview.period') }}
+                                    <x-svg.arrow-right aria-hidden="true" />
+                                </span>
+                            </div>
+
+                            <div class="card-value">{{ $revenueValue }}</div>
+                            <div class="card-meta">
+                                <b>{{ $revenueChange }}</b>
+                                {{ __('mypolka.landing.bento.vsPrevious') }}
+                            </div>
+
+                            <div class="chart-wide">
+                                <svg viewBox="0 0 600 170"
+                                    aria-label="{{ __('mypolka.landing.preview.revenue') }} — {{ __('mypolka.landing.preview.period') }}"
+                                    role="img">
+                                    <defs>
+                                        <linearGradient id="bentoArea" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0" stop-color="#7485ff" stop-opacity=".32" />
+                                            <stop offset="1" stop-color="#7485ff" stop-opacity="0" />
+                                        </linearGradient>
+                                        <linearGradient id="bentoLine" x1="0" y1="0" x2="1" y2="0">
+                                            <stop offset="0" stop-color="#465fff" />
+                                            <stop offset="1" stop-color="#1ed6ff" />
+                                        </linearGradient>
+                                    </defs>
+                                    <g class="chart-grid">
+                                        <path d="M0 28H600M0 70H600M0 112H600M0 154H600" />
+                                    </g>
+                                    <path
+                                        d="M0 130C34 122 48 100 78 102C110 104 123 78 155 83C187 89 202 103 235 94C267 85 276 48 310 55C344 63 357 80 390 74C426 67 440 31 476 38C513 45 539 23 570 42C582 50 593 52 600 48V170H0Z"
+                                        fill="url(#bentoArea)" />
+                                    <path
+                                        d="M0 130C34 122 48 100 78 102C110 104 123 78 155 83C187 89 202 103 235 94C267 85 276 48 310 55C344 63 357 80 390 74C426 67 440 31 476 38C513 45 539 23 570 42C582 50 593 52 600 48"
+                                        fill="none" stroke="url(#bentoLine)" stroke-linecap="round"
+                                        stroke-width="2.8" />
+                                    <circle cx="310" cy="55" r="5" fill="#fff" stroke="#465fff" stroke-width="2.8" />
+                                </svg>
+                            </div>
+                        </article>
+
+                        <article class="bento-card">
+                            <div class="card-head">
+                                <h3 class="card-kicker">{{ __('mypolka.landing.bento.marketplaces') }}</h3>
+                            </div>
+
+                            <div class="bento-donut">
+                                <div class="donut" aria-hidden="true">
+                                    <div class="donut-label">
+                                        <strong>{{ $marketplaces->count() }}</strong>
+                                        <small>{{ __('mypolka.landing.preview.platformsUnit') }}</small>
+                                    </div>
+                                </div>
+
+                                <ul class="donut-legend">
+                                    @foreach ($marketplaces as $marketplace)
+                                        <li>
+                                            <span class="dot {{ $marketplace['dot'] }}"></span>
+                                            {{ $marketplace['label'] }}
+                                            <b>{{ $marketplace['share'] }}%</b>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        </article>
+
+                        <article class="bento-card">
+                            <div class="card-head">
+                                <h3 class="card-kicker">{{ __('mypolka.landing.bento.orders') }}</h3>
+                            </div>
+
+                            <div class="order-list">
+                                @foreach ($bentoOrders as $order)
+                                    <div class="order-row">
+                                        <span class="order-avatar">
+                                            <x-svg.box aria-hidden="true" />
+                                        </span>
+                                        <span class="order-copy">
+                                            <strong>{{ $order['number'] }} · {{ $order['product'] }}</strong>
+                                            <small>{{ __('mypolka.statuses.' . $order['status']) }}</small>
+                                        </span>
+                                        <span class="order-amount">
+                                            {{ \App\Support\Format::currency($order['amount']) }}
+                                            <small>{{ trans_choice('mypolka.landing.bento.items', $order['items']) }}</small>
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </article>
+
+                        <article class="bento-card bento-wide">
+                            <div class="card-head">
+                                <h3 class="card-kicker">{{ __('mypolka.landing.preview.average') }}</h3>
+                                <span class="card-link">
+                                    {{ __('mypolka.landing.bento.quality') }}
+                                    <x-svg.arrow-right aria-hidden="true" />
+                                </span>
+                            </div>
+
+                            <div class="spark-wrap">
+                                <div>
+                                    <div class="card-value">{{ $averageValue }}</div>
+                                    <div class="card-meta">
+                                        <b>{{ $averageChange }}</b>
+                                        {{ __('mypolka.landing.bento.vsPrevious') }}
+                                    </div>
+                                </div>
+
+                                <div class="spark-chart" aria-hidden="true">
+                                    <svg viewBox="0 0 240 68">
+                                        <defs>
+                                            <linearGradient id="bentoSpark" x1="0" y1="0" x2="1" y2="0">
+                                                <stop offset="0" stop-color="#465fff" />
+                                                <stop offset="1" stop-color="#1ed6ff" />
+                                            </linearGradient>
+                                        </defs>
+                                        <path
+                                            d="M0 55C16 50 24 38 38 41C54 45 60 28 76 31C93 34 103 45 120 36C136 27 143 20 160 24C177 28 189 15 207 18C220 20 229 12 240 6"
+                                            fill="none" stroke="url(#bentoSpark)" stroke-linecap="round"
+                                            stroke-width="2.4" />
+                                    </svg>
+                                </div>
+                            </div>
+
+                            <div class="market-share" aria-hidden="true">
+                                <span class="share-wb"></span>
+                                <span class="share-oz"></span>
+                                <span class="share-ym"></span>
+                            </div>
+
+                            <div class="market-legend-mini">
+                                @foreach ($marketplaces as $marketplace)
+                                    <span>
+                                        <span class="dot {{ $marketplace['dot'] }}"></span>
+                                        {{ $marketplace['label'] }}
+                                    </span>
+                                @endforeach
+                            </div>
+                        </article>
+                    </div>
+                </div>
+            </section>
+
+            <section class="steps" id="how-it-works">
+                <div class="container">
+                    <div class="section-head">
+                        <span class="section-kicker">{{ __('mypolka.landing.how.eyebrow') }}</span>
+                        <h2>{{ __('mypolka.landing.how.title') }}</h2>
+                    </div>
+
+                    <div class="steps-grid">
+                        @foreach ($steps as $step)
+                            <article class="step-card">
+                                <span class="step-index">{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
+                                <h3>{{ __('mypolka.landing.how.steps.' . $step . '.title') }}</h3>
+                                <p>{{ __('mypolka.landing.how.steps.' . $step . '.text') }}</p>
+                            </article>
+                        @endforeach
+                    </div>
+                </div>
+            </section>
+
+            <section class="cta-section">
+                <div class="container">
+                    <div class="cta-panel">
+                        <h2>{{ __('mypolka.landing.cta.title') }}</h2>
+                        <p>{{ __('mypolka.landing.cta.subtitle') }}</p>
+
+                        <div class="cta-actions">
+                            @if ($isAuthenticated)
+                                <a href="{{ route('dashboard') }}" class="btn btn-light">
+                                    {{ __('mypolka.nav.dashboard') }}
+                                    <x-svg.arrow-right aria-hidden="true" />
+                                </a>
+                                <a href="{{ route('profile.edit') }}" class="btn btn-outline-light">
+                                    {{ __('mypolka.nav.profile') }}
+                                </a>
+                            @else
+                                <a href="{{ route('register') }}" class="btn btn-light">
+                                    {{ __('mypolka.landing.cta.button') }}
+                                    <x-svg.arrow-right aria-hidden="true" />
+                                </a>
+                                <a href="{{ route('login') }}" class="btn btn-outline-light">
+                                    {{ __('mypolka.nav.signIn') }}
+                                </a>
+                            @endif
+                        </div>
+
+                        <div class="cta-note">{{ __('mypolka.landing.cta.note') }}</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="site-footer">
+            <div class="container">
+                <div class="footer-inner">
+                    <div class="footer-brand">
+                        <x-brand.logo class="brand" />
+                        <span>{{ __('mypolka.landing.footer.tagline') }}</span>
+                    </div>
+
+                    <nav class="footer-links" aria-label="{{ __('mypolka.nav.primary') }}">
+                        <a href="#features">{{ __('mypolka.nav.features') }}</a>
+                        <a href="#how-it-works">{{ __('mypolka.nav.howItWorks') }}</a>
+
+                        @if ($isAuthenticated)
+                            <a href="{{ route('dashboard') }}">{{ __('mypolka.nav.dashboard') }}</a>
+                            <a href="{{ route('profile.edit') }}">{{ __('mypolka.nav.profile') }}</a>
+                        @else
+                            <a href="{{ route('login') }}">{{ __('mypolka.nav.signIn') }}</a>
+                            <a href="{{ route('register') }}">{{ __('mypolka.nav.signUp') }}</a>
+                        @endif
+                    </nav>
+
+                    <span>&copy; {{ date('Y') }} myPolka</span>
                 </div>
             </div>
         </footer>

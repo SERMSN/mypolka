@@ -1,19 +1,27 @@
 import { currencyFormatter, mountChart, readConfig } from '../helpers';
 
 export default (el) => {
-    const { categories, data, seriesName, locale } = readConfig(el);
+    const {
+        categories,
+        data,
+        seriesName,
+        locale,
+        height = 220,
+        fontFamily = 'Outfit, sans-serif',
+        color = '#465FFF',
+    } = readConfig(el);
     const currency = currencyFormatter(locale);
 
     mountChart(el, (dark) => ({
         series: [{ name: seriesName, data }],
         chart: {
             type: 'area',
-            height: 220,
-            fontFamily: 'Outfit, sans-serif',
+            height,
+            fontFamily,
             toolbar: { show: false },
             zoom: { enabled: false },
         },
-        colors: ['#465FFF'],
+        colors: [color],
         dataLabels: { enabled: false },
         stroke: { curve: 'smooth', width: 2.5 },
         fill: {
@@ -40,7 +48,7 @@ export default (el) => {
                 style: {
                     colors: dark ? '#94A3B8' : '#9CA3AF',
                     fontSize: '11px',
-                    fontFamily: 'Outfit, sans-serif',
+                    fontFamily,
                 },
             },
         },

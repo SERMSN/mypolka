@@ -1,18 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="myPolka">
 
   <defs>
-    <linearGradient id="tile" x1="6" y1="4" x2="35" y2="38" gradientUnits="userSpaceOnUse">
+    <linearGradient id="tile" x1=".15" y1=".1" x2=".9" y2=".95">
       <stop stop-color="#5B72FF"/>
       <stop offset="1" stop-color="#2A31D8"/>
     </linearGradient>
   </defs>
-  <g transform="scale(1.6)">
-    <rect width="40" height="40" rx="11" fill="url(#tile)"/>
-    <g fill="none" stroke="#FFFFFF" stroke-linecap="round">
-      <path d="M10.8 27.2H29.2" stroke-opacity=".55" stroke-width="1.6"/>
-      <path d="M15.5 25.5V21.4" stroke-width="2.4"/>
-      <path d="M20 25.5V17.4" stroke-width="2.4"/>
-      <path d="M24.5 25.5V13.3" stroke-width="2.4"/>
-    </g>
+  <rect width="64" height="64" rx="16" fill="url(#tile)"/>
+
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17 17H30C35.8 17 40 21.2 40 26.8C40 32.4 35.8 36.6 30 36.6H17" stroke-width="5.6"/>
+    <path d="M17 17V47" stroke-width="5.6"/>
   </g>
+  <circle cx="47.5" cy="47" r="3.4" fill="#FFFFFF"/>
 </svg>

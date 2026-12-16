@@ -50,7 +50,11 @@ test('the landing and authentication pages are available in Russian', function (
         ->assertOk()
         ->assertSee('Аналитика маркетплейсов для продавцов')
         ->assertSee('Все маркетплейсы.')
-        ->assertSee('Создать аккаунт бесплатно');
+        ->assertSee('Одна ясная картина.')
+        ->assertSee('Создать аккаунт бесплатно')
+        ->assertSee('Без банковской карты')
+        ->assertDontSee('Посмотреть демо')
+        ->assertDontSee('Демо-данные');
 
     $this->withSession(['locale' => 'ru'])->get('/login')
         ->assertOk()
@@ -68,12 +72,63 @@ test('the seller dashboard is localized in Russian', function () {
         ->get('/dashboard')
         ->assertOk()
         ->assertSee('С возвращением, Иван')
-        ->assertSee('Заказы за 30 дней')
-        ->assertSee('Последние 10 заказов по всем маркетплейсам.')
-        ->assertSee('Статус')
+        ->assertSee('Выручка')
+        ->assertSee('Чистая прибыль')
+        ->assertSee('к предыдущему периоду')
+        ->assertSee('Что изменилось')
+        ->assertSee('Реклама')
+        ->assertSee('ABC-анализ')
+        ->assertSee('Топ товаров по выручке')
+        ->assertSee('Структура выручки')
+        ->assertSee('Магазины')
+        ->assertSee('Все')
+        ->assertSee('1 месяц')
         ->assertSee('Маркетплейс')
-        ->assertSee('<title>Дашборд · myPolka</title>', false)
+        ->assertSee('Товары')
+        ->assertSee('Остатки')
+        ->assertSee('Финансы')
+        ->assertSee('<title>Обзор · myPolka</title>', false)
         ->assertSee('<html lang="ru"', false);
+});
+
+test('the products, stocks and finance sections are localized in Russian', function () {
+    $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Магазин']);
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/products')
+        ->assertOk()
+        ->assertSee('<title>Товары · myPolka</title>', false)
+        ->assertSee('Каталог, цены, остатки и продажи по маркетплейсам.')
+        ->assertSee('x-data="cabinetInsights(', false)
+        ->assertSee('x-data="cabinetTable(', false)
+        ->assertSee('Статус')
+        ->assertSee('Цена')
+        ->assertSee('Все статусы');
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/stocks')
+        ->assertOk()
+        ->assertSee('<title>Остатки · myPolka</title>', false)
+        ->assertSee('Остатки на складах, скорость продаж и ожидаемые поставки.')
+        ->assertSee('Склад')
+        ->assertSee('Доступно')
+        ->assertSee('Все склады')
+        ->assertSee('Ozon · Хоругвино');
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/finance')
+        ->assertOk()
+        ->assertSee('<title>Финансы · myPolka</title>', false)
+        ->assertSee('Движение денег, комиссии и выплаты.')
+        ->assertSee('Операция')
+        ->assertSee('Сумма')
+        ->assertSee('Документ')
+        ->assertSee('Все типы')
+        ->assertSee('Все магазины');
 });
 
 test('validation and authentication errors are localized in Russian', function () {
@@ -116,7 +171,9 @@ test('the orders section is localized in Russian', function () {
         ->get('/orders')
         ->assertOk()
         ->assertSee('<title>Заказы · myPolka</title>', false)
-        ->assertSee('Все заказы по всем маркетплейсам.')
+        ->assertSee('Все заказы с учётом выбранного фильтра.')
+        ->assertSee('Все')
+        ->assertSee('1 месяц')
         ->assertSee('Записей на странице')
         ->assertSee('Статус')
         ->assertSee('Маркетплейс');

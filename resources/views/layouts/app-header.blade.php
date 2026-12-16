@@ -9,7 +9,7 @@
     <div class="flex grow flex-col items-center justify-between xl:flex-row xl:px-6">
         <!-- Left side content -->
         <div
-            class="flex w-full items-center justify-between gap-2 border-b border-gray-200 px-3 py-3 sm:gap-4 xl:justify-normal xl:border-b-0 xl:px-0 xl:py-4 dark:border-gray-800">
+            class="flex w-full items-center justify-between gap-2 border-b border-gray-200 px-3 py-3 sm:gap-4 xl:w-auto xl:justify-normal xl:border-b-0 xl:px-0 xl:py-4 dark:border-gray-800">
 
             <!-- Desktop sidebar toggle (xl and up) -->
             <x-ui.button variant="outline" size="icon" class="hidden text-gray-500 xl:inline-flex lg:size-11 dark:text-gray-400"
@@ -36,16 +36,18 @@
 
         <!-- Right side content -->
         <div :class="isApplicationMenuOpen ? 'flex' : 'hidden'"
-            class="w-full items-center justify-between gap-4 px-5 py-4 shadow-theme-md xl:flex xl:justify-end xl:px-0 xl:shadow-none">
-            <div class="2xsm:gap-3 flex items-center gap-2">
+            class="w-full min-w-0 flex-wrap items-center justify-end gap-4 px-5 py-4 shadow-theme-md xl:flex xl:flex-nowrap xl:px-0 xl:shadow-none">
+            <x-header.cabinet-filter />
+
+            <div class="flex shrink-0 items-center gap-3">
                 <!-- Theme toggler -->
                 <x-ui.button variant="outline" size="icon-lg" class="relative"
                     aria-label="{{ __('mypolka.header.toggleTheme') }}" @click="$store.theme.toggle()">
                     <x-svg.sun class="hidden size-5 dark:block" />
                     <x-svg.moon class="size-5 dark:hidden" />
                 </x-ui.button>
+                <x-header.user-dropdown />
             </div>
-            <x-header.user-dropdown />
         </div>
     </div>
 </header>

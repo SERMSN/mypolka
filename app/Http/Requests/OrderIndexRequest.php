@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Order;
+use App\Support\Cabinet\CabinetPeriod;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,6 +31,7 @@ class OrderIndexRequest extends FormRequest
                 'string',
                 Rule::in(array_keys(config('marketplaces', []))),
             ],
+            'period' => ['sometimes', 'nullable', 'string', Rule::in(CabinetPeriod::values())],
         ];
     }
 
@@ -45,6 +47,7 @@ class OrderIndexRequest extends FormRequest
             'per_page' => __('mypolka.fields.per_page'),
             'status' => __('mypolka.fields.status'),
             'marketplace' => __('mypolka.fields.marketplace'),
+            'period' => __('mypolka.fields.period'),
         ];
     }
 }

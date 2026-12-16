@@ -3,6 +3,9 @@ import Alpine from "alpinejs";
 import flatpickr from "flatpickr";
 import "flatpickr/dist/flatpickr.min.css";
 import "./bootstrap";
+import cabinetInsights from "./components/cabinet-insights";
+import cabinetOverview from "./components/cabinet-overview";
+import cabinetTable from "./components/cabinet-table";
 import initCharts from "./components/chart";
 import ordersTable from "./components/orders-table";
 import registerUi from "./ui";
@@ -57,6 +60,9 @@ Alpine.data("dropdown", () => ({
 
 registerUi(Alpine);
 Alpine.data("ordersTable", ordersTable);
+Alpine.data("cabinetInsights", cabinetInsights);
+Alpine.data("cabinetOverview", cabinetOverview);
+Alpine.data("cabinetTable", cabinetTable);
 
 Alpine.start();
 

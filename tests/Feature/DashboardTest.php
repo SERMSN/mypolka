@@ -1,13 +1,11 @@
 <?php
 
 use App\Models\User;
-use App\Support\Format;
 
-test('the dashboard shows seller metrics, charts and the latest orders snapshot', function () {
+test('the dashboard renders the async filtered overview shell with the full widget set', function () {
     $user = User::factory()->create();
     $seller = $user->seller()->create(['store_name' => 'My Store']);
-
-    $order = $seller->orders()->create([
+    $seller->orders()->create([
         'order_number' => 'MP-1-00001',
         'customer_name' => 'Anna Petrova',
         'marketplace' => 'ozon',
@@ -17,82 +15,51 @@ test('the dashboard shows seller metrics, charts and the latest orders snapshot'
         'ordered_at' => now()->subDay(),
     ]);
 
-    $order->items()->create([
-        'product_name' => 'Smart Mug',
-        'sku' => 'MUG-1',
-        'quantity' => 2,
-        'price' => 6172.50,
-    ]);
-
-    $otherUser = User::factory()->create();
-    $otherSeller = $otherUser->seller()->create(['store_name' => 'Other Store']);
-    $otherSeller->orders()->create([
-        'order_number' => 'OTHER-0001',
-        'marketplace' => 'wildberries',
-        'status' => 'delivered',
-        'total' => 99999,
-        'items_count' => 1,
-        'ordered_at' => now()->subDay(),
-    ]);
-
     $response = $this->actingAs($user)->get('/dashboard');
 
     $response->assertOk()
         ->assertSee('My Store')
-        ->assertSee('Revenue (30 days)')
-        ->assertSee('Orders (30 days)')
-        ->assertSee(Format::currency(12345))
-        ->assertSee('data-dashboard-chart="seller-revenue"', false)
-        ->assertSee('data-dashboard-chart="seller-marketplaces"', false)
-        ->assertSee('#005BFF')
-        ->assertSee('MP-1-00001')
-        ->assertSee('Anna Petrova')
-        ->assertSee('Smart Mug')
-        ->assertSee('Ozon')
-        ->assertSee('Latest 10 orders across all marketplaces.')
-        ->assertSee('All orders')
-        ->assertSee(route('orders.index'), false)
-        ->assertSee('href="'.route('orders.index').'"', false)
+        ->assertSee('cabinetOverview', false)
+        ->assertSee('Revenue')
+        ->assertSee('Average order value')
+        ->assertSee('Net profit')
+        ->assertSee('vs previous period')
+        ->assertSee('Revenue and net profit')
+        ->assertSee('Daily, for the selected period.')
+        ->assertSee('Requires attention')
+        ->assertSee('Everything is under control')
+        ->assertSee('Channels')
+        ->assertSee('Advertising')
+        ->assertSee('Monthly goal')
+        ->assertSee('ABC analysis')
+        ->assertSee('What changed')
+        ->assertSee('Top products by revenue')
+        ->assertSee('Revenue structure')
+        ->assertSee('Stores')
+        ->assertSee('aria-label="Cabinet filter"', false)
+        ->assertSee('aria-label="Marketplace"', false)
+        ->assertSee('1 month')
+        ->assertSee('7 days')
+        ->assertSee('14 days')
+        ->assertSee('1 quarter')
+        ->assertSee('90 days')
+        ->assertSee('1 year')
+        ->assertDontSee('Units sold')
+        ->assertDontSee('MP-1-00001')
         ->assertDontSee('x-data="ordersTable(', false)
-        ->assertDontSee(route('api.orders'), false)
-        ->assertDontSee('data-slot="pagination"', false)
-        ->assertDontSee('OTHER-0001')
-        ->assertDontSee('Other Store');
+        ->assertDontSee(route('api.orders'), false);
 });
 
-test('the dashboard shows at most the ten latest orders', function () {
-    $user = User::factory()->create();
-    $seller = $user->seller()->create(['store_name' => 'Store']);
-
-    foreach (range(1, 12) as $i) {
-        $seller->orders()->create([
-            'order_number' => sprintf('REC-%02d', $i),
-            'customer_name' => 'Customer '.$i,
-            'marketplace' => 'ozon',
-            'status' => 'delivered',
-            'total' => $i * 100,
-            'items_count' => 1,
-            'ordered_at' => now()->subDays(12 - $i),
-        ]);
-    }
-
-    $this->actingAs($user)
-        ->get('/dashboard')
-        ->assertOk()
-        ->assertSee('REC-12')
-        ->assertSee('REC-03')
-        ->assertDontSee('REC-01')
-        ->assertDontSee('REC-02');
-});
-
-test('the dashboard handles a workspace without orders', function () {
+test('the dashboard shell is usable without orders', function () {
     $user = User::factory()->create();
     $user->seller()->create(['store_name' => 'Empty Store']);
 
     $this->actingAs($user)
         ->get('/dashboard')
         ->assertOk()
-        ->assertSee('No orders yet')
-        ->assertSee('No revenue yet')
-        ->assertSee('No marketplace data yet');
+        ->assertSee('Empty Store')
+        ->assertSee('Net profit')
+        ->assertSee('Monthly goal')
+        ->assertSee('No monthly goal has been set.')
+        ->assertSee('Revenue structure');
 });

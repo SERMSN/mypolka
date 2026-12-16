@@ -55,4 +55,9 @@ class Format
     {
         return $date->translatedFormat('M');
     }
+
+    public static function dayMonth(CarbonInterface $date): string
+    {
+        return $date->translatedFormat('j M');
+    }
 }

@@ -3,6 +3,7 @@
 use App\Models\Order;
 use App\Models\User;
 use App\Support\Format;
+use Carbon\CarbonImmutable;
 
 function makeApiTestOrder(User $user, array $overrides = []): Order
 {
@@ -243,6 +244,7 @@ test('the orders API rejects values outside the whitelists', function (array $qu
     'unknown direction' => [['dir' => 'sideways'], 'dir'],
     'unknown status' => [['status' => 'new'], 'status'],
     'unknown marketplace' => [['marketplace' => 'amazon'], 'marketplace'],
+    'unknown period' => [['period' => '30d'], 'period'],
     'zero page' => [['page' => 0], 'page'],
     'non-numeric page' => [['page' => 'first'], 'page'],
     'unsupported per page' => [['per_page' => 8], 'per_page'],
@@ -280,4 +282,38 @@ test('the orders API localizes labels with the selected locale', function () {
         ->assertJsonPath('data.0.status.label', 'Доставлен')
         ->assertJsonPath('data.0.marketplace.label', 'Яндекс Маркет')
         ->assertJsonPath('meta.summary', 'Показано 1–1 (всего 1)');
+});
+
+test('the orders API applies the selected period and marketplace', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-06-15 14:30:00', 'UTC'));
+
+    $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Period Store']);
+
+    makeApiTestOrder($user, [
+        'order_number' => 'CUR-OZON',
+        'marketplace' => 'ozon',
+        'ordered_at' => CarbonImmutable::parse('2026-06-10 10:00:00', 'UTC'),
+    ]);
+    makeApiTestOrder($user, [
+        'order_number' => 'CUR-WB',
+        'marketplace' => 'wildberries',
+        'ordered_at' => CarbonImmutable::parse('2026-06-11 10:00:00', 'UTC'),
+    ]);
+    makeApiTestOrder($user, [
+        'order_number' => 'PREV-OZON',
+        'marketplace' => 'ozon',
+        'ordered_at' => CarbonImmutable::parse('2026-05-20 10:00:00', 'UTC'),
+    ]);
+
+    $this->actingAs($user)
+        ->getJson('/api/orders?'.http_build_query([
+            'marketplace' => 'ozon',
+            'period' => 'month',
+        ]))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.number', 'CUR-OZON')
+        ->assertJsonPath('state.period', 'month')
+        ->assertJsonPath('state.marketplace', 'ozon');
 });

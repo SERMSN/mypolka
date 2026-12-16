@@ -8,6 +8,10 @@ export default (el) => {
         locale,
         showLegend = true,
         height = 300,
+        fontFamily = 'Outfit, sans-serif',
+        strokeLight = null,
+        strokeDark = null,
+        donutSize = '68%',
     } = readConfig(el);
     const currency = currencyFormatter(locale);
 
@@ -18,10 +22,10 @@ export default (el) => {
         chart: {
             type: 'donut',
             height,
-            fontFamily: 'Outfit, sans-serif',
+            fontFamily,
         },
         stroke: {
-            colors: [dark ? '#111827' : '#FFFFFF'],
+            colors: [dark ? (strokeDark ?? '#111827') : (strokeLight ?? '#FFFFFF')],
             width: 2,
         },
         dataLabels: { enabled: false },
@@ -31,7 +35,7 @@ export default (el) => {
                   position: 'bottom',
                   horizontalAlign: 'center',
                   fontSize: '12px',
-                  fontFamily: 'Outfit, sans-serif',
+                  fontFamily,
                   labels: { colors: dark ? '#94A3B8' : '#4B5563' },
                   markers: { size: 5, shape: 'circle', strokeWidth: 0 },
                   itemMargin: { horizontal: 8, vertical: 4 },
@@ -39,7 +43,7 @@ export default (el) => {
             : { show: false },
         plotOptions: {
             pie: {
-                donut: { size: '68%' },
+                donut: { size: donutSize },
             },
         },
         tooltip: {

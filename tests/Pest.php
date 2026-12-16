@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\Order;
+use App\Models\User;
+
 /*
 |--------------------------------------------------------------------------
 | Test Case
@@ -44,4 +47,37 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * Creates an order for the seller owned by the user, optionally with line items.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @param  list<array<string, mixed>>  $items
+ */
+function createCabinetOrder(User $user, array $overrides = [], array $items = []): Order
+{
+    static $sequence = 0;
+    $sequence++;
+
+    $order = $user->ensureSeller()->orders()->create(array_merge([
+        'order_number' => sprintf('CAB-%04d', $sequence),
+        'customer_name' => 'Cabinet Customer',
+        'marketplace' => 'ozon',
+        'status' => 'delivered',
+        'total' => 100,
+        'items_count' => 1,
+        'ordered_at' => now(),
+    ], $overrides));
+
+    foreach ($items as $item) {
+        $order->items()->create(array_merge([
+            'product_name' => 'Test Product',
+            'sku' => 'MUG-350',
+            'quantity' => 1,
+            'price' => $order->total,
+        ], $item));
+    }
+
+    return $order;
 }
