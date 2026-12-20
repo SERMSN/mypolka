@@ -30,6 +30,9 @@ test('seller pages render one main heading', function () {
         '/reviews',
         '/alerts',
         '/finance',
+        '/unit-economics',
+        '/product-cards',
+        '/reports',
         '/stores',
         '/stores/create',
         '/profile',
@@ -213,6 +216,84 @@ test('the alerts page renders summary, filters, table and resolve modal', functi
         ->assertSee('href="/alerts"', false);
 });
 
+test('the unit economics page renders summary, table and detail modal', function () {
+    $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Economics Store']);
+
+    $this->actingAs($user)
+        ->get('/unit-economics')
+        ->assertOk()
+        ->assertSee('<title>Unit economics · myPolka</title>', false)
+        ->assertSee('Price structure, margin and profit scenarios for the selected period.')
+        ->assertSee('x-data="cabinetSummary(', false)
+        ->assertSee('x-data="cabinetTable(', false)
+        ->assertSee('x-data="unitEconomicsDetailDialog(', false)
+        ->assertSee('Price composition')
+        ->assertSee('Growth potential')
+        ->assertSee('Expenses')
+        ->assertSee('Profit / unit')
+        ->assertSee('Breakdown')
+        ->assertSee('What makes up profit')
+        ->assertSee('No products with sales for the selected period')
+        ->assertSee('href="/unit-economics"', false);
+});
+
+test('the product cards page renders insights, filters, table and detail modal', function () {
+    $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Cards Store']);
+
+    $this->actingAs($user)
+        ->get('/product-cards')
+        ->assertOk()
+        ->assertSee('<title>Product cards · myPolka</title>', false)
+        ->assertSee('Card completeness, content rating and improvement hints across marketplaces.')
+        ->assertSee('x-data="cabinetInsights(', false)
+        ->assertSee('x-data="cabinetTable(', false)
+        ->assertSee('x-data="productCardDetailDialog(', false)
+        ->assertSee('Completeness')
+        ->assertSee('Content rating')
+        ->assertSee('Issues')
+        ->assertSee('All ratings')
+        ->assertSee('All fields')
+        ->assertSee('Review')
+        ->assertSee('Product card review')
+        ->assertSee('No product cards found')
+        ->assertSee('href="/product-cards"', false);
+});
+
+test('the reports page renders report cards and export actions', function () {
+    $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Reports Store']);
+
+    $this->actingAs($user)
+        ->get('/reports')
+        ->assertOk()
+        ->assertSee('<title>Reports · myPolka</title>', false)
+        ->assertSee('Download orders, products and finance data for the selected period.')
+        ->assertSee('x-data="cabinetSummary(', false)
+        ->assertSee('reports/export', false)
+        ->assertSee('CSV')
+        ->assertSee('XLSX')
+        ->assertSee('Exports use the selected period and marketplace.')
+        ->assertSee('href="/reports"', false);
+});
+
+test('the sidebar exposes the stage 3 tools section', function () {
+    $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Tools Store']);
+
+    $this->actingAs($user)
+        ->get('/dashboard')
+        ->assertOk()
+        ->assertSee('Tools')
+        ->assertSee('Unit economics')
+        ->assertSee('Product cards')
+        ->assertSee('Reports')
+        ->assertSee('href="/unit-economics"', false)
+        ->assertSee('href="/product-cards"', false)
+        ->assertSee('href="/reports"', false);
+});
+
 test('guests cannot access the new cabinet pages', function () {
     $this->get('/products')->assertRedirect('/login');
     $this->get('/stocks')->assertRedirect('/login');
@@ -221,4 +302,7 @@ test('guests cannot access the new cabinet pages', function () {
     $this->get('/prices')->assertRedirect('/login');
     $this->get('/reviews')->assertRedirect('/login');
     $this->get('/alerts')->assertRedirect('/login');
+    $this->get('/unit-economics')->assertRedirect('/login');
+    $this->get('/product-cards')->assertRedirect('/login');
+    $this->get('/reports')->assertRedirect('/login');
 });

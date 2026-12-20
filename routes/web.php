@@ -9,8 +9,11 @@ use App\Http\Controllers\Api\Cabinet\FinanceController as CabinetFinanceControll
 use App\Http\Controllers\Api\Cabinet\OverviewController as CabinetOverviewController;
 use App\Http\Controllers\Api\Cabinet\PriceController as CabinetPriceController;
 use App\Http\Controllers\Api\Cabinet\ProductController as CabinetProductController;
+use App\Http\Controllers\Api\Cabinet\ProductCardController as CabinetProductCardController;
+use App\Http\Controllers\Api\Cabinet\ReportController as CabinetReportController;
 use App\Http\Controllers\Api\Cabinet\ReviewController as CabinetReviewController;
 use App\Http\Controllers\Api\Cabinet\StockController as CabinetStockController;
+use App\Http\Controllers\Api\Cabinet\UnitEconomicsController as CabinetUnitEconomicsController;
 use App\Http\Controllers\Api\OrderController as OrderApiController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
@@ -22,10 +25,14 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrdersController;
 use App\Http\Controllers\PricesController;
 use App\Http\Controllers\ProductsController;
+use App\Http\Controllers\ProductCardsController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReportExportController;
+use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\ReviewsController;
 use App\Http\Controllers\StoreController;
 use App\Http\Controllers\StocksController;
+use App\Http\Controllers\UnitEconomicsController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -81,6 +88,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/reviews', [ReviewsController::class, 'index'])->name('reviews.index');
     Route::get('/alerts', [AlertsController::class, 'index'])->name('alerts.index');
     Route::get('/finance', [FinanceController::class, 'index'])->name('finance.index');
+    Route::get('/unit-economics', [UnitEconomicsController::class, 'index'])->name('unit-economics.index');
+    Route::get('/product-cards', [ProductCardsController::class, 'index'])->name('product-cards.index');
+    Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
+    Route::get('/reports/export', [ReportExportController::class, 'export'])->name('reports.export');
     Route::get('/stores', [StoreController::class, 'index'])->name('stores.index');
     Route::get('/stores/create', [StoreController::class, 'create'])->name('stores.create');
     Route::post('/stores', [StoreController::class, 'store'])->name('stores.store');
@@ -110,6 +121,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/cabinet/counters', CabinetCounterController::class)->name('api.cabinet.counters');
     Route::get('/api/cabinet/finance/insights', [CabinetFinanceController::class, 'insights'])->name('api.cabinet.finance.insights');
     Route::get('/api/cabinet/finance', [CabinetFinanceController::class, 'index'])->name('api.cabinet.finance');
+    Route::get('/api/cabinet/unit-economics/insights', [CabinetUnitEconomicsController::class, 'insights'])->name('api.cabinet.unit-economics.insights');
+    Route::get('/api/cabinet/unit-economics', [CabinetUnitEconomicsController::class, 'index'])->name('api.cabinet.unit-economics.index');
+    Route::get('/api/cabinet/unit-economics/{listing}', [CabinetUnitEconomicsController::class, 'show'])->name('api.cabinet.unit-economics.show');
+    Route::get('/api/cabinet/product-cards/insights', [CabinetProductCardController::class, 'insights'])->name('api.cabinet.product-cards.insights');
+    Route::get('/api/cabinet/product-cards', [CabinetProductCardController::class, 'index'])->name('api.cabinet.product-cards.index');
+    Route::get('/api/cabinet/product-cards/{listing}', [CabinetProductCardController::class, 'show'])->name('api.cabinet.product-cards.show');
+    Route::get('/api/cabinet/reports/insights', [CabinetReportController::class, 'insights'])->name('api.cabinet.reports.insights');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');

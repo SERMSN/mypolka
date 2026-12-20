@@ -34,6 +34,21 @@ class CabinetAnalyticsService
 
     public function __construct(private readonly CabinetDataService $data) {}
 
+    public function adsRate(): float
+    {
+        return self::ADS_RATE;
+    }
+
+    public function storageRate(): float
+    {
+        return self::STORAGE_RATE;
+    }
+
+    public function taxRate(): float
+    {
+        return self::TAX_RATE;
+    }
+
     /**
      * @return array<string, mixed>
      */

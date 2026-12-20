@@ -27,6 +27,17 @@ class CabinetDataService
         'BAG-20L' => 'accessories',
     ];
 
+    private const BRAND_BY_SKU = [
+        'MUG-350' => 'Nordic Home',
+        'TMG-450' => 'Nordic Home',
+        'AUD-PRO' => 'SoundLine',
+        'HDY-001' => 'Northwear',
+        'LMP-101' => 'Lumio',
+        'SKN-SET' => 'Aurora Care',
+        'YGA-MAT' => 'FlowFit',
+        'BAG-20L' => 'Trailhead',
+    ];
+
     private const MARKETPLACE_ACCOUNT_COUNTS = [
         'ozon' => 2,
         'wildberries' => 2,
@@ -218,6 +229,8 @@ class CabinetDataService
 
             foreach ($this->marketplaceKeys($seller) as $marketplace) {
                 $listingId = $marketplace.':'.$sku;
+                $contentSeed = crc32('content|'.$seller->id.'|'.$listingId);
+                $hasPhoto = $photoSeed % 5 !== 0;
                 $marketplaceConfig = config('marketplaces.'.$marketplace);
                 $marketplaceAccounts = array_values(array_filter(
                     $accounts,
@@ -262,7 +275,16 @@ class CabinetDataService
                     'margin' => $price > 0 ? round(($price - $cost) / $price * 100, 1) : 0.0,
                     'available' => $available,
                     'in_transit' => $inTransit,
-                    'has_photo' => $photoSeed % 5 !== 0,
+                    'has_photo' => $hasPhoto,
+                    'brand' => self::BRAND_BY_SKU[$sku] ?? null,
+                    'photo_count' => $hasPhoto ? 1 + ($contentSeed % 6) : 0,
+                    'video_count' => $contentSeed % 3 === 0 ? 0 : 1 + ($contentSeed % 2),
+                    'description_length' => $contentSeed % 6 === 0 ? 0 : 60 + ($contentSeed % 320),
+                    'characteristics_count' => $contentSeed % 5 === 0 ? 0 : 2 + ($contentSeed % 9),
+                    'has_seo_title' => $contentSeed % 7 !== 0,
+                    'has_seo_description' => $contentSeed % 5 !== 0,
+                    'has_barcode' => $contentSeed % 4 !== 0,
+                    'marketplace_score' => $contentSeed % 6 === 0 ? 0 : 50 + ($contentSeed % 46),
                     'status' => $available > 0 ? 'active' : 'out_of_stock',
                 ];
             }

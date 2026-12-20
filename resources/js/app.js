@@ -12,7 +12,9 @@ import cabinetTable from "./components/cabinet-table";
 import initCharts from "./components/chart";
 import ordersTable from "./components/orders-table";
 import priceHistoryDialog from "./components/price-history-dialog";
+import productCardDetailDialog from "./components/product-card-detail-dialog";
 import reviewReplyDialog from "./components/review-reply-dialog";
+import unitEconomicsDetailDialog from "./components/unit-economics-detail-dialog";
 import registerUi from "./ui";
 
 window.Alpine = Alpine;
@@ -71,8 +73,10 @@ Alpine.data("cabinetTable", cabinetTable);
 Alpine.data("cabinetSummary", cabinetSummary);
 Alpine.data("advertisingDetailDialog", advertisingDetailDialog);
 Alpine.data("priceHistoryDialog", priceHistoryDialog);
+Alpine.data("productCardDetailDialog", productCardDetailDialog);
 Alpine.data("reviewReplyDialog", reviewReplyDialog);
 Alpine.data("alertResolveDialog", alertResolveDialog);
+Alpine.data("unitEconomicsDetailDialog", unitEconomicsDetailDialog);
 
 Alpine.start();
 

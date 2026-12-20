@@ -53,6 +53,18 @@ return [
         'title' => 'mypolka.meta.finance.title',
         'description' => 'mypolka.meta.finance.description',
     ],
+    '/unit-economics' => [
+        'title' => 'mypolka.meta.unitEconomics.title',
+        'description' => 'mypolka.meta.unitEconomics.description',
+    ],
+    '/product-cards' => [
+        'title' => 'mypolka.meta.productCards.title',
+        'description' => 'mypolka.meta.productCards.description',
+    ],
+    '/reports' => [
+        'title' => 'mypolka.meta.reports.title',
+        'description' => 'mypolka.meta.reports.description',
+    ],
     '/stores' => [
         'title' => 'mypolka.meta.stores.title',
         'description' => 'mypolka.meta.stores.description',

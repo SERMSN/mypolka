@@ -40,6 +40,10 @@ primitives, dark/light theme store, and chart setup.
     module handles create/edit/switch/delete and exposes a per-account store limit hook for
     future subscription plans. New stores receive demo data for the selected marketplace. Store
     avatars are removed; only the profile avatar remains.
+  - Stage 3 tools: unit economics (store summary, price structure, growth potential, per-product
+    margin/DRR and a calculation modal with waterfall, donut and scenarios), product cards
+    (completeness, content rating, quality filters and improvement hints) and reports
+    (orders, products and finance downloads as CSV or XLSX).
   - Changing the shared header filter refreshes every dependent widget and table asynchronously
     through the cabinet JSON APIs without a full page reload.
 - **Orders section** at `/orders` with an async table backed by `GET /api/orders`: all sorting,
@@ -48,8 +52,8 @@ primitives, dark/light theme store, and chart setup.
   (`10`, `30`, `50`, `100`, `500`) matching the other cabinet tables. Marketplace and period come
   from the shared header filter.
 - **Localization** — English and Russian UI, including auth, landing, overview, products, advertising,
-  stocks, prices, reviews, alerts, finance, orders table, validation messages, dates via Carbon, and numbers/currencies via
-  `NumberFormatter`.
+  stocks, prices, reviews, alerts, finance, unit economics, product cards, reports, orders table,
+  validation messages, dates via Carbon, and numbers/currencies via `NumberFormatter`.
   Use the language switcher in the profile menu or the compact switcher on the landing/auth pages.
   The choice is stored in the session and a one-year `locale` cookie.
 - **Profile** — edit name, INN and an optional profile avatar. Email is set at registration and
@@ -67,6 +71,16 @@ primitives, dark/light theme store, and chart setup.
 - **Dark / light theme** on the landing page, auth pages, dashboard, and profile. The preference is
   remembered in `localStorage`.
 - **Docker / Laravel Sail** with MySQL, Redis, and Mailpit; Vite is configured for access from the host.
+
+## Roadmap
+
+1. **Stage 1 — closed:** overview, orders, products, stocks, finance.
+2. **Stage 2 — closed:** advertising, prices, reviews, alerts.
+3. **Stage 3 — closed:** unit economics, product cards, reports.
+4. **Next technical tracks:** real marketplace API integration, production hardening, then
+   tariffs/subscriptions on top of the `StoreLimit` hook.
+
+See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 
 ## Pages
 
@@ -86,6 +100,9 @@ primitives, dark/light theme store, and chart setup.
 | `/reviews` | Auth | Review summary, rating distribution, answer filters and reply modal |
 | `/alerts` | Auth | Alert severity/type/status filters, open/resolved workflow and resolve modal |
 | `/finance` | Auth | Async finance ledger: summary cards, operation structure and filters |
+| `/unit-economics` | Auth | Unit economics: price structure, growth potential, product profitability table and calculation modal |
+| `/product-cards` | Auth | Product cards: completeness, content rating, quality filters and improvement review |
+| `/reports` | Auth | Orders, products and finance reports with CSV/XLSX downloads |
 | `/stores` | Auth | Store management: create, edit, switch/All stores, delete and inspect account stores |
 | `/profile` | Auth | Account profile, profile avatar and INN |
 | `/api/cabinet/overview` | Auth (JSON) | Filtered overview: KPI metrics, chart series and all widget data; `marketplace`, `period` |
@@ -108,7 +125,15 @@ primitives, dark/light theme store, and chart setup.
 | `/api/cabinet/counters` | Auth (JSON) | Unanswered reviews and open alerts for the current filter; `marketplace`, `period` |
 | `/api/cabinet/finance` | Auth (JSON) | Finance ledger table; `marketplace`, `period`, `search`, `type`, `store`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/finance/insights` | Auth (JSON) | Finance summary cards and operation-structure donut; `marketplace`, `period` |
+| `/api/cabinet/unit-economics` | Auth (JSON) | Unit economics table; `marketplace`, `period`, `search`, `sort`, `dir`, `page`, `per_page` |
+| `/api/cabinet/unit-economics/insights` | Auth (JSON) | Store cards, price structure and growth potential; `marketplace`, `period` |
+| `/api/cabinet/unit-economics/{listing}` | Auth (JSON) | Product cost structure, waterfall and scenarios; `marketplace`, `period` |
+| `/api/cabinet/product-cards` | Auth (JSON) | Product card quality table; `marketplace`, `period`, `search`, `status`, `missing`, `sort`, `dir`, `page`, `per_page` |
+| `/api/cabinet/product-cards/insights` | Auth (JSON) | Product card summary and quality donut; `marketplace`, `period` |
+| `/api/cabinet/product-cards/{listing}` | Auth (JSON) | Card checklist, hints and content metadata; `marketplace` |
+| `/api/cabinet/reports/insights` | Auth (JSON) | Report counts and last-export timestamps; `marketplace`, `period` |
 | `/api/orders` | Auth (JSON) | Seller orders: `search`, `sort`, `dir`, `page`, `per_page`, `status`, `marketplace`, `period` |
+| `/reports/export` | Auth | Download a report: `type`, `format`, `marketplace`, `period` |
 | `/locale/{locale}` | Guest/Auth | Switch UI language (`en` or `ru`) |
 
 Legacy TailAdmin URLs `/signin` and `/signup` redirect to `/login` and `/register`.
@@ -143,6 +168,10 @@ Cabinet pages use the same `marketplace` and `period` filters plus local table f
 - Finance (`/api/cabinet/finance`): `search`, `type` (`sale`, `commission`, `logistics`, `storage`,
   `refund`, `penalty`, `payout`, `adjustment`), `store` (seller account IDs), and
   `sort` (`date`, `amount`, `type`)
+- Unit economics (`/api/cabinet/unit-economics`): `search` and `sort` (`name`, `price`, `units`,
+  `revenue`, `profit`, `margin`, `drr`, `profit_per_unit`)
+- Product cards (`/api/cabinet/product-cards`): `search`, `status` (`good`, `average`, `bad`),
+  `missing` (card checklist key), and `sort` (`name`, `completeness`, `rating`, `issues`)
 
 All cabinet tables validate `dir` (`asc`, `desc`), positive `page`, and `per_page`
 (`10`, `30`, `50`, `100`, `500`; default `10`); pages past the end are clamped to the last page.
@@ -182,6 +211,18 @@ For ongoing demo traffic, append a different random 100–500 orders to every cu
 ```
 
 Options `--min` and `--max` adjust the per-store range.
+
+## Reports
+
+`/reports` exports three report types for the current period and marketplace/store selection:
+
+- **Orders** — order number, status, date, amount, marketplace, store, customer and item count;
+- **Products** — current catalog with SKU, price, cost, margin, stock and category;
+- **Finance** — ledger operations with document, date, type, description, amount, store and
+  marketplace.
+
+Each report can be downloaded as CSV (UTF-8 with BOM, `;` separator) or XLSX. XLSX files are
+generated by the dependency-free `App\Support\Export\XlsxWriter`.
 
 ## Demo account
 
@@ -299,7 +340,9 @@ the async overview shell and API (period ranges, marketplace filtering, previous
 KPI and widget payloads, low-stock attention, goal and tenant isolation), the products, stocks,
 finance, advertising, prices, reviews and alerts pages and JSON APIs (local filters, search,
 sorting, pagination, validation, stock summary math, finance ledger consistency, returned-order
-refunds, demo reply/resolve mutations and localization), the period resolver, the orders
+refunds, demo reply/resolve mutations and localization), the stage 3 tools (unit-economics
+summary/rows/detail, product-card quality filters and review data, report insights, CSV headers
+and a readable XLSX worksheet), the period resolver, the orders
 page/API (search, page sizes, sorting, filters and tenant isolation), multi-store accounts
 (store CRUD, one-marketplace validation, All stores aggregation, store limits, API connection
 fields and marketplace-specific field visibility, active-store scoping and ownership), demo
@@ -313,7 +356,7 @@ INN, read-only email and profile-avatar upload/removal.
 app/
 ├── Console/Commands/AppendDemoOrders.php     # demo:append-orders for existing stores
 ├── Http/Controllers/Api/OrderController.php  # async orders endpoint
-├── Http/Controllers/Api/Cabinet/             # overview, products, stocks, finance and marketing JSON APIs
+├── Http/Controllers/Api/Cabinet/             # overview, products, stocks, finance, stage 2 and stage 3 JSON APIs
 ├── Http/Controllers/Auth/                    # session auth + password reset controllers
 ├── Http/Controllers/DashboardController.php
 ├── Http/Controllers/FinanceController.php
@@ -321,17 +364,22 @@ app/
 ├── Http/Controllers/OrdersController.php
 ├── Http/Controllers/ProfileController.php
 ├── Http/Controllers/ProductsController.php
+├── Http/Controllers/ProductCardsController.php
+├── Http/Controllers/ReportsController.php
+├── Http/Controllers/ReportExportController.php  # CSV/XLSX report downloads
 ├── Http/Controllers/StoreController.php      # account-level store module
 ├── Http/Controllers/StocksController.php
+├── Http/Controllers/UnitEconomicsController.php
 ├── Http/Middleware/SetLocale.php
 ├── Http/Requests/                            # auth/profile, cabinet filter, and table index requests
 ├── Models/                                   # User, Seller (store), Order, OrderItem
-├── Services/Cabinet/                         # per-store fixtures, analytics, finance, overview and marketing
+├── Services/Cabinet/                         # per-store fixtures, analytics, finance, overview, marketing and stage 3 tools
 ├── Services/Media/                           # profile-avatar storage and cleanup
 ├── Services/Stores/                          # active/all-stores context and per-account limit
 ├── Services/DemoDataService.php              # deterministic demo workspace generator
 └── Support/
     ├── Cabinet/                              # periods, enums and table sort/pagination helpers
+    ├── Export/XlsxWriter.php                 # dependency-free XLSX writer
     └── Format.php                            # locale-aware number/currency/date formatting
 
 config/

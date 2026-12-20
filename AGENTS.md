@@ -4,9 +4,20 @@
 > It is built on TailAdmin Free Laravel: Laravel 12, Blade, Tailwind CSS v4, Alpine.js, Vite and ApexCharts.
 
 The seller cabinet now covers stage 1 (overview, orders, products, stocks, finance), stage 2
-(advertising, prices, reviews, alerts) and account-level multi-store management. All cabinet data
-is deterministic per store and read-only; review replies and resolved alerts are demo mutations
-kept in the current browser session.
+(advertising, prices, reviews, alerts), stage 3 (unit economics, product cards, reports) and
+account-level multi-store management. All cabinet data is deterministic per store and read-only;
+review replies and resolved alerts are demo mutations kept in the current browser session.
+
+## Roadmap
+
+1. **Stage 1 — closed:** overview, orders, products, stocks, finance.
+2. **Stage 2 — closed:** advertising, prices, reviews, alerts.
+3. **Stage 3 — closed:** unit economics, product cards, reports.
+4. **Next technical tracks:** real marketplace API integration, production hardening, then
+   tariffs/subscriptions on top of the `StoreLimit` hook.
+
+Keep this list and the stage sections in `README.md` in sync when the roadmap changes.
+The detailed checklist lives in `ROADMAP.md`.
 
 ## Repo Map
 
@@ -15,19 +26,20 @@ app/
 ├── Console/Commands/AppendDemoOrders.php  # demo:append-orders for existing stores
 ├── Helpers/MenuHelper.php              # sidebar items and inline SVG icons
 ├── Http/
-│   ├── Controllers/                    # page controllers (Dashboard, Orders, Products, Advertising, Stocks, Prices, Reviews, Alerts, Finance, Store, Profile)
+│   ├── Controllers/                    # page controllers (dashboard, orders, products, advertising, stocks, prices, reviews, alerts, finance, unit economics, product cards, reports, stores, profile)
 │   │   └── Api/Cabinet/                # JSON controllers for every cabinet section
 │   ├── Middleware/SetLocale.php        # session/cookie locale resolution
 │   └── Requests/                       # CabinetFilterRequest base, per-table, store and review-reply requests
 ├── Models/                             # User, Seller, Order, OrderItem
 ├── Services/
-│   ├── Cabinet/                        # fixtures, analytics, overview, finance, advertising, prices, reviews, alerts, counters
+│   ├── Cabinet/                        # fixtures, analytics, overview, finance, advertising, prices, reviews, alerts, counters, unit economics, product cards, reports
 │   ├── Media/AvatarStore.php           # profile-avatar storage and reference-safe deletion
 │   ├── Stores/                         # active/all-stores context and per-account store limit
 │   ├── Orders/OrderPresenter.php       # orders table row presenter
 │   └── DemoDataService.php             # registration/demo workspace generator
 ├── Support/
-│   ├── Cabinet/                        # CabinetPeriod, CabinetTable, Sparkline, enums
+│   ├── Cabinet/                        # CabinetPeriod, CabinetTable, Sparkline, CardCheck/CardQualityStatus/ReportType enums
+│   ├── Export/XlsxWriter.php           # dependency-free single-sheet XLSX writer
 │   ├── Format.php                      # localized numbers, money, percentages and dates
 │   └── Ui/                             # BadgeVariants, ButtonVariants, AsChild
 └── View/Components/                    # class-based Blade components
@@ -59,7 +71,7 @@ resources/
 │   └── ui/                             # Alpine behaviour for <x-ui.*> primitives
 └── views/
     ├── layouts/                        # app, fullscreen, sidebar, header, head-meta, favicons
-    ├── pages/                          # landing, auth, dashboard, orders, products, advertising, stocks, prices, reviews, alerts, finance, stores, profile
+    ├── pages/                          # landing, auth, dashboard, orders, products, advertising, stocks, prices, reviews, alerts, finance, unit-economics, product-cards, reports, stores, profile
     └── components/
         ├── cabinet/                    # shared cabinet UI, summaries and dialogs
         ├── header/store-switcher.blade.php # account store switcher
@@ -67,7 +79,7 @@ resources/
         └── main/dashboard/seller/       # overview widgets
 
 routes/web.php                          # pages, stores, auth, locale switch, seller APIs
-tests/Feature/                          # Pest feature tests for auth, APIs, pages, localization and brand
+tests/Feature/                          # Pest feature tests for auth, APIs, pages, exports, localization and brand
 ```
 
 ## Application Routes
@@ -86,6 +98,10 @@ tests/Feature/                          # Pest feature tests for auth, APIs, pag
 - `/reviews` — review summary, rating distribution, review table and reply modal.
 - `/alerts` — alert summary, filters, alert table and resolve modal.
 - `/finance` — finance ledger, local filters and operation-structure donut.
+- `/unit-economics` — store-level price composition, growth potential, product profitability
+  table and per-product calculation modal.
+- `/product-cards` — card completeness, content rating, checklist/hints and quality filters.
+- `/reports` — report cards for orders, products and finance with CSV/XLSX exports.
 - `/stores` — account store module: list/create/edit/switch/delete stores, including “All stores”.
 - `/profile` — account details, profile avatar and INN (store settings moved to `/stores`).
 - `/locale/{locale}` — switches UI language (`en` or `ru`).
@@ -105,11 +121,19 @@ the synthetic all-stores scope when “All stores” is selected.
 | `GET /api/cabinet/reviews`, `/reviews/insights` | Review table and summary; reply: `POST /reviews/{review}/reply` |
 | `GET /api/cabinet/alerts`, `/alerts/insights` | Alert table and summary; resolve: `POST /alerts/{alert}/resolve` |
 | `GET /api/cabinet/finance`, `/finance/insights` | Finance ledger and summary |
+| `GET /api/cabinet/unit-economics`, `/unit-economics/insights` | Unit economics table and summary; detail: `GET /unit-economics/{listing}` |
+| `GET /api/cabinet/product-cards`, `/product-cards/insights` | Product-card quality table and summary; detail: `GET /product-cards/{listing}` |
+| `GET /api/cabinet/reports/insights` | Report counts and last-export timestamps |
 | `GET /api/cabinet/counters` | Open alerts and unanswered reviews for the current filter |
 | `GET /api/orders` | Orders table |
 
 Page titles/descriptions are keyed in `config/page-meta.php` and rendered through
 `layouts/head-meta.blade.php`.
+
+Report exports are authenticated and tenant-scoped through `ensureSeller()`:
+
+- `GET /reports/export?type={orders|products|finance}&format={csv|xlsx}&period=...` — downloads a
+  report; CSV uses UTF-8 BOM + `;`, XLSX is generated without external dependencies.
 
 Store management is server-rendered rather than JSON:
 
@@ -228,6 +252,12 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 - `CabinetAnalyticsService` — comparisons, aggregates, listing sales, channel/account breakdowns,
   ABC, top products, product rows/insights, stock rows/insights.
 - `CabinetFinanceService` — seller ledger derived from orders.
+- `CabinetUnitEconomicsService` — store summary (5 KPI cards, price structure, growth potential),
+  per-listing rows and product detail (waterfall bars, donut structure and price/DRR scenarios).
+- `CabinetProductCardService` — deterministic completeness checklist, content rating, quality
+  distribution, table rows and per-card detail. Quality fields live in `CabinetDataService::catalog()`.
+- `CabinetReportService` — report counts, CSV/XLSX export rows for orders, products and finance,
+  and last-export timestamps in the cache.
 - `OverviewService` — builds the stage 1 overview payload.
 - `CabinetAdvertisingService` — 5 seller accounts × 3 campaign types (search, auto, banners),
   deterministic daily spend/revenue/CTR/CPC/orders, statuses, top campaigns and modal daily series.
@@ -268,6 +298,23 @@ follow the same deterministic-fixture approach unless the user asks for persiste
   Alert resolutions update status, summary and sidebar counters.
 - Status, type and severity labels come from enums in `App\Support\Cabinet`.
 
+### Stage 3 behaviour
+
+- Unit economics is built on the same billable-order totals as analytics (`revenue`, `cogs`,
+  `commission`, `logistics`, `storage`, `ads`, `tax`, `net_profit`). Per-listing rows allocate
+  order logistics by line revenue; product detail returns both period and per-unit waterfall
+  series, 7-row price structure, break-even units and `Base`/`DRR 5%`/`Price +5%`/`Price -7%`
+  scenarios.
+- Product cards use deterministic content metadata from `CabinetDataService::catalog()`
+  (`brand`, `photo_count`, `description_length`, `characteristics_count`, `video_count`,
+  SEO flags, barcode and `marketplace_score`). Completeness is 65% checklist + 35% marketplace
+  score. Quality status thresholds are `>=80` good, `>=55` average, otherwise bad.
+- Reports are download cards for `orders`, `products` and `finance` with CSV (`;`, BOM) and
+  XLSX (`App\Support\Export\XlsxWriter`, no external package) exports. Products export the
+  current catalog regardless of period; orders and finance use the selected period and marketplace.
+- The new sections are grouped under the sidebar “Tools” (`mypolka.sidebar.tools`), separate
+  from the workspace navigation.
+
 ### Async cabinet UI
 
 - `resources/views/components/cabinet/table-shell.blade.php` — shared table shell: search,
@@ -280,13 +327,16 @@ follow the same deterministic-fixture approach unless the user asks for persiste
 - `resources/views/components/cabinet/summary-cards.blade.php` — generic cards used by the
   page-specific advertising, reviews and alerts summaries.
 - `cabinetSummary` (`resources/js/components/cabinet-summary.js`) — async cards/custom summary
-  data; used by `advertising-summary`, `reviews-summary` and `alerts-summary`.
+  data; used by `advertising-summary`, `reviews-summary`, `alerts-summary`,
+  `unit-economics-summary` and `reports-summary`.
 - `x-cabinet.sort-th` — sortable table header.
 - Detail modals use `x-ui.dialog` and server-rendered SVG paths from `App\Support\Cabinet\Sparkline`:
   - `advertising-detail-dialog`
   - `price-history-dialog`
   - `review-reply-dialog`
   - `alert-resolve-dialog`
+  - `unit-economics-detail-dialog`
+  - `product-card-detail-dialog`
 
 Important Alpine details:
 
@@ -335,7 +385,7 @@ Important Alpine details:
   2. Add title/description keys in `config/page-meta.php`.
   3. Create the view in `resources/views/pages/...` (seller pages extend `layouts.app`).
   4. Add both locale strings.
-  5. Add the sidebar item in `MenuHelper::getMainNavItems()` if applicable.
+  5. Add the sidebar item in `MenuHelper::getMainNavItems()` or `getMenuGroups()` if applicable.
 - **New reusable component**
   - Cabinet feature component: `resources/views/components/cabinet/<name>.blade.php`.
   - Generic primitive: `resources/views/components/ui/<name>.blade.php`.
@@ -420,6 +470,8 @@ Important Alpine details:
     `CabinetFinanceApiTest`, `CabinetPeriodTest`;
   - stage 2 APIs: `CabinetAdvertisingApiTest`, `CabinetPricesApiTest`, `CabinetReviewsApiTest`,
     `CabinetAlertsApiTest`;
+  - stage 3 APIs/exports: `CabinetUnitEconomicsApiTest`, `CabinetProductCardsApiTest`,
+    `CabinetReportsTest`;
   - account/stores: `StoreManagementTest`, `ProfileTest`;
   - pages/localization: `CabinetPagesTest`, `LocalizationTest`, `DashboardTest`;
   - demo data generation: `DemoDataOrderAppendTest`;
@@ -430,6 +482,8 @@ Important Alpine details:
   `AuthTest` covers the signup marketplace field; `CabinetPagesTest` covers the Store settings
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
   `ProfileTest` covers read-only email and `DemoDataOrderAppendTest` covers appending orders.
+  Stage 3 tests cover unit-economics summary/rows/detail, card quality filters and modal data,
+  report insights, last-export cache, CSV BOM/headers and a readable XLSX worksheet.
 - `tests/Pest.php` has `createCabinetOrder()` and `seedMarketingCabinet()` helpers. Use
   `$this->travelTo(...)` for deterministic period/review/price tests.
 - Do not hardcode demo data into tests; build sellers/orders through the factories and helpers.
@@ -450,6 +504,9 @@ Important Alpine details:
   account menu/Store settings link, “All stores” alignment, no store avatars,
   all-stores/marketplace filter behaviour, dynamic API key/Client ID visibility per marketplace,
   single page headings, read-only profile email, profile avatar retention and signup marketplace.
+- Stage 3 QA is in the workspace-root `.preview/qa-stage3/qa.cjs`. It verifies the Tools
+  navigation, unit-economics summary and product modal (including the period/per-unit waterfall),
+  product-card quality filters and review modal, report cards and a real CSV download.
 - After changing JS/Blade assets run `npm run build` (or ensure the Vite watcher is running) and
   re-check the GUI at `http://localhost`.
 - Keep `resources/views/layouts/app.blade.php`'s inline `Alpine.store('cabinetFilter')` block and
@@ -493,6 +550,10 @@ Important Alpine details:
   page. Keep one main heading per page.
 - Don't show Client ID for Wildberries/Yandex Market or show connection fields a marketplace
   does not require; extend `config/marketplaces.php` connection flags instead.
+- Don't expose report exports without authentication and `ensureSeller()` tenant scope; keep
+  report row builders in `CabinetReportService` instead of querying in Blade or controllers.
+- Don't hardcode product-card checklist fields in Blade/JS; add them to `CardCheck` and both
+  locale files.
 - Don't bypass `StoreLimit` on any store-creation path, don't delete the last store, and don't
   skip the ownership check on store activation/edit/delete endpoints.
 - Don't add un-scoped `marketplaceKeys()` calls. Store marketplace scoping belongs in
@@ -559,6 +620,14 @@ Important Alpine details:
    per current store; the command reports before/after totals.
 3. Prefer this command for live demo data. Do not use `migrate:fresh`, `db:seed` or a data reset
    against the live MySQL database.
+
+### Add a report type
+
+1. Add a case to `App\Support\Cabinet\ReportType` and its labels/descriptions/sheet name in both
+   locale files.
+2. Add a row builder to `CabinetReportService` and route it from `exportRows()`.
+3. Add count logic to `insights()` and a report card to `reports-summary.blade.php`.
+4. Add an export test covering the new header and a CSV/XLSX download.
 
 ### Add/change a locale string
 

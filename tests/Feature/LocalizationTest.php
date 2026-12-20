@@ -257,6 +257,51 @@ test('the profile page is localized in Russian', function () {
         ->assertSee('Владелец');
 });
 
+test('the stage 3 tools are localized in Russian', function () {
+    $user = User::factory()->create(['name' => 'Иван']);
+    $user->seller()->create(['store_name' => 'Магазин']);
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/dashboard')
+        ->assertOk()
+        ->assertSee('Инструменты')
+        ->assertSee('Юнит-экономика')
+        ->assertSee('Карточки товаров')
+        ->assertSee('Отчёты');
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/unit-economics')
+        ->assertOk()
+        ->assertSee('<title>Юнит-экономика · myPolka</title>', false)
+        ->assertSee('Из чего состоит цена')
+        ->assertSee('Потенциал роста')
+        ->assertSee('Расходы')
+        ->assertSee('Расчёт');
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/product-cards')
+        ->assertOk()
+        ->assertSee('<title>Карточки товаров · myPolka</title>', false)
+        ->assertSee('Заполненность')
+        ->assertSee('Контент-рейтинг')
+        ->assertSee('Все рейтинги')
+        ->assertSee('Все поля')
+        ->assertSee('Разбор');
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/reports')
+        ->assertOk()
+        ->assertSee('<title>Отчёты · myPolka</title>', false)
+        ->assertSee('Скачайте данные по заказам')
+        ->assertSee('Выгрузки используют выбранный период')
+        ->assertSee('CSV')
+        ->assertSee('XLSX');
+});
+
 test('the orders section is localized in Russian', function () {
     $user = User::factory()->create();
     $user->seller()->create(['store_name' => 'Магазин']);
