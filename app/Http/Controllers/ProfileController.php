@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\Media\AvatarStore;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
@@ -18,44 +18,37 @@ class ProfileController extends Controller
         return view('pages.profile', [
             'title' => __('mypolka.meta.profile.title'),
             'user' => $user,
-            'seller' => $user->ensureSeller(),
+            'storeCount' => $user->stores()->count(),
         ]);
     }
 
-    public function update(ProfileUpdateRequest $request): RedirectResponse
+    public function update(ProfileUpdateRequest $request, AvatarStore $avatars): RedirectResponse
     {
         $user = $request->user();
-        $seller = $user->ensureSeller();
         $data = $request->validated();
+        $oldAvatar = $user->avatar_path;
 
-        DB::transaction(function () use ($request, $user, $seller, $data): void {
+        DB::transaction(function () use ($request, $user, $data, $avatars): void {
             $user->fill([
                 'name' => $data['name'],
-                'email' => $data['email'],
+                'inn' => $data['inn'] ?? null,
             ])->save();
 
-            $seller->store_name = $data['store_name'];
-
             if ($request->hasFile('avatar')) {
-                $this->deleteAvatar($seller);
-                $seller->avatar_path = $request->file('avatar')->store('avatars', 'public');
+                $user->avatar_path = $avatars->store($request->file('avatar'));
             } elseif ($request->boolean('remove_avatar')) {
-                $this->deleteAvatar($seller);
-                $seller->avatar_path = null;
+                $user->avatar_path = null;
             }
 
-            $seller->save();
+            $user->save();
         });
+
+        if ($oldAvatar && $oldAvatar !== $user->avatar_path) {
+            $avatars->deleteIfUnused($oldAvatar);
+        }
 
         return redirect()
             ->route('profile.edit')
             ->with('status', __('mypolka.profile.saved'));
-    }
-
-    private function deleteAvatar($seller): void
-    {
-        if ($seller->avatar_path) {
-            Storage::disk('public')->delete($seller->avatar_path);
-        }
     }
 }

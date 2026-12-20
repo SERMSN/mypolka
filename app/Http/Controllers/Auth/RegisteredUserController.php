@@ -28,8 +28,9 @@ class RegisteredUserController extends Controller
                 'password' => $request->validated('password'),
             ]);
 
-            $seller = $user->seller()->create([
+            $seller = $user->stores()->create([
                 'store_name' => $request->validated('store_name'),
+                'marketplace' => $request->validated('marketplace'),
             ]);
 
             // Every new workspace starts with a realistic demo dataset.

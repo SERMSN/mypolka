@@ -26,6 +26,8 @@ test('the orders section renders the full async orders table and page size optio
         ->assertSee('1 month')
         ->assertSee('Status')
         ->assertSee('Marketplace')
+        ->assertSee('type="search"', false)
+        ->assertSee('aria-label="Search"', false)
         ->assertSee('Rows per page')
         ->assertSee('name="per_page"', false)
         ->assertSee('value="10"', false)

@@ -46,6 +46,11 @@ class Format
         return $date->isoFormat('ll');
     }
 
+    public static function dateTime(CarbonInterface $date): string
+    {
+        return $date->isoFormat('ll HH:mm');
+    }
+
     public static function month(CarbonInterface $date): string
     {
         return $date->translatedFormat('M Y');

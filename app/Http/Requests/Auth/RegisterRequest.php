@@ -23,6 +23,7 @@ class RegisterRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'store_name' => ['required', 'string', 'max:255'],
+            'marketplace' => ['required', 'string', Rule::in(array_keys(config('marketplaces', [])))],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)],
             'password' => ['required', 'confirmed', Password::min(8)],
         ];
@@ -43,6 +44,7 @@ class RegisterRequest extends FormRequest
         return [
             'name' => __('mypolka.fields.name'),
             'store_name' => __('mypolka.fields.store_name'),
+            'marketplace' => __('mypolka.fields.marketplace'),
             'email' => __('mypolka.fields.email'),
             'password' => __('mypolka.fields.password'),
         ];

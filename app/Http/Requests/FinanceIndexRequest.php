@@ -11,7 +11,7 @@ class FinanceIndexRequest extends CabinetFilterRequest
 {
     public function rules(): array
     {
-        $seller = $this->user()?->seller;
+        $seller = $this->user()?->ensureSeller();
         $accounts = $seller
             ? array_column(app(CabinetDataService::class)->accounts($seller), 'id')
             : [];

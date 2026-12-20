@@ -1,0 +1,268 @@
+<?php
+
+namespace App\Services\Cabinet;
+
+use App\Models\Seller;
+use App\Support\Cabinet\CabinetPeriod;
+use App\Support\Format;
+use App\Support\Ui\BadgeVariants;
+use Carbon\CarbonImmutable;
+
+/**
+ * Per-seller review fixtures plus session-scoped demo replies.
+ */
+class CabinetReviewService
+{
+    /** @var array<int, list<array<string, mixed>>> */
+    private array $baseReviews = [];
+
+    /** @var array<int, array<string, string>> */
+    private const RATING_COLORS = [
+        5 => '#12B886',
+        4 => '#465FFF',
+        3 => '#F79009',
+        2 => '#F97316',
+        1 => '#F04438',
+    ];
+
+    public function __construct(
+        private readonly CabinetDataService $data,
+        private readonly CabinetDemoState $state,
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function insights(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
+    {
+        $rows = $this->rows($seller, $period, $marketplace);
+        $total = count($rows);
+        $unanswered = count(array_filter($rows, fn (array $row): bool => ! $row['answered']));
+        $negative = count(array_filter(
+            $rows,
+            fn (array $row): bool => in_array($row['rating_raw'], [1, 2], true),
+        ));
+        $average = $total > 0
+            ? round(array_sum(array_column($rows, 'rating_raw')) / $total, 1)
+            : 0.0;
+        $distribution = [];
+
+        foreach ([5, 4, 3, 2, 1] as $rating) {
+            $count = count(array_filter(
+                $rows,
+                fn (array $row): bool => $row['rating_raw'] === $rating,
+            ));
+            $percent = $total > 0 ? round($count / $total * 100, 1) : 0.0;
+            $distribution[] = [
+                'rating' => $rating,
+                'count' => $count,
+                'count_formatted' => Format::number($count),
+                'percent' => $percent,
+                'percent_formatted' => Format::percent($percent),
+                'color' => self::RATING_COLORS[$rating],
+            ];
+        }
+
+        return [
+            'cards' => [
+                [
+                    'key' => 'total',
+                    'label' => __('mypolka.cabinet.reviews.cards.total'),
+                    'value' => Format::number($total),
+                    'hint' => __('mypolka.cabinet.reviews.cards.total_hint'),
+                    'tone' => null,
+                ],
+                [
+                    'key' => 'unanswered',
+                    'label' => __('mypolka.cabinet.reviews.cards.unanswered'),
+                    'value' => Format::number($unanswered),
+                    'hint' => __('mypolka.cabinet.reviews.cards.unanswered_hint'),
+                    'tone' => $unanswered > 0 ? 'amber' : 'green',
+                ],
+                [
+                    'key' => 'average',
+                    'label' => __('mypolka.cabinet.reviews.cards.average'),
+                    'value' => Format::number($average, 1),
+                    'hint' => __('mypolka.cabinet.reviews.cards.average_hint'),
+                    'tone' => null,
+                ],
+                [
+                    'key' => 'negative',
+                    'label' => __('mypolka.cabinet.reviews.cards.negative'),
+                    'value' => Format::number($negative),
+                    'hint' => __('mypolka.cabinet.reviews.cards.negative_hint'),
+                    'tone' => $negative > 0 ? 'red' : 'green',
+                ],
+            ],
+            'distribution' => $distribution,
+            'total' => $total,
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function rows(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
+    {
+        [$from, $to] = $period->range();
+        $replies = $this->state->reviewReplies($seller);
+
+        return array_values(array_map(
+            fn (array $review): array => $this->present($review, $replies[$review['id']] ?? null),
+            array_filter(
+                $this->baseReviews($seller),
+                fn (array $review): bool => $review['published_at']->betweenIncluded($from, $to)
+                    && ($marketplace === null || $review['marketplace'] === $marketplace),
+            ),
+        ));
+    }
+
+    public function reply(Seller $seller, string $reviewId, string $answer): bool
+    {
+        $exists = collect($this->baseReviews($seller))->contains('id', $reviewId);
+
+        if (! $exists) {
+            return false;
+        }
+
+        $this->state->saveReviewReply($seller, $reviewId, trim($answer));
+
+        return true;
+    }
+
+    public function unansweredCount(Seller $seller): int
+    {
+        $replies = $this->state->reviewReplies($seller);
+
+        return count(array_filter(
+            $this->baseReviews($seller),
+            fn (array $review): bool => ! $review['answered'] && ! isset($replies[$review['id']]),
+        ));
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function baseReviews(Seller $seller): array
+    {
+        if (isset($this->baseReviews[$seller->id])) {
+            return $this->baseReviews[$seller->id];
+        }
+
+        $now = CarbonImmutable::now();
+        $reviews = [];
+
+        foreach ($this->data->catalog($seller) as $listing) {
+            foreach ([0, 1] as $index) {
+                $id = $listing['id'].':'.$index;
+                $seed = (int) crc32('review|'.$seller->id.'|'.$id);
+                $daysAgo = $index === 0 ? $seed % 7 : 7 + ($seed % 173);
+                $published = $now->subDays($daysAgo)->setTime(10 + ($seed % 8), $seed % 60);
+
+                if ($published->gt($now)) {
+                    $published = $now->subHours(1)->subMinutes($seed % 120);
+                }
+
+                $roll = (int) crc32('review-rating|'.$seller->id.'|'.$id) % 100;
+                $rating = $roll < 45 ? 5 : ($roll < 75 ? 4 : ($roll < 90 ? 3 : ($roll < 96 ? 2 : 1)));
+                $answeredRoll = (int) crc32('review-answer|'.$seller->id.'|'.$id) % 100;
+                $answered = $index === 0 ? $answeredRoll < 30 : $answeredRoll < 80;
+                $samples = __('mypolka.cabinet.reviews.samples.'.$rating);
+                $answerSamples = __('mypolka.cabinet.reviews.answers');
+                $text = $this->choice($samples, $seed);
+                $answer = $answered ? $this->choice($answerSamples, (int) crc32('answer|'.$seller->id.'|'.$id)) : null;
+                $answeredAt = $answered
+                    ? $published->addHours(1 + ($seed % 8))->addMinutes($seed % 60)
+                    : null;
+
+                if ($answeredAt !== null && $answeredAt->gt($now)) {
+                    $answeredAt = $now->subMinutes(1);
+                }
+
+                $reviews[] = [
+                    'id' => $id,
+                    'listing_id' => $listing['id'],
+                    'name' => $listing['name'],
+                    'sku' => $listing['sku'],
+                    'initials' => $listing['initials'],
+                    'store' => $listing['account_name'],
+                    'marketplace' => $listing['marketplace'],
+                    'rating' => $rating,
+                    'text' => $text,
+                    'author' => __('mypolka.cabinet.reviews.customer', ['number' => 1000 + ($seed % 9000)]),
+                    'published_at' => $published,
+                    'answered' => $answered,
+                    'answer' => $answer,
+                    'answered_at' => $answeredAt,
+                    'seed' => $seed,
+                ];
+            }
+        }
+
+        return $this->baseReviews[$seller->id] = $reviews;
+    }
+
+    /**
+     * @param  array<string, mixed>  $review
+     * @param  array{answer: string, answered_at: string}|null  $reply
+     * @return array<string, mixed>
+     */
+    private function present(array $review, ?array $reply): array
+    {
+        $answered = $review['answered'];
+        $answer = $review['answer'];
+        $answeredAt = $review['answered_at'];
+
+        if ($reply !== null) {
+            $answered = true;
+            $answer = $reply['answer'];
+            $answeredAt = CarbonImmutable::parse($reply['answered_at']);
+        }
+
+        $rating = (int) $review['rating'];
+        $ratingColor = $rating >= 4 ? 'success' : ($rating === 3 ? 'warning' : 'error');
+        $statusColor = $answered ? 'success' : 'warning';
+
+        return [
+            'id' => $review['id'],
+            'name' => $review['name'],
+            'sku' => $review['sku'],
+            'initials' => $review['initials'],
+            'store' => $review['store'],
+            'marketplace' => $this->data->marketplace($review['marketplace']),
+            'rating' => [
+                'value' => $rating,
+                'stars' => str_repeat('★', $rating).str_repeat('☆', 5 - $rating),
+                'badge_class' => BadgeVariants::classes('light', $ratingColor, 'sm'),
+            ],
+            'rating_raw' => $rating,
+            'text' => $review['text'],
+            'author' => $review['author'],
+            'answered' => $answered,
+            'answer' => $answer,
+            'status' => [
+                'key' => $answered ? 'answered' : 'unanswered',
+                'label' => __('mypolka.cabinet.reviews.statuses.'.($answered ? 'answered' : 'unanswered')),
+                'badge_class' => BadgeVariants::classes('light', $statusColor, 'sm'),
+            ],
+            'published_at' => $review['published_at']->toDateTimeString(),
+            'published_timestamp' => $review['published_at']->getTimestamp(),
+            'published_formatted' => Format::dateTime($review['published_at']),
+            'answered_at' => $answeredAt?->toDateTimeString(),
+            'answered_at_formatted' => $answeredAt !== null ? Format::dateTime($answeredAt) : null,
+        ];
+    }
+
+    private function choice(string|array $options, int $seed): string
+    {
+        if (is_string($options)) {
+            return $options;
+        }
+
+        if ($options === []) {
+            return '';
+        }
+
+        return (string) $options[abs($seed) % count($options)];
+    }
+}

@@ -29,13 +29,33 @@ return [
         'title' => 'mypolka.meta.products.title',
         'description' => 'mypolka.meta.products.description',
     ],
+    '/advertising' => [
+        'title' => 'mypolka.meta.advertising.title',
+        'description' => 'mypolka.meta.advertising.description',
+    ],
     '/stocks' => [
         'title' => 'mypolka.meta.stocks.title',
         'description' => 'mypolka.meta.stocks.description',
     ],
+    '/prices' => [
+        'title' => 'mypolka.meta.prices.title',
+        'description' => 'mypolka.meta.prices.description',
+    ],
+    '/reviews' => [
+        'title' => 'mypolka.meta.reviews.title',
+        'description' => 'mypolka.meta.reviews.description',
+    ],
+    '/alerts' => [
+        'title' => 'mypolka.meta.alerts.title',
+        'description' => 'mypolka.meta.alerts.description',
+    ],
     '/finance' => [
         'title' => 'mypolka.meta.finance.title',
         'description' => 'mypolka.meta.finance.description',
+    ],
+    '/stores' => [
+        'title' => 'mypolka.meta.stores.title',
+        'description' => 'mypolka.meta.stores.description',
     ],
     '/profile' => [
         'title' => 'mypolka.meta.profile.title',

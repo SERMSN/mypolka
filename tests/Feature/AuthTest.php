@@ -10,6 +10,7 @@ test('a seller can register and gets a workspace with demo data', function () {
     $response = $this->post('/register', [
         'name' => 'Alex Morgan',
         'store_name' => 'Nordic Home',
+        'marketplace' => 'wildberries',
         'email' => 'alex@example.com',
         'password' => 'password123',
         'password_confirmation' => 'password123',
@@ -24,6 +25,7 @@ test('a seller can register and gets a workspace with demo data', function () {
     expect($user->name)->toBe('Alex Morgan');
     expect($user->seller)->not->toBeNull();
     expect($user->seller->store_name)->toBe('Nordic Home');
+    expect($user->seller->marketplace)->toBe('wildberries');
     expect($user->seller->orders()->count())->toBeGreaterThan(0);
     expect($user->seller->orders()->with('items')->first()->items)->not->toBeEmpty();
 });
@@ -34,12 +36,20 @@ test('registration validates required fields and unique email', function () {
     $this->post('/register', [
         'name' => '',
         'store_name' => '',
+        'marketplace' => '',
         'email' => 'taken@example.com',
         'password' => 'short',
         'password_confirmation' => 'different',
-    ])->assertSessionHasErrors(['name', 'store_name', 'email', 'password']);
+    ])->assertSessionHasErrors(['name', 'store_name', 'marketplace', 'email', 'password']);
 
     expect(User::count())->toBe(1);
+});
+
+test('registration requires one marketplace for the first store', function () {
+    $this->get('/register')
+        ->assertOk()
+        ->assertSee('name="marketplace"', false)
+        ->assertDontSee('All marketplaces');
 });
 
 test('a registered seller can sign in and out', function () {
@@ -48,7 +58,7 @@ test('a registered seller can sign in and out', function () {
         'password' => 'password123',
     ]);
 
-    $seller = $user->seller()->create(['store_name' => 'Seller Store']);
+    $seller = $user->seller()->create(['store_name' => 'Seller Store', 'marketplace' => 'wildberries']);
     app(DemoDataService::class)->seedForSeller($seller);
 
     $this->post('/login', [

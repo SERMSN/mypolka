@@ -1,0 +1,359 @@
+<?php
+
+namespace App\Services\Cabinet;
+
+use App\Models\Seller;
+use App\Support\Cabinet\AlertSeverity;
+use App\Support\Cabinet\AlertType;
+use App\Support\Cabinet\CabinetPeriod;
+use App\Support\Format;
+use App\Support\Ui\BadgeVariants;
+use Carbon\CarbonImmutable;
+
+/**
+ * Per-seller alert feed derived from the current fixture conditions.
+ */
+class CabinetAlertService
+{
+    public function __construct(
+        private readonly CabinetDataService $data,
+        private readonly CabinetAnalyticsService $analytics,
+        private readonly CabinetAdvertisingService $advertising,
+        private readonly CabinetPriceService $prices,
+        private readonly CabinetReviewService $reviews,
+        private readonly CabinetDemoState $state,
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function insights(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
+    {
+        $alerts = $this->alerts($seller, $period, $marketplace);
+        $open = array_values(array_filter($alerts, fn (array $alert): bool => ! $alert['resolved']));
+        $critical = count(array_filter($open, fn (array $alert): bool => $alert['severity']['key'] === AlertSeverity::Critical->value));
+        $warning = count(array_filter($open, fn (array $alert): bool => $alert['severity']['key'] === AlertSeverity::Warning->value));
+        $resolved = count(array_filter($alerts, fn (array $alert): bool => $alert['resolved']));
+
+        return [
+            'cards' => [
+                [
+                    'key' => 'critical',
+                    'label' => __('mypolka.cabinet.alerts.cards.critical'),
+                    'value' => Format::number($critical),
+                    'hint' => __('mypolka.cabinet.alerts.cards.critical_hint'),
+                    'tone' => 'red',
+                ],
+                [
+                    'key' => 'warning',
+                    'label' => __('mypolka.cabinet.alerts.cards.warning'),
+                    'value' => Format::number($warning),
+                    'hint' => __('mypolka.cabinet.alerts.cards.warning_hint'),
+                    'tone' => 'amber',
+                ],
+                [
+                    'key' => 'open',
+                    'label' => __('mypolka.cabinet.alerts.cards.open'),
+                    'value' => Format::number(count($open)),
+                    'hint' => __('mypolka.cabinet.alerts.cards.open_hint'),
+                    'tone' => null,
+                ],
+                [
+                    'key' => 'resolved',
+                    'label' => __('mypolka.cabinet.alerts.cards.resolved'),
+                    'value' => Format::number($resolved),
+                    'hint' => __('mypolka.cabinet.alerts.cards.resolved_hint'),
+                    'tone' => 'green',
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function alerts(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
+    {
+        [$from, $to] = $period->range();
+        $alerts = [];
+
+        foreach ($this->analytics->stockRows($seller, $period, $marketplace) as $row) {
+            $days = $row['days_of_stock_raw'];
+
+            if ($days === null || $days >= 7) {
+                continue;
+            }
+
+            $id = 'stock_low|'.$row['id'];
+            $createdAt = $this->generatedAt($seller, $id);
+            $available = (int) $row['available_raw'];
+            $resolvedAt = $this->seedResolvedAt($seller, $id, $createdAt);
+
+            $alerts[] = $this->make(
+                $id,
+                AlertType::StockLow,
+                $days < 3 ? AlertSeverity::Critical : AlertSeverity::Warning,
+                __('mypolka.cabinet.alerts.titles.stock_low', [
+                    'product' => $row['name'],
+                    'days' => Format::number((int) floor($days)),
+                ]),
+                __('mypolka.cabinet.alerts.descriptions.stock_low', [
+                    'warehouse' => $row['warehouse']['name'],
+                    'available' => Format::number($available).' '.__('mypolka.cabinet.units.pcs'),
+                ]),
+                $createdAt,
+                $resolvedAt,
+                $row['marketplace']['key'],
+                route('stocks.index'),
+                'listing',
+                $row['id'],
+            );
+        }
+
+        foreach ($this->advertising->rows($seller, $period, $marketplace) as $row) {
+            $drr = (float) $row['drr_raw'];
+
+            if ($drr < 25) {
+                continue;
+            }
+
+            $id = 'ad_drr|'.$row['id'];
+            $createdAt = $this->generatedAt($seller, $id);
+
+            $alerts[] = $this->make(
+                $id,
+                AlertType::AdDrr,
+                $drr >= 40 ? AlertSeverity::Critical : AlertSeverity::Warning,
+                __('mypolka.cabinet.alerts.titles.ad_drr', [
+                    'campaign' => $row['name'],
+                    'drr' => $row['drr'],
+                ]),
+                __('mypolka.cabinet.alerts.descriptions.ad_drr', [
+                    'spend' => $row['spend'],
+                    'revenue' => $row['revenue'],
+                ]),
+                $createdAt,
+                $this->seedResolvedAt($seller, $id, $createdAt),
+                $row['marketplace']['key'],
+                route('advertising.index'),
+                'campaign',
+                $row['id'],
+            );
+        }
+
+        $reviewRows = $this->reviews->rows($seller, $period, $marketplace);
+        $unanswered = count(array_filter($reviewRows, fn (array $row): bool => ! $row['answered']));
+
+        if ($unanswered > 0) {
+            $id = 'review_unanswered|'.($marketplace ?? 'all').'|'.$unanswered;
+            $createdAt = $this->generatedAt($seller, $id);
+
+            $alerts[] = $this->make(
+                $id,
+                AlertType::ReviewUnanswered,
+                $unanswered >= 10 ? AlertSeverity::Critical : AlertSeverity::Warning,
+                __('mypolka.cabinet.alerts.titles.review_unanswered', [
+                    'count' => Format::number($unanswered),
+                ]),
+                __('mypolka.cabinet.alerts.descriptions.review_unanswered'),
+                $createdAt,
+                null,
+                $marketplace,
+                route('reviews.index'),
+                'seller',
+                (string) $seller->id,
+            );
+        }
+
+        foreach ($this->prices->rows($seller, $period, $marketplace) as $row) {
+            $change = (float) $row['change_raw'];
+
+            if ($change > -2.0) {
+                continue;
+            }
+
+            $id = 'price_drop|'.$row['id'];
+            $createdAt = $this->generatedAt($seller, $id);
+
+            $alerts[] = $this->make(
+                $id,
+                AlertType::PriceDrop,
+                $change <= -10.0 ? AlertSeverity::Critical : AlertSeverity::Warning,
+                __('mypolka.cabinet.alerts.titles.price_drop', [
+                    'product' => $row['name'],
+                    'percent' => Format::percent(abs($change)),
+                ]),
+                __('mypolka.cabinet.alerts.descriptions.price_drop', [
+                    'price' => $row['price'],
+                    'period' => $period->label(),
+                ]),
+                $createdAt,
+                $this->seedResolvedAt($seller, $id, $createdAt),
+                $row['marketplace']['key'],
+                route('prices.index'),
+                'listing',
+                $row['id'],
+            );
+        }
+
+        $accounts = array_values(array_filter(
+            $this->data->accounts($seller),
+            fn (array $account): bool => $marketplace === null || $account['marketplace'] === $marketplace,
+        ));
+
+        if ($accounts !== []) {
+            $account = $accounts[abs((int) crc32('sync-owner|'.$seller->id)) % count($accounts)];
+            $id = 'sync_error|'.$account['id'];
+            $createdAt = $this->generatedAt($seller, $id);
+
+            $alerts[] = $this->make(
+                $id,
+                AlertType::SyncError,
+                AlertSeverity::Critical,
+                __('mypolka.cabinet.alerts.titles.sync_error', ['account' => $account['name']]),
+                __('mypolka.cabinet.alerts.descriptions.sync_error'),
+                $createdAt,
+                $this->seedResolvedAt($seller, $id, $createdAt),
+                $account['marketplace'],
+                null,
+                'account',
+                $account['id'],
+            );
+        }
+
+        $resolvedState = $this->state->resolvedAlerts($seller);
+
+        $alerts = array_map(function (array $alert) use ($resolvedState): array {
+            if (isset($resolvedState[$alert['id']])) {
+                $alert['resolved_at'] = CarbonImmutable::parse($resolvedState[$alert['id']]);
+            }
+
+            return $this->present($alert);
+        }, $alerts);
+
+        return array_values(array_filter(
+            $alerts,
+            fn (array $alert): bool => CarbonImmutable::parse($alert['created_at'])->betweenIncluded($from, $to),
+        ));
+    }
+
+    public function resolve(Seller $seller, string $alertId, CabinetPeriod $period, ?string $marketplace = null): bool
+    {
+        $exists = collect($this->alerts($seller, $period, $marketplace))->contains('id', $alertId);
+
+        if (! $exists) {
+            return false;
+        }
+
+        $this->state->resolveAlert($seller, $alertId);
+
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function make(
+        string $id,
+        AlertType $type,
+        AlertSeverity $severity,
+        string $title,
+        string $description,
+        CarbonImmutable $createdAt,
+        ?CarbonImmutable $resolvedAt,
+        ?string $marketplace,
+        ?string $actionUrl,
+        string $entityType,
+        string $entityId,
+    ): array {
+        return [
+            'id' => $id,
+            'type' => $type,
+            'severity' => $severity,
+            'title' => $title,
+            'description' => $description,
+            'created_at' => $createdAt,
+            'resolved_at' => $resolvedAt,
+            'marketplace' => $marketplace,
+            'action_url' => $actionUrl,
+            'entity_type' => $entityType,
+            'entity_id' => $entityId,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $alert
+     * @return array<string, mixed>
+     */
+    private function present(array $alert): array
+    {
+        /** @var AlertType $type */
+        $type = $alert['type'];
+        /** @var AlertSeverity $severity */
+        $severity = $alert['severity'];
+        /** @var CarbonImmutable $createdAt */
+        $createdAt = $alert['created_at'];
+        /** @var CarbonImmutable|null $resolvedAt */
+        $resolvedAt = $alert['resolved_at'];
+        $status = $resolvedAt === null ? 'open' : 'resolved';
+        $marketplace = $alert['marketplace'] !== null ? $this->data->marketplace($alert['marketplace']) : null;
+
+        return [
+            'id' => $alert['id'],
+            'type' => [
+                'key' => $type->value,
+                'label' => $type->label(),
+                'badge_class' => BadgeVariants::classes('light', $type->badgeColor(), 'sm'),
+            ],
+            'severity' => [
+                'key' => $severity->value,
+                'label' => $severity->label(),
+                'badge_class' => BadgeVariants::classes('light', $severity->badgeColor(), 'sm'),
+            ],
+            'title' => $alert['title'],
+            'description' => $alert['description'],
+            'marketplace' => $marketplace,
+            'created_at' => $createdAt->toDateTimeString(),
+            'created_at_timestamp' => $createdAt->getTimestamp(),
+            'created_at_formatted' => Format::dateTime($createdAt),
+            'resolved' => $resolvedAt !== null,
+            'resolved_at' => $resolvedAt?->toDateTimeString(),
+            'resolved_at_formatted' => $resolvedAt !== null ? Format::dateTime($resolvedAt) : null,
+            'status' => [
+                'key' => $status,
+                'label' => __('mypolka.cabinet.alerts.statuses.'.$status),
+                'badge_class' => BadgeVariants::classes('light', $resolvedAt === null ? 'warning' : 'success', 'sm'),
+            ],
+            'action_url' => $alert['action_url'],
+            'entity_type' => $alert['entity_type'],
+            'entity_id' => $alert['entity_id'],
+        ];
+    }
+
+    private function generatedAt(Seller $seller, string $id): CarbonImmutable
+    {
+        $seed = (int) crc32('alert-date|'.$seller->id.'|'.$id);
+        $now = CarbonImmutable::now();
+        $date = $now->subDays($seed % 15)->setTime(8 + ($seed % 9), $seed % 60);
+
+        if ($date->gt($now)) {
+            $date = $now->subMinutes(2);
+        }
+
+        return $date;
+    }
+
+    private function seedResolvedAt(Seller $seller, string $id, CarbonImmutable $createdAt): ?CarbonImmutable
+    {
+        $seed = (int) crc32('alert-resolved|'.$seller->id.'|'.$id);
+
+        if ($seed % 4 !== 0) {
+            return null;
+        }
+
+        $resolvedAt = $createdAt->addHours(2 + ($seed % 30))->addMinutes($seed % 60);
+        $now = CarbonImmutable::now();
+
+        return $resolvedAt->gt($now) ? $now->subMinutes(1) : $resolvedAt;
+    }
+}

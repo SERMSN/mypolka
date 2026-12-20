@@ -14,14 +14,15 @@
             <!-- Desktop sidebar toggle (xl and up) -->
             <x-ui.button variant="outline" size="icon" class="hidden text-gray-500 xl:inline-flex lg:size-11 dark:text-gray-400"
                 aria-label="{{ __('mypolka.header.toggleSidebar') }}" @click.stop="$store.sidebar.toggleExpanded()">
-                <x-svg.menu-two class="size-auto! rtl:-scale-x-100" />
+                <x-svg.chevrons-left x-show="$store.sidebar.isExpanded" x-cloak class="size-5 rtl:rotate-180" />
+                <x-svg.chevrons-right x-show="!$store.sidebar.isExpanded" x-cloak class="size-5 rtl:rotate-180" />
             </x-ui.button>
 
             <!-- Mobile sidebar toggle (below xl) -->
             <x-ui.button variant="outline" size="icon" class="text-gray-500 xl:hidden lg:size-11 dark:text-gray-400"
                 aria-label="{{ __('mypolka.header.toggleSidebar') }}" @click.stop="$store.sidebar.toggleMobileOpen()">
-                <x-svg.x x-show="$store.sidebar.isMobileOpen" class="size-6" />
-                <x-svg.menu-two x-show="!$store.sidebar.isMobileOpen" class="size-auto! rtl:-scale-x-100" />
+                <x-svg.chevrons-left x-show="$store.sidebar.isMobileOpen" x-cloak class="size-5 rtl:rotate-180" />
+                <x-svg.chevrons-right x-show="!$store.sidebar.isMobileOpen" x-cloak class="size-5 rtl:rotate-180" />
             </x-ui.button>
 
             <!-- Logo (mobile only) -->
@@ -37,6 +38,8 @@
         <!-- Right side content -->
         <div :class="isApplicationMenuOpen ? 'flex' : 'hidden'"
             class="w-full min-w-0 flex-wrap items-center justify-end gap-4 px-5 py-4 shadow-theme-md xl:flex xl:flex-nowrap xl:px-0 xl:shadow-none">
+            <x-header.store-switcher />
+
             <x-header.cabinet-filter />
 
             <div class="flex shrink-0 items-center gap-3">

@@ -3,72 +3,121 @@
 > myPolka is a seller analytics dashboard for Wildberries, Ozon and Yandex Market.
 > It is built on TailAdmin Free Laravel: Laravel 12, Blade, Tailwind CSS v4, Alpine.js, Vite and ApexCharts.
 
+The seller cabinet now covers stage 1 (overview, orders, products, stocks, finance), stage 2
+(advertising, prices, reviews, alerts) and account-level multi-store management. All cabinet data
+is deterministic per store and read-only; review replies and resolved alerts are demo mutations
+kept in the current browser session.
+
 ## Repo Map
 
 ```text
 app/
-├── Helpers/MenuHelper.php           # sidebar menu groups/items and inline SVG icons
+├── Console/Commands/AppendDemoOrders.php  # demo:append-orders for existing stores
+├── Helpers/MenuHelper.php              # sidebar items and inline SVG icons
 ├── Http/
-│   ├── Controllers/                 # Auth, Dashboard, Orders, Locale, Profile, Api\OrderController
-│   ├── Middleware/SetLocale.php     # session/cookie locale resolution
-│   └── Requests/                    # auth/profile requests + OrderIndexRequest whitelist
-├── Models/                          # User, Seller, Order, OrderItem
-├── Services/DemoDataService.php     # deterministic demo workspace generator
-├── Support/                         # Format, TwMerge, Ui\*Variants, AsChild
-└── View/Components/                 # class-based Blade components
+│   ├── Controllers/                    # page controllers (Dashboard, Orders, Products, Advertising, Stocks, Prices, Reviews, Alerts, Finance, Store, Profile)
+│   │   └── Api/Cabinet/                # JSON controllers for every cabinet section
+│   ├── Middleware/SetLocale.php        # session/cookie locale resolution
+│   └── Requests/                       # CabinetFilterRequest base, per-table, store and review-reply requests
+├── Models/                             # User, Seller, Order, OrderItem
+├── Services/
+│   ├── Cabinet/                        # fixtures, analytics, overview, finance, advertising, prices, reviews, alerts, counters
+│   ├── Media/AvatarStore.php           # profile-avatar storage and reference-safe deletion
+│   ├── Stores/                         # active/all-stores context and per-account store limit
+│   ├── Orders/OrderPresenter.php       # orders table row presenter
+│   └── DemoDataService.php             # registration/demo workspace generator
+├── Support/
+│   ├── Cabinet/                        # CabinetPeriod, CabinetTable, Sparkline, enums
+│   ├── Format.php                      # localized numbers, money, percentages and dates
+│   └── Ui/                             # BadgeVariants, ButtonVariants, AsChild
+└── View/Components/                    # class-based Blade components
 
 config/
-├── app.php                          # available_locales = ['en', 'ru']
-├── marketplaces.php                 # labels, brand colors and Tailwind dot classes
-└── page-meta.php                    # route <title>/<meta description> translation keys
+├── app.php                             # available_locales = ['en', 'ru']
+├── marketplaces.php                    # labels, brand colors and dot classes
+├── stores.php                          # store limit and demo-seed configuration
+└── page-meta.php                       # route <title>/<meta description> translation keys
 
 database/
-├── migrations/                      # sellers, orders, order_items
-└── seeders/                         # demo seller account and demo data
+├── migrations/                         # users, sellers (stores), orders, order_items
+└── seeders/                            # demo seller and demo orders
 
 lang/
-├── en.json                          # TailAdmin template strings (legacy)
-├── en/                              # mypolka.php + auth/passwords/validation/pagination
-└── ru/                              # same keys in Russian
+├── en.json                             # TailAdmin template leftovers only
+├── en/                                 # mypolka.php + framework messages
+└── ru/                                 # same keys in Russian
 
 public/
 ├── favicon.ico
-└── assets/images/{logo,favicon}/    # myPolka SVG/PNG/ICO brand assets
+└── assets/images/{logo,favicon}/       # myPolka brand assets
 
 resources/
-├── css/app.css                      # Tailwind v4 theme, marketplace CSS variables, overrides
+├── css/app.css                         # Tailwind v4 theme, marketplace tokens, overrides
 ├── js/
-│   ├── app.js                       # Alpine start, ordersTable registration, chart init
-│   ├── components/                  # orders-table.js, chart modules, other client modules
-│   └── ui/                          # Alpine behaviour for <x-ui.*> primitives
+│   ├── app.js                          # Alpine registration and chart init
+│   ├── components/                     # cabinet table/insights/summary, dialogs, orders table
+│   └── ui/                             # Alpine behaviour for <x-ui.*> primitives
 └── views/
-    ├── layouts/                     # app, fullscreen, sidebar, header, head-meta
-    ├── pages/                       # landing, auth, dashboard, orders, profile
+    ├── layouts/                        # app, fullscreen, sidebar, header, head-meta, favicons
+    ├── pages/                          # landing, auth, dashboard, orders, products, advertising, stocks, prices, reviews, alerts, finance, stores, profile
     └── components/
-        ├── ui/ common/ header/ svg/
-        ├── brand/                   # logo and mark backed by public SVG assets
-        ├── locale-switcher.blade.php
-        └── main/
-            ├── auth/shell.blade.php
-            ├── landing/hero-preview.blade.php
-            └── dashboard/seller/    # metrics, charts, orders-table, recent-orders
+        ├── cabinet/                    # shared cabinet UI, summaries and dialogs
+        ├── header/store-switcher.blade.php # account store switcher
+        ├── ui/ common/ header/ svg/ brand/
+        └── main/dashboard/seller/       # overview widgets
 
-routes/web.php                       # pages, auth, /locale/{locale}, /orders, /api/orders, /profile
-tests/Feature/                       # Pest feature tests (auth, API, pages, localization, brand)
+routes/web.php                          # pages, stores, auth, locale switch, seller APIs
+tests/Feature/                          # Pest feature tests for auth, APIs, pages, localization and brand
 ```
 
 ## Application Routes
 
+### Pages
+
 - `/` — landing page (guests and authenticated users).
 - `/login`, `/register`, `/forgot-password`, `/reset-password/{token}` — auth flow.
-- `/dashboard` — seller metrics, charts and the latest 10 orders.
-- `/orders` — full Orders section (lazy table with sorting, filters and pagination).
-- `/profile` — account/store settings and avatar.
+- `/dashboard` — async seller overview: KPI cards, chart, attention signals and widget board.
+- `/orders` — full orders section with search, status filter, sorting, pagination and a
+  footer page-size selector matching the other cabinet tables.
+- `/products` — product catalog with store, units and revenue columns, plus local filters.
+- `/advertising` — campaign summary, top campaigns and campaign table.
+- `/stocks` — stock summary, warehouse filter and table.
+- `/prices` — current prices, period changes, price history and channel donut.
+- `/reviews` — review summary, rating distribution, review table and reply modal.
+- `/alerts` — alert summary, filters, alert table and resolve modal.
+- `/finance` — finance ledger, local filters and operation-structure donut.
+- `/stores` — account store module: list/create/edit/switch/delete stores, including “All stores”.
+- `/profile` — account details, profile avatar and INN (store settings moved to `/stores`).
 - `/locale/{locale}` — switches UI language (`en` or `ru`).
-- `/api/orders` — authenticated JSON endpoint used by `/orders`.
+
+### Main cabinet JSON endpoints
+
+All are authenticated and scoped through `$request->user()->ensureSeller()`. That call may return
+the synthetic all-stores scope when “All stores” is selected.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/cabinet/overview` | Filtered overview with `marketplace`, `period` |
+| `GET /api/cabinet/products`, `/products/insights` | Product table and summary |
+| `GET /api/cabinet/advertising`, `/advertising/insights` | Campaign table and summary; detail: `GET /advertising/{campaign}` |
+| `GET /api/cabinet/stocks`, `/stocks/insights` | Stock table and summary |
+| `GET /api/cabinet/prices`, `/prices/insights` | Price table and summary; history: `GET /prices/{listing}/history` |
+| `GET /api/cabinet/reviews`, `/reviews/insights` | Review table and summary; reply: `POST /reviews/{review}/reply` |
+| `GET /api/cabinet/alerts`, `/alerts/insights` | Alert table and summary; resolve: `POST /alerts/{alert}/resolve` |
+| `GET /api/cabinet/finance`, `/finance/insights` | Finance ledger and summary |
+| `GET /api/cabinet/counters` | Open alerts and unanswered reviews for the current filter |
+| `GET /api/orders` | Orders table |
 
 Page titles/descriptions are keyed in `config/page-meta.php` and rendered through
 `layouts/head-meta.blade.php`.
+
+Store management is server-rendered rather than JSON:
+
+- `GET /stores`, `GET /stores/create`, `POST /stores`;
+- `GET /stores/{store}/edit`, `PATCH /stores/{store}`;
+- `POST /stores/{store}/activate` (session store switch);
+- `POST /stores/activate-all` (aggregate all stores);
+- `DELETE /stores/{store}` (cannot remove the last store).
 
 ## Stack
 
@@ -76,215 +125,440 @@ Page titles/descriptions are keyed in `config/page-meta.php` and rendered throug
 - **Blade**, **Tailwind CSS v4** (no `tailwind.config.js`), **Alpine.js 3**, **Vite 7**, **ApexCharts**.
 - **MySQL 8**, Redis and Mailpit via Laravel Sail/Docker.
 - **Pest** feature tests use in-memory SQLite; the running application uses MySQL.
-- No React, Vue, Livewire or Inertia. Do not add Composer/NPM dependencies without approval.
+- No React, Vue, Livewire, Filament or Inertia. Do not add Composer/NPM dependencies without approval.
+
+## Cabinet Architecture
+
+### Account and stores
+
+- One `User` (account/profile) owns many store workspaces. Store rows remain in the existing
+  `sellers` table: `sellers.user_id` is no longer unique, and each seller has `store_name`,
+  `marketplace`, `api_key` and `client_id`. The `users` table owns `inn`, profile `avatar_path`
+  and `store_limit`. The old `sellers.avatar_path` column is legacy data only: store avatars are
+  no longer editable or displayed.
+- `User::stores()` is the canonical relationship. `User::seller()` is kept only for legacy
+  compatibility and tests; do not use it to resolve the active workspace in new code.
+- `StoreRequest` requires exactly one marketplace for every created/edited store. The store form
+  and signup form no longer offer “All marketplaces”, and `RegisteredUserController` requires and
+  stores `marketplace` on the first store. Existing legacy rows with `marketplace = null` remain
+  readable and show “Marketplace not set” until edited; `CabinetDataService::marketplaceKeys()`
+  still treats such a legacy store as all channels. A placeholder store created by
+  `User::ensureSeller()` uses the first configured marketplace.
+- API connection fields: `api_key` is cast `encrypted` and hidden from model serialization;
+  `client_id` is plain. Each marketplace in `config/marketplaces.php` declares
+  `connection.api_key` / `connection.client_id`; currently Ozon is the only marketplace that
+  requires a Client ID (Wildberries and Yandex Market require only an API key). The store form
+  renders the required fields with Alpine (`x-model` on marketplace, disabled hidden fields) and
+  `StoreController` clears fields not required by the saved marketplace. They are stored for
+  future marketplace integration and no live API calls are made yet. `StoreController@update`
+  preserves applicable values when a PATCH omits them.
+- `App\Services\Stores\StoreContext` supports single-store mode and the “All stores” selection
+  (`StoreContext::ALL_STORES`, session value `all`). `StoreContext::aggregate()` builds a
+  non-persisted synthetic `Seller` (negative id, aggregate store IDs) for all-stores mode;
+  `User::ensureSeller()` returns it when `isAll()` is true. `Seller::orderQuery()` handles both
+  single and aggregate scopes; use it instead of `$seller->orders()` in request code.
+  `StoreController@activateAll` switches to all stores (`POST /stores/activate-all`).
+- All stores aggregates orders/analytics into one synthetic scope with `store_name = All stores`
+  and `marketplace = null`, so all marketplace keys and filters are available. In single-store
+  mode `User::activeStore()` is the selected store and request `marketplace()` methods force its
+  marketplace; in all-stores mode `activeStore()` is null, so a marketplace query filter is
+  honoured. Requests that validate local filters with store accounts/warehouses
+  (`StockIndexRequest`, `FinanceIndexRequest`) use `ensureSeller()` so they see the aggregate.
+- `App\Services\Stores\StoreLimit` resolves the limit from `users.store_limit`, then
+  `config('stores.default_limit')`. The current fallback is unlimited; future subscription
+  plans should populate the per-account limit instead of editing controllers. `StoreController`
+  checks it on every create path.
+- `StoreController` is the account-level CRUD module (`/stores`, `/stores/create`, edit/update/
+  activate/activate-all/delete). Ownership is checked with
+  `abort_unless($store->user_id === $request->user()->id, 404)`; there is no implicit global
+  scope. Deleting the last store is forbidden and deleting a store cascades its orders/demo data.
+- New stores seed deterministic demo data for their selected marketplace when
+  `config('stores.seed_demo_data')` is true. If a store's marketplace changes, orders from other
+  channels remain in the database but are hidden by the store's marketplace scope.
+- `App\Services\Media\AvatarStore` owns profile avatar upload and safe deletion. Its reference
+  check still includes legacy seller avatar rows so shared files cannot be removed accidentally.
+- The profile page manages account identity (`name`, `email`, `inn`, profile avatar). Store name
+  and marketplace live only in the stores module; store avatars are not part of the UI anymore.
+  Email is set at registration and is rendered read-only; `ProfileUpdateRequest` intentionally
+  omits it and `ProfileController` never updates it. Do not reintroduce store avatar upload
+  fields or editable email.
+
+### Shared filter and period
+
+- `App\Http\Requests\CabinetFilterRequest` validates the shared `marketplace` and `period`
+  inputs and exposes `period()`, `marketplace()` and `filterMeta()`.
+- `CabinetPeriod` owns the whitelist (`7d`, `14d`, `month`, `quarter`, `90d`, `year`). Rolling
+  windows include today; calendar periods run from the start of the current calendar period.
+- Page-specific index requests extend `CabinetFilterRequest`, validate local table filters and
+  are the only place table query values are whitelisted.
+- `GET /api/cabinet/counters` also uses `CabinetFilterRequest`, so the sidebar badges reflect the
+  same marketplace/period context as the current page.
+- The header store filter controls the marketplace filter. A selected store with a marketplace
+  keeps the marketplace group visible but renders only that marketplace as the highlighted
+  option (the All option is hidden) and request `marketplace()` methods force it. “All stores”
+  (and legacy stores with `marketplace = null`) renders the All option plus every
+  All/Ozon/WB/Yandex option. The filter config in `layouts/app.blade.php` carries the same
+  allowed keys/default so the Alpine filter store does not retain a marketplace disallowed by a
+  newly selected store.
+- `CabinetDataService::marketplaceKeys($seller)` is the single source for store-scoped
+  marketplaces (accounts, warehouses, catalog, channel breakdowns, product/stock donuts and price
+  donut). Always pass `$seller`; do not call `marketplaceKeys()` without the seller argument in
+  new code.
+- `DemoDataService::seedForSeller()` uses the store marketplace for every generated order when
+  one is set. New-store creation uses this path.
+
+### Table API convention
+
+Table controllers return:
+
+- `data` — ready-to-display rows (formatted labels plus `*_raw` values where sorting needs them);
+- `meta` — `CabinetTable::meta()` pagination metadata;
+- `state` — canonical `sort`, `dir`, `page`, `per_page`, `search`, local `filters`, global
+  `marketplace`/`period`, and a shareable `url`.
+
+`App\Support\Cabinet\CabinetTable` owns `DEFAULT_PER_PAGE`, `PER_PAGE_OPTIONS`, pagination and
+null-safe sorting. Pages past the end are clamped to the last page. Do not pass raw client sort
+fields to a query builder; sortable fields are explicit closures in the API controller.
+
+### Services
+
+- `CabinetDataService` — seller accounts, warehouses, marketplace metadata, listing catalog and
+  goal target. Catalog, accounts and warehouses are scoped to the store marketplace; fixtures are
+  deterministic per seller.
+- `CabinetAnalyticsService` — comparisons, aggregates, listing sales, channel/account breakdowns,
+  ABC, top products, product rows/insights, stock rows/insights.
+- `CabinetFinanceService` — seller ledger derived from orders.
+- `OverviewService` — builds the stage 1 overview payload.
+- `CabinetAdvertisingService` — 5 seller accounts × 3 campaign types (search, auto, banners),
+  deterministic daily spend/revenue/CTR/CPC/orders, statuses, top campaigns and modal daily series.
+- `CabinetPriceService` — current catalog prices plus deterministic history sampling for the
+  selected period; change/min/max and channel donut.
+- `CabinetReviewService` — two reviews per listing with deterministic ratings, localized text,
+  authors, answers and session replies; summary and rating distribution.
+- `CabinetAlertService` — alerts derived from current stock, ad DRR, unanswered reviews, price
+  drops and sync errors; severities, filters, summary and session resolution. Some generated
+  alerts are mock-resolved for the demo.
+- `CabinetDemoState` — session-scoped review replies and resolved alerts, keyed by seller ID.
+  This is intentionally not in MySQL.
+- `CabinetCounterService` — unanswered reviews and open alerts for the current filter.
+- `StoreContext` — active-store resolution, all-stores mode and the synthetic aggregate store
+  scope (including the `current()`/`isAll()`/`activateAll()` API).
+- `StoreLimit` — per-account store creation limit for the future subscription layer.
+- `DemoDataService` — deterministic workspace generator; for a store with a marketplace it only
+  generates orders in that marketplace. `appendOrdersForSeller()` adds additional orders to an
+  existing store, continuing `MP-{sellerId}-{sequence}` numbers through now.
+- `AvatarStore` — profile avatar storage and reference-safe cleanup (legacy store references are
+  still checked to avoid deleting a shared file).
+
+Do not add permanent database tables for these demo mutations. New cabinet sections should
+follow the same deterministic-fixture approach unless the user asks for persistence.
+
+### Stage 2 behaviour
+
+- Advertising filters: search, status (`active`, `paused`), type (`search`, `auto`, `banner`),
+  sorting, pagination. Campaign detail returns aggregate metrics plus SVG path data and daily arrays.
+- Prices filters: search and sorting only; the shared period changes change/min/max/history.
+  Current-price summary and channel donut reflect the current snapshot.
+- Reviews filters: search, rating, answer status (`answered`, `unanswered`), sorting, pagination.
+  Replying to a review stores the answer in the seller session and updates the row/status.
+- Alerts filters: search, severity (`info`, `warning`, `critical`), type (`stock_low`, `ad_drr`,
+  `review_unanswered`, `price_drop`, `sync_error`), status (`open`, `resolved`), sorting,
+  pagination. Resolve stores an override in the seller session.
+- Review replies shift the current answer to `answered` and can change the unanswered alert count.
+  Alert resolutions update status, summary and sidebar counters.
+- Status, type and severity labels come from enums in `App\Support\Cabinet`.
+
+### Async cabinet UI
+
+- `resources/views/components/cabinet/table-shell.blade.php` — shared table shell: search,
+  local filter slot, skeleton, error/retry, pagination and page-size select. It renders the
+  config with `Js::from(...)` into `x-data="cabinetTable(...)"`.
+- `resources/js/components/cabinet-table.js` — generic Alpine table state, `AbortController`,
+  URL sync, local filters, `popstate`, and `cabinet-filter-changed` handling.
+- `resources/views/components/cabinet/insights.blade.php` + `cabinet-insights.js` — generic
+  summary cards + donut (used by products, stocks, finance and prices).
+- `resources/views/components/cabinet/summary-cards.blade.php` — generic cards used by the
+  page-specific advertising, reviews and alerts summaries.
+- `cabinetSummary` (`resources/js/components/cabinet-summary.js`) — async cards/custom summary
+  data; used by `advertising-summary`, `reviews-summary` and `alerts-summary`.
+- `x-cabinet.sort-th` — sortable table header.
+- Detail modals use `x-ui.dialog` and server-rendered SVG paths from `App\Support\Cabinet\Sparkline`:
+  - `advertising-detail-dialog`
+  - `price-history-dialog`
+  - `review-reply-dialog`
+  - `alert-resolve-dialog`
+
+Important Alpine details:
+
+- `x-ui.dialog` is `uiDialog()` and owns an `open` boolean. Parent wrapper components must not
+  define a method named `open` (it would shadow the dialog state). Use `load()` for detail
+  fetches and `prepare()` for mutations. The event handlers then call `load(...); show()` or
+  `prepare(...); show()`.
+- Modals are teleported by `x-ui.dialog`. Data expressions inside a hidden modal still evaluate;
+  wrap null-sensitive content in `<template x-if="campaign">` / `<template x-if="history">`.
+- `x-ui.dialog.close` can be used as a child of `x-ui.button`; `x-ui.button` also supports
+  `as="a"` for link-style actions.
+- A successful review reply/resolve updates `Alpine.store('cabinetCounters')` and dispatches
+  `cabinet-data-changed`; summaries/tables refetch, sidebar badges update.
+- `cabinet-filter-changed` is dispatched by `Alpine.store('cabinetFilter')`; every async summary,
+  table and the counters store react to it without a page reload.
+- Live sidebar badge markup uses `Alpine.store('cabinetCounters')` with small skeleton pills while
+  the counters request is loading.
+- The header store filter (`components/header/store-switcher.blade.php`) renders an “All stores”
+  option plus each store; all-store selection posts to `stores.activate-all`, individual stores
+  post to `stores.activate`, and both keep the current path via a hidden `redirect`. Store
+  options use initials/the store icon instead of store avatars. The account menu uses the account
+  avatar and exposes Edit profile, Store settings, Language and Sign out; there is no Support or
+  duplicate “Account settings” item. The “All stores” row uses center alignment so its label is
+  vertically centered with the store icon.
+- The sidebar collapse button switches between `x-svg.chevrons-left` while expanded and
+  `x-svg.chevrons-right` while collapsed. Keep the same state-driven icon on the mobile sidebar
+  toggle.
+
+### Overview and orders
+
+- `/dashboard` is the async overview (stage 1), not the old recent-orders page. Its attention
+  widget currently derives stock signals from `CabinetAnalyticsService::stockRows`.
+- `/orders` is the separate full orders table backed by `/api/orders`; it does not render on
+  the overview. Keep `OrderIndexRequest`, `Api\OrderController`, `orders-table.js` and
+  `components/main/dashboard/seller/orders-table.blade.php` in sync when changing orders.
+- Orders sort/filter whitelists live in `OrderIndexRequest` and `Api\OrderController`; page-size
+  constants live on `Order`. Do not duplicate whitelists in JS or Blade.
+- Orders search covers order number, customer name, product name and SKU. The orders table
+  keeps its status filter and active-filter chips, but its search input is in the toolbar and its
+  page-size selector is in the table footer, matching the generic cabinet tables.
 
 ## Conventions
 
 - **New page**
   1. Add a route in `routes/web.php`.
-  2. Add its title and description keys to `config/page-meta.php`.
-  3. Create the view in `resources/views/pages/...` (seller pages extend `layouts.app`, auth/landing pages extend `layouts.fullscreen-layout`).
-  4. Add the page title/breadcrumb translation keys to both locale files.
-  5. Add it to `app/Helpers/MenuHelper.php` when it belongs in the sidebar.
+  2. Add title/description keys in `config/page-meta.php`.
+  3. Create the view in `resources/views/pages/...` (seller pages extend `layouts.app`).
+  4. Add both locale strings.
+  5. Add the sidebar item in `MenuHelper::getMainNavItems()` if applicable.
 - **New reusable component**
-  - Feature component: `resources/views/components/main/<feature>/<name>.blade.php`, used as
-    `<x-main.<feature>.<name> />`.
+  - Cabinet feature component: `resources/views/components/cabinet/<name>.blade.php`.
   - Generic primitive: `resources/views/components/ui/<name>.blade.php`.
   - Shared wrapper: `resources/views/components/common/<name>.blade.php`.
   - Always declare props with `@props([...])`.
 - **New icons**: add `resources/views/components/svg/<name>.blade.php` and use `<x-svg.<name> />`.
   Sidebar icons are inline strings selected by `MenuHelper::getIconSvg()`.
-- **Page structure**: seller pages start with `<x-common.page-breadcrumb ... />` and use the
-  TailAdmin card/table primitives. The Orders page has a page-level heading and passes
-  `:show-heading="false"` to the table component so the heading is not duplicated.
-- **State management**: use component-local Alpine `x-data`; global theme state lives in
-  `Alpine.store('theme')` in the layout. Do not reintroduce the old TailAdmin direction store.
+- **Page structure**: seller pages start with `<x-common.page-breadcrumb ... />` (breadcrumb
+  navigation only; it must not render a second page title), then exactly one `<h1>` page
+  heading/subtitle, then the summary and table components. Keep the existing TailAdmin card/table
+  visual language and dark variants.
+- **State management**: use component-local Alpine `x-data`. Global theme is `Alpine.store('theme')`;
+  shared cabinet filter is `Alpine.store('cabinetFilter')`; sidebar counters are
+  `Alpine.store('cabinetCounters')` in the layout. Do not reintroduce the old TailAdmin direction store.
+- **Dialogs**: use `x-ui.dialog`; open via window events from table actions. Do not hand-roll new
+  modal positioning or focus traps.
+- **Charts**: server-side sparklines in detail modals use `Sparkline::paths()` and plain SVG.
+  Overview ApexCharts live under `resources/js/components/chart/`; read config from Blade JSON and
+  keep locale/formatters outside the chart module.
+- The overview previous-period overlay is a dashed line rendered from a mixed area/line chart.
+  ApexCharts applies chart-level `fill.type` to line strokes, so keep the `fill.type` array
+  (`['gradient', 'solid']` with previous data) and the theme-aware slate previous-line color; using
+  a single gradient fill makes the dashed line nearly invisible.
 
 ## Localization
 
 - Supported locales: `en` and `ru`, configured by `config('app.available_locales')`.
-- Product copy lives in `lang/en/mypolka.php` and `lang/ru/mypolka.php`.
-  Framework messages live in `lang/{en,ru}/{auth,passwords,validation,pagination}.php`.
-  `lang/en.json` is retained only for TailAdmin template leftovers.
-  Every new user-facing string must be added to both locale files; never hardcode UI copy.
-- `App\Http\Middleware\SetLocale` resolves the locale from session, then the `locale` cookie,
-  then the application default. It sets the PHP, Carbon and CarbonImmutable locales.
-- `GET /locale/{locale}` validates against the configured locales, stores the choice in the
-  session, queues a one-year cookie and redirects back.
-- Language switchers:
-  - `components/locale-switcher.blade.php` — compact globe dropdown on the landing/auth pages.
-  - `components/header/user-dropdown.blade.php` — language submenu in the profile menu.
-- Use `App\Support\Format` for localized numbers, currencies, percentages, dates and months.
-  Client-side chart formatters use `Intl` with the locale passed from Blade.
-- `resources/views/layouts/head-meta.blade.php` resolves page meta translation keys; the
-  `<html lang="...">` attribute comes from the active locale.
-- Use `__('mypolka....')` in Blade and PHP. Validation attribute labels belong in the
-  request's `attributes()` method and use `mypolka.fields.*`.
-- The app renders `dir="ltr"` for both supported locales. Keep RTL-safe logical CSS
-  properties in reusable TailAdmin components so future RTL support remains possible.
+- Product copy lives in `lang/en/mypolka.php` and `lang/ru/mypolka.php`. Framework messages live
+  in `lang/{en,ru}/{auth,passwords,validation,pagination}.php`. `lang/en.json` is TailAdmin legacy.
+- Every new user-facing string must be added to both locale files; never hardcode UI copy.
+- `App\Http\Middleware\SetLocale` resolves locale from session, then cookie, then app default,
+  and syncs PHP, Carbon and CarbonImmutable, and NumberFormatter.
+- `GET /locale/{locale}` validates against configured locales, stores the choice in session,
+  queues a one-year cookie and redirects back.
+- Language switchers: `components/locale-switcher.blade.php` and the profile menu.
+- Use `App\Support\Format` for localized numbers, currencies, percentages and dates.
+- `layouts/head-meta.blade.php` resolves page meta keys; `<html lang>` comes from the active locale.
+- Use `__('mypolka....')` in Blade/PHP. Validation attribute labels belong in the request's
+  `attributes()` and use `mypolka.fields.*`.
+- Alert and review fixtures use localized sample arrays in `mypolka.cabinet.reviews.samples.*`
+  and `mypolka.cabinet.reviews.answers`.
+- The app renders `dir="ltr"` for both supported locales. Keep RTL-safe logical CSS properties
+  in reusable TailAdmin components.
 
-## Async orders architecture (important)
+## Styling and Theming
 
-### Backend
-
-- Endpoint: `GET /api/orders`, named `api.orders`, in the authenticated web route group
-  (`routes/web.php`). Keep it in the web group so session auth, CSRF middleware context and
-  `SetLocale` are applied; do not move it to `routes/api.php` without adding those concerns.
-- `Api\OrderController@index` scopes orders through `$request->user()->ensureSeller()`.
-- `OrderIndexRequest` whitelists:
-  - `sort`: `date`, `number`, `marketplace`, `total`, `status`
-  - `dir`: `asc`, `desc`
-  - `page`: positive integer; pages past the end are clamped to the last page
-  - `per_page`: `10`, `30`, `50`, `100`, `500` (default `10`)
-  - `status`: `processing`, `shipped`, `delivered`, `cancelled`, `returned`
-  - `marketplace`: keys of `config/marketplaces.php`
-- Sort keys map to columns in `Api\OrderController::SORT_COLUMNS`; never pass a raw client
-  sort field to the query builder.
-- Page-size constants live on `App\Models\Order`:
-  `PER_PAGE_OPTIONS` and `DEFAULT_PER_PAGE`. The API, UI options and tests all use them.
-- The JSON response has three sections:
-  - `data` — ready-to-display rows: order number/customer, `date`, marketplace
-    `{key,label,dot_class}`, first product, translated `more` label, items count, total and
-    status `{key,label,badge_class}`;
-  - `meta` — pagination info, localized summary, page window, previous/next flags;
-  - `state` — canonical `sort`, `dir`, `page`, `per_page`, filters and a shareable `url`.
-- Status labels come from `Order::STATUSES` translation keys; badge classes come from
-  `App\Support\Ui\BadgeVariants`; marketplace labels/colors/dots come from
-  `config/marketplaces.php`.
-- Do not change the status list without updating `Order::STATUSES`, `Order::BILLABLE_STATUSES`
-  if applicable, translations and tests. A display-only change should not require a migration;
-  never run `migrate:fresh` against the live MySQL database.
-
-### Frontend
-
-- Full Orders UI: route `/orders` → `OrdersController@index` → `pages/orders.blade.php` →
-  `components/main/dashboard/seller/orders-table.blade.php`.
-- The table Blade component renders its behavior config with `Js::from(...)` into
-  `x-data="ordersTable(...)"`. It does not hardcode the endpoint in JS.
-- Alpine component: `resources/js/components/orders-table.js`, registered as
-  `Alpine.data('ordersTable', ordersTable)` in `resources/js/app.js`.
-  - `boot()` reads URL state and fetches; `fetchOrders()` uses `AbortController` to cancel
-    stale requests, clears errors, shows the skeleton (`loading`) and handles race conditions.
-  - Network/server errors set a translated error string and expose a Retry button;
-    `catch` never displays raw browser error strings.
-  - Successful responses update rows, meta, state and the URL.
-- Filters use `x-ui.dropdown-menu`; the trigger wraps `x-ui.button` via `as-child`.
-  Each filter item is recursively closed by `x-ui.dropdown-menu.item`, so wrap items in a
-  `<div x-on:click="setFilter(...)">` to add the filter action alongside the menu close.
-- Filter chips use `x-ui.badge`; sorting headers show `aria-sort`; pagination uses
-  `x-ui.pagination` with `ButtonVariants` classes.
-- Page-size selector is a native styled `<select name="per_page">` inside the table toolbar
-  with `x-model.number="perPage"` and `x-on:change="setPerPage($event.target.value)"`.
-  Reading the event target explicitly avoids ordering surprises from `x-model`. It resets
-  `page` to 1 and preserves filters/sort. Do not use the generic `<x-ui.select>` here without
-  revalidating its ability to sync programmatic state changes.
-- URL state is canonical:
-  - `boot()` reads `sort`, `dir`, `page`, `per_page`, `status`, `marketplace`;
-  - the first fetch uses `replaceState`;
-  - user actions use `pushState`;
-  - Retry uses `replaceState`;
-  - the window `popstate` listener calls `readUrl()` and `fetchOrders('none')`, so browser
-    Back/Forward refetches without adding history entries.
-  - Keep query parameter names stable; they are part of shared/bookmarked URLs.
-- Filters, sorting, pagination and page size live only in `/orders`. The dashboard does not
-  render `ordersTable` and has no filter/pagination controls.
-
-### Dashboard vs Orders page
-
-- `/dashboard` shows metrics, charts and **only the latest 10 orders**.
-  `DashboardController` queries the seller's orders with `with('items')`, orders by
-  `ordered_at desc, id desc` and limits the result with `Order::DEFAULT_PER_PAGE`. It passes
-  them to the server-rendered `components/main/dashboard/seller/recent-orders.blade.php`.
-- The dashboard recent-orders card is intentionally static: no async fetch, no filters,
-  no sortable headers, no pagination, no page-size selector. Keep the "All orders" link to
-  `/orders`. If the full table is needed, navigate to `/orders`; do not reintroduce it on
-  the dashboard.
-- The full table component is still reused for `/orders` via `:show-heading="false"`; the
-  Orders page provides its own heading and subtitle.
-
-### When changing the orders feature
-
-1. Update `OrderIndexRequest` rules and `OrderIndexRequest::attributes()`.
-2. Update `Api\OrderController` sort map, transform, meta/state and URL generation.
-3. Update `resources/js/components/orders-table.js` and the Blade toolbar/select/config.
-4. Update `tests/Feature/OrderApiTest.php`, `tests/Feature/OrdersPageTest.php`,
-   `tests/Feature/DashboardTest.php` and any localization tests affected.
-5. Run tests, rebuild assets and verify the endpoint and browser interactions.
-
-## Styling and theming
-
-- Tailwind CSS v4 is configured only in `resources/css/app.css`; never create
-  `tailwind.config.js`.
-- Use theme tokens (`brand`, `gray`, `success`, `error`, `warning`, typography, shadows)
-  and include `dark:` variants on every styled element.
+- Tailwind CSS v4 is configured only in `resources/css/app.css`; never create `tailwind.config.js`.
+- Use theme tokens (`brand`, `gray`, `success`, `error`, `warning`, typography, shadows) and
+  include `dark:` variants on every styled element.
 - Marketplace brand colors are single-sourced:
   - labels/colors/dot classes: `config/marketplaces.php`;
   - CSS variables: `--color-marketplace-*` in `resources/css/app.css`;
-  - dots use `dot_class` (`bg-marketplace-*`) from config or the API;
-  - ApexCharts series receive the colors from config/Blade JSON, never a separate palette.
-  Landing legend dots and chart series must stay in sync.
-- The landing preview and Orders filter options are generated from the same config.
-- Do not hardcode marketplace colors in Blade/JS. The TailAdmin brand blue may be used for
-  non-marketplace charts (`#465FFF`), matching the theme's `brand` token.
+  - dots use `dot_class` (`bg-marketplace-*`) from config/API.
+- Landing preview and chart series must stay in sync with `config/marketplaces.php`.
+- Do not hardcode marketplace colors in Blade/JS. TailAdmin brand blue may be used for
+  non-marketplace charts (`#465FFF`), matching the theme's brand token.
 - Brand logo/favicon assets live in `public/assets/images/{logo,favicon}/` and are loaded via
-  `asset()`. Logo components are in `resources/views/components/brand/`.
-- Keep the page layouts' `<html lang>`/`dir`, favicon links and theme store intact.
+  `asset()`. Logo components are in `resources/views/components/brand/`. Favicons use a bolder,
+  edge-filling version of the bar-chart mark (same tile gradient and three ascending bars) so the
+  chart stays legible at 16–32px; update `favicon.svg`/`apple-touch-icon.svg` and regenerate the
+  PNG/ICO from those sources. Both layouts include `layouts/favicons.blade.php`, which appends a
+  `filemtime` version query to bust browser favicon caches.
+- Keep page layouts' `<html lang>`/`dir`, favicon links and theme store intact.
 
-## RTL and layout
+## RTL and Layout
 
 - Use logical properties (`ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`,
   `text-end`) and flip directional icons with `rtl:rotate-180` / `rtl:-scale-x-100`.
 - Preserve the TailAdmin off-canvas drawer translation classes
   (`max-xl:-translate-x-full max-xl:rtl:translate-x-full`).
-- The old TailAdmin “language” implementation (direction-only store and localStorage) is
-  intentionally removed. The locale switcher changes real UI language; it does not alter
-  direction.
+- The old TailAdmin language implementation (direction-only store/localStorage) is intentionally
+  removed. The locale switcher changes real UI language; it does not alter direction.
 
-## Component and Alpine rules
+## Testing and QA
 
-- Use `x-cloak` for initial-hide elements and keep the `[x-cloak]` rule in the layout.
-- Avoid redundant click handlers on the same control; in particular, do not attach a second
-  filter action to an `x-ui.dropdown-menu.item` directly (it already triggers `closeAll()`).
-- `x-ui.dropdown-menu.trigger as-child` works with `x-ui.button`; preserve the child's
-  accessible label.
-- Initialize ApexCharts from modules in `resources/js/components/chart/` and handle the
-  `theme-changed` event; read config from `data-config` JSON and pass locale/formatters.
-- Keep UI strings out of JS modules. Pass translated labels through Blade-generated config.
+- Start Sail before PHP commands if containers are stopped:
+  `./vendor/bin/sail up -d`.
+- Tests use SQLite in memory and RefreshDatabase:
+  `./vendor/bin/sail artisan test`.
+- Feature tests cover:
+  - stage 1 APIs: `CabinetOverviewApiTest`, `CabinetProductsApiTest`, `CabinetStocksApiTest`,
+    `CabinetFinanceApiTest`, `CabinetPeriodTest`;
+  - stage 2 APIs: `CabinetAdvertisingApiTest`, `CabinetPricesApiTest`, `CabinetReviewsApiTest`,
+    `CabinetAlertsApiTest`;
+  - account/stores: `StoreManagementTest`, `ProfileTest`;
+  - pages/localization: `CabinetPagesTest`, `LocalizationTest`, `DashboardTest`;
+  - demo data generation: `DemoDataOrderAppendTest`;
+  - orders/auth/brand/landing.
+- Store coverage includes one-marketplace validation, encrypted API connection fields, the
+  no-store-avatar form, All-stores aggregation/orders/overview, header marketplace option
+  filtering, marketplace-specific API/Client ID fields, ownership and the last-store guard.
+  `AuthTest` covers the signup marketplace field; `CabinetPagesTest` covers the Store settings
+  menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
+  `ProfileTest` covers read-only email and `DemoDataOrderAppendTest` covers appending orders.
+- `tests/Pest.php` has `createCabinetOrder()` and `seedMarketingCabinet()` helpers. Use
+  `$this->travelTo(...)` for deterministic period/review/price tests.
+- Do not hardcode demo data into tests; build sellers/orders through the factories and helpers.
+- Browser QA scripts live in the workspace-root `.preview/qa-stage2/` (outside the app) and use
+  the local Playwright install from the reference project. They cover:
+  - all four new pages,
+  - page-specific summaries,
+  - modals and SVG charts,
+  - review reply and alert resolve (including sidebar counters),
+  - global filter and local filters,
+  - skeleton/error states, dark mode and mobile layout,
+  - absence of console/page errors.
+  Login for QA is `demo@mypolka.test` / `password`.
+- The latest polish QA is in the workspace-root `.preview/qa-fixes/fixes.cjs`. It verifies the
+  previous-period chart stroke, `>>` / `<<` sidebar icons, orders search/page-size placement,
+  profile INN/avatar with no store fields, the Stores module/switcher and the edge-filling favicon.
+- Store-filter QA is in the workspace-root `.preview/qa-store-filters/qa.cjs`. It verifies the
+  account menu/Store settings link, “All stores” alignment, no store avatars,
+  all-stores/marketplace filter behaviour, dynamic API key/Client ID visibility per marketplace,
+  single page headings, read-only profile email, profile avatar retention and signup marketplace.
+- After changing JS/Blade assets run `npm run build` (or ensure the Vite watcher is running) and
+  re-check the GUI at `http://localhost`.
+- Keep `resources/views/layouts/app.blade.php`'s inline `Alpine.store('cabinetFilter')` block and
+  the `cabinetCounters` store/scaffolding intact; they are required by all async cabinet pages.
 
 ## Don'ts
 
 - Don't add Composer/NPM dependencies without asking.
+- Don't add Filament, Livewire, Inertia or React/Vue to this app.
 - Don't hardcode user-facing strings, error messages, aria labels or empty states in Blade/JS;
-  add translation keys to both `lang/en/mypolka.php` and `lang/ru/mypolka.php` (or the matching
+  add translation keys to both `lang/en/mypolka.php` and `lang/ru/mypolka.php` (or matching
   framework language file).
 - Don't add UI strings only to `lang/en.json`; that file is legacy template content.
-- Don't reintroduce the old full orders table with filters/pagination on `/dashboard`.
+- Don't reintroduce the old full orders table or recent-orders dashboard layout on `/dashboard`.
 - Don't alter sort/filter/page-size whitelists in only one layer; backend request, controller,
   frontend config/JS and tests must agree.
-- Don't run `migrate:fresh`/`db:seed` against the live MySQL database: it already contains
-  seller data. Use migrations or targeted updates.
+- Don't run `migrate:fresh`/`db:seed` against the live MySQL database: it already contains seller
+  data. Use migrations or targeted updates.
 - Don't commit `.env`, private keys, `vendor/`, `node_modules/`, `public/build/` or uploaded
   storage files. They are ignored intentionally.
-- Don't create a `tailwind.config.js` and don't inline CSS when Tailwind tokens/utilities exist.
+- Don't create a `tailwind.config.js`, and don't inline CSS when Tailwind tokens/utilities exist.
 - Don't edit vendor code or the upstream TailAdmin template directly for app features.
+- Don't put private demo-mutation state in MySQL. Review replies and resolved alerts belong to
+  `CabinetDemoState` and the current seller session.
+- Don't assume one store per user or use `$user->seller` for the active workspace. Use
+  `ensureSeller()`, `activeStore()` or `StoreContext`; use `$user->stores()` for the collection.
+- Don't manage store name/marketplace from the profile page. Those settings belong to the Stores
+  module. Profile owns account name/email/INN and the profile avatar.
+- Don't add store avatar upload fields or show store avatars again. The profile avatar is the
+  only editable/displayed account image; `sellers.avatar_path` is legacy data.
+- Don't offer an “All marketplaces” store option or create/register a store without one
+  marketplace. Legacy null-marketplace rows may be read, but new/edited stores must have one.
+- Don't use `activeStore()` to resolve a seller for all-stores requests; it is null in that mode.
+  Use `ensureSeller()` and `Seller::orderQuery()` for aggregate-safe data access.
+- Don't reintroduce the duplicate “Account settings” item in the account menu; “Edit profile”
+  already reaches the same profile page. The menu item for stores is “Store settings” (no
+  Support item).
+- Don't make profile email editable or accept it in `ProfileUpdateRequest`; it is fixed at
+  registration.
+- Don't render a second page title through `page-breadcrumb` or add another `<h1>` on a seller
+  page. Keep one main heading per page.
+- Don't show Client ID for Wildberries/Yandex Market or show connection fields a marketplace
+  does not require; extend `config/marketplaces.php` connection flags instead.
+- Don't bypass `StoreLimit` on any store-creation path, don't delete the last store, and don't
+  skip the ownership check on store activation/edit/delete endpoints.
+- Don't add un-scoped `marketplaceKeys()` calls. Store marketplace scoping belongs in
+  `CabinetDataService::marketplaceKeys($seller)` and the request `marketplace()` methods.
+- Don't change store `marketplace` semantics without considering that existing orders remain
+  stored but are hidden for channels outside the new store marketplace.
+- Don't use `open()` as the custom method name inside wrapper components that contain
+  `x-ui.dialog`; `uiDialog` already exposes an `open` state property. Use `load()`/`prepare()`.
 
-## Common workflows
+## Common Workflows
 
-### Add a new admin page
+### Add a new cabinet page/section
 
-1. Add route in `routes/web.php`.
-2. Add page-meta keys in `config/page-meta.php`.
-3. Create `resources/views/pages/<name>.blade.php`.
-4. Add page components under `resources/views/components/main/...`.
-5. Add translations to both locale files.
-6. Add the sidebar item in `MenuHelper::getMainNavItems()`.
-7. Run the tests and `npm run build`.
+1. Add the page route and API routes in `routes/web.php`; alias API controllers to avoid page/API
+   class-name collisions.
+2. Add a deterministic read service (or extend an existing one) under
+   `app/Services/Cabinet/`, with explicit enums in `App\\Support\\Cabinet` if needed.
+3. Add a filter request extending `CabinetFilterRequest` with local whitelists.
+4. Add page-meta keys, menu items, icons and both locale files.
+5. Add a page view using `x-cabinet.table-shell` and the appropriate summary component. For a
+   page-specific summary use `cabinetSummary` + `x-cabinet.summary-cards`.
+6. Add feature tests for rows, filters, sorting, pagination, tenant scope, validation,
+   localization and page rendering.
+7. Run tests, rebuild assets and do browser QA (desktop, dark, mobile).
 
-### Add a new Blade component
+### Add an async table
 
-1. Create the component under `resources/views/components/...`.
-2. Declare props with `@props`.
-3. Translate all visible text via `mypolka.*` keys.
+1. Add the service method returning display rows + `*_raw` fields.
+2. Add the index request whitelist and API controller sort closures.
+3. Add the Blade table-shell config (allowed sorts, filter keys, allowed filters, empty state).
+4. Add local filter dropdowns using `x-ui.dropdown-menu`; wrap the item in
+   `<div x-on:click="setFilter(...)">` so the item also closes.
+5. Add pagination, search, sorting and page-size tests, plus a browser check.
+6. Do not fork `cabinet-table.js` for a single table; extend the generic shell when possible.
+
+### Add a review/alert demo mutation
+
+1. Add a `CabinetDemoState` method keyed by seller ID.
+2. Merge state in the read service before formatting.
+3. Add a request (usually extending `CabinetFilterRequest` so global filter context is available
+   for counters).
+4. Add the POST route, controller response with `counters`, and CSRF-protected JS fetch.
+5. Update the dialog, dispatch `cabinet-data-changed`, update `Alpine.store('cabinetCounters')`.
+6. Add session-persistence, validation, tenant and counter tests.
+
+### Add or change a store setting
+
+1. Extend the `sellers` migration/model for store fields, or `users` for account-level fields.
+2. Update `StoreRequest`, `StoreController`, the stores form/index and `StoreManagementTest`.
+3. If the setting affects scoping (marketplace or similar), update
+   `CabinetDataService::marketplaceKeys($seller)`, request `marketplace()` methods, the header
+   filter config and `DemoDataService` together.
+4. If the setting belongs to a store, keep it one-marketplace (required, no “All marketplaces”)
+   and cover both a single-store request and the all-stores aggregate in tests.
+5. Use `AvatarStore` for profile avatars only; store-avatar fields/upload are intentionally gone.
+6. Run `migrate --force` (never `migrate:fresh`), then tests, `npm run build` and browser QA.
+
+### Emulate additional store traffic
+
+1. Use `DemoDataService::appendOrdersForSeller($store, $count)` to append orders with the
+   store's marketplace, the existing `MP-{storeId}-{sequence}` number format, and dates up to
+   the current date.
+2. Run `php artisan demo:append-orders [--min=100 --max=500]` to append a different random count
+   per current store; the command reports before/after totals.
+3. Prefer this command for live demo data. Do not use `migrate:fresh`, `db:seed` or a data reset
+   against the live MySQL database.
 
 ### Add/change a locale string
 
@@ -292,36 +566,3 @@ Page titles/descriptions are keyed in `config/page-meta.php` and rendered throug
 2. Use `__('mypolka....')` in Blade/PHP.
 3. Keep validation attribute labels in the relevant FormRequest.
 4. Add/adjust a localization test when the key is user-facing.
-
-### Add an async table feature
-
-1. Extend the API whitelist (`OrderIndexRequest`) and sort map/meta/state.
-2. Extend the Blade config and `orders-table.js`; keep URL state and AbortController logic.
-3. Update chips/aria labels via translation keys.
-4. Add API and page tests; rebuild assets; verify Back/Forward, reload and a filtered URL.
-
-## Verification commands
-
-Use the Sail containers in this environment:
-
-```bash
-./vendor/bin/sail artisan test          # Pest feature suite (in-memory SQLite)
-npm run build                           # Vite production build; must succeed
-./vendor/bin/sail artisan route:list    # check routes and names
-```
-
-- Run the test suite after backend/request/translation changes.
-- Rebuild assets after Blade/Tailwind class or JS changes.
-- Manually verify `/orders` and `/dashboard` in a browser when touching the async table:
-  initial load, per-page change, filters, sorting, pagination, URL reload, Back/Forward,
-  error/retry, and both locales/themes.
-- Keep `storage/logs/laravel.log` empty for the normal flows.
-- Tests use SQLite; do not point them at MySQL. The Docker stack and demo database should
-  remain running for manual checks.
-
-## Notes on the current implementation
-
-- The seeder creates `demo@mypolka.test` / `password`; new registrations get deterministic
-  demo orders via `DemoDataService`.
-- Existing seller data in MySQL must be preserved.
-- Demo credentials and setup instructions live in `README.md`.

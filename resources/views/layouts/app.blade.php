@@ -5,9 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/images/favicon/favicon.svg') }}">
-    <link rel="apple-touch-icon" href="{{ asset('assets/images/favicon/apple-touch-icon.png') }}">
+    @include('layouts.favicons')
 
     @include('layouts.head-meta')
 
@@ -21,12 +19,27 @@
         }
     </style>
     @php
+        $cabinetStore = auth()->check()
+            ? app(\App\Services\Stores\StoreContext::class)->current(auth()->user())
+            : null;
+        $cabinetMarketplaceKeys = array_keys(config('marketplaces', []));
+        $cabinetStoreMarketplace = $cabinetStore?->marketplace;
+        $cabinetMarketplaces = $cabinetStoreMarketplace && in_array($cabinetStoreMarketplace, $cabinetMarketplaceKeys, true)
+            ? [$cabinetStoreMarketplace]
+            : $cabinetMarketplaceKeys;
+        $cabinetAllowAllMarketplaces = count($cabinetMarketplaces) > 1;
+
         $cabinetFilterConfig = [
-            'marketplaces' => array_keys(config('marketplaces', [])),
+            'marketplaces' => $cabinetMarketplaces,
             'periods' => \App\Support\Cabinet\CabinetPeriod::values(),
-            'defaultMarketplace' => 'all',
+            'defaultMarketplace' => $cabinetAllowAllMarketplaces ? 'all' : ($cabinetMarketplaces[0] ?? 'all'),
+            'allowAll' => $cabinetAllowAllMarketplaces,
             'defaultPeriod' => \App\Support\Cabinet\CabinetPeriod::DEFAULT_VALUE,
             'storageKey' => 'mypolka.cabinetFilter.'.(auth()->id() ?? 'guest'),
+        ];
+        $cabinetCounterConfig = [
+            'enabled' => auth()->check(),
+            'endpoint' => route('api.cabinet.counters'),
         ];
     @endphp
     <!-- Theme Store -->
@@ -145,7 +158,7 @@
                     ];
 
                     this.marketplace = marketplaceCandidates.find(
-                        (value) => value === 'all' || this.config.marketplaces.includes(value),
+                        (value) => this.marketplaceAllowed(value),
                     ) ?? this.config.defaultMarketplace;
                     this.period = periodCandidates.find(
                         (value) => this.config.periods.includes(value),
@@ -177,8 +190,13 @@
                     }
                 },
 
+                marketplaceAllowed(value) {
+                    return this.config.marketplaces.includes(value)
+                        || ((this.config.allowAll ?? true) && value === 'all');
+                },
+
                 setMarketplace(value) {
-                    const marketplace = value === 'all' || this.config.marketplaces.includes(value)
+                    const marketplace = this.marketplaceAllowed(value)
                         ? value
                         : this.config.defaultMarketplace;
 
@@ -243,6 +261,87 @@
                     window.history.replaceState({}, '', url);
                 },
             });
+
+            Alpine.store('cabinetCounters', {
+                config: @json($cabinetCounterConfig),
+                reviews: null,
+                alerts: null,
+                loading: false,
+                controller: null,
+
+                init() {
+                    if (! this.config.enabled) {
+                        return;
+                    }
+
+                    window.addEventListener('cabinet-filter-changed', () => this.refresh());
+                    this.refresh();
+                },
+
+                async refresh() {
+                    if (! this.config.enabled) {
+                        return;
+                    }
+
+                    this.controller?.abort();
+                    const controller = new AbortController();
+                    this.controller = controller;
+                    this.loading = true;
+                    const query = Alpine.store('cabinetFilter').queryString();
+                    const url = query ? `${this.config.endpoint}?${query}` : this.config.endpoint;
+
+                    try {
+                        const response = await fetch(url, {
+                            credentials: 'same-origin',
+                            signal: controller.signal,
+                            headers: {
+                                Accept: 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                        });
+
+                        if (! response.ok) {
+                            throw new Error('Counter request failed');
+                        }
+
+                        const payload = await response.json();
+
+                        if (this.controller !== controller) {
+                            return;
+                        }
+
+                        this.reviews = payload.data?.reviews ?? 0;
+                        this.alerts = payload.data?.alerts ?? 0;
+                    } catch (exception) {
+                        if (exception?.name === 'AbortError') {
+                            return;
+                        }
+
+                        this.reviews = this.reviews ?? 0;
+                        this.alerts = this.alerts ?? 0;
+                    } finally {
+                        if (this.controller === controller) {
+                            this.loading = false;
+                        }
+                    }
+                },
+
+                set(data) {
+                    if (! data) {
+                        return;
+                    }
+
+                    if (data.reviews !== undefined) {
+                        this.reviews = data.reviews;
+                    }
+
+                    if (data.alerts !== undefined) {
+                        this.alerts = data.alerts;
+                    }
+
+                    this.loading = false;
+                },
+            });
         });
     </script>
 
@@ -280,6 +379,12 @@
                     <x-ui.alert variant="success" class="mb-6 p-4">
                         <x-svg.check-circle class="size-5" />
                         <x-ui.alert.description>{{ session('status') }}</x-ui.alert.description>
+                    </x-ui.alert>
+                @endif
+                @if (session('error'))
+                    <x-ui.alert variant="destructive" class="mb-6 p-4">
+                        <x-svg.octagon-alert class="size-5" />
+                        <x-ui.alert.description>{{ session('error') }}</x-ui.alert.description>
                     </x-ui.alert>
                 @endif
                 @yield('content')

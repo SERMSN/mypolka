@@ -1,7 +1,6 @@
 @php
     $authUser = auth()->user();
-    $authSeller = $authUser?->seller;
-    $avatarUrl = $authSeller?->avatar_path ? $authSeller->avatar_url : null;
+    $avatarUrl = $authUser?->avatar_path ? $authUser->avatar_url : null;
     $initial = $authUser ? mb_strtoupper(mb_substr($authUser->name, 0, 1)) : '?';
 @endphp
 
@@ -38,14 +37,9 @@
             {{ __('mypolka.user_menu.editProfile') }}
         </x-ui.dropdown-menu.item>
 
-        <x-ui.dropdown-menu.item to="{{ route('profile.edit') }}">
-            <x-svg.gear class="size-6" />
-            {{ __('mypolka.user_menu.accountSettings') }}
-        </x-ui.dropdown-menu.item>
-
-        <x-ui.dropdown-menu.item to="{{ route('profile.edit') }}">
-            <x-svg.info-circle class="size-6" />
-            {{ __('mypolka.user_menu.support') }}
+        <x-ui.dropdown-menu.item to="{{ route('stores.index') }}">
+            <x-svg.stores class="size-6" />
+            {{ __('mypolka.user_menu.storeSettings') }}
         </x-ui.dropdown-menu.item>
 
         <x-ui.dropdown-menu.separator />

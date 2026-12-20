@@ -29,6 +29,7 @@ test('the layouts use the myPolka brand and favicons', function () {
         ->assertSee('mypolka-logo-dark.svg', false)
         ->assertSee('alt="myPolka"', false)
         ->assertSee('favicon.ico', false)
+        ->assertSee('favicon.ico?v=', false)
         ->assertSee('assets/images/favicon/favicon.svg', false)
         ->assertSee('assets/images/favicon/apple-touch-icon.png', false);
 
@@ -41,6 +42,23 @@ test('the layouts use the myPolka brand and favicons', function () {
         ->assertOk()
         ->assertSee('mypolka-logo.svg', false)
         ->assertSee('aria-label="myPolka"', false);
+});
+
+test('the favicons use an edge-filling bar-chart mark', function () {
+    $favicon = file_get_contents(public_path('assets/images/favicon/favicon.svg'));
+    $touchIcon = file_get_contents(public_path('assets/images/favicon/apple-touch-icon.svg'));
+
+    expect($favicon)
+        ->toContain('<rect width="40" height="40" rx="11"')
+        ->toContain('M7.2 32H32.8')
+        ->toContain('M12.5 30.2V22')
+        ->toContain('M20 30.2V16')
+        ->toContain('M27.5 30.2V9');
+
+    expect($touchIcon)
+        ->toContain('viewBox="0 0 180 180"')
+        ->toContain('M7.2 32H32.8')
+        ->toContain('M27.5 30.2V9');
 });
 
 test('marketplace colors stay in sync between config, CSS tokens and the landing chart', function () {

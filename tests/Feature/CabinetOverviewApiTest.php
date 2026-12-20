@@ -304,6 +304,7 @@ test('the overview API localizes its labels', function () {
     $this->travelTo(CarbonImmutable::parse('2026-06-15 14:30:00', 'UTC'));
 
     $user = User::factory()->create();
+    $user->stores()->create(['store_name' => 'Overview Store', 'marketplace' => 'yandex_market']);
     createCabinetOrder($user, [
         'marketplace' => 'yandex_market',
         'ordered_at' => CarbonImmutable::parse('2026-06-10 10:00:00', 'UTC'),

@@ -7,7 +7,8 @@
         'loadError' => __('mypolka.cabinet.table.load_error'),
         'sessionExpired' => __('mypolka.cabinet.table.session_expired'),
     ],
-]) }})" x-init="boot()" x-on:cabinet-filter-changed.window="onFilterChanged()">
+]) }})" x-init="boot()" x-on:cabinet-filter-changed.window="onFilterChanged()"
+    x-on:cabinet-data-changed.window="retry()">
     <div x-show="error" x-cloak class="mb-4">
         <x-ui.alert variant="destructive" class="p-4">
             <x-svg.octagon-alert class="size-5" />

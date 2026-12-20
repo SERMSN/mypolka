@@ -63,9 +63,11 @@ class DemoDataService
                     $sequence++;
 
                     $marketplaceRoll = mt_rand(1, 100);
-                    $marketplace = $marketplaceRoll <= 45
-                        ? 'wildberries'
-                        : ($marketplaceRoll <= 80 ? 'ozon' : 'yandex_market');
+                    $marketplace = $seller->marketplace ?: (
+                        $marketplaceRoll <= 45
+                            ? 'wildberries'
+                            : ($marketplaceRoll <= 80 ? 'ozon' : 'yandex_market')
+                    );
 
                     $statusRoll = mt_rand(1, 100);
                     $status = match (true) {
@@ -81,39 +83,117 @@ class DemoDataService
                         $orderedAt = $now->subMinutes(mt_rand(1, 180));
                     }
 
-                    $items = [];
-                    $itemsCount = 0;
-                    $total = 0.0;
-
-                    $lineCount = mt_rand(1, 3);
-                    for ($line = 0; $line < $lineCount; $line++) {
-                        $product = self::PRODUCTS[mt_rand(0, count(self::PRODUCTS) - 1)];
-                        $quantity = mt_rand(1, 3);
-
-                        $items[] = [
-                            'product_name' => $product['name'],
-                            'sku' => $product['sku'],
-                            'quantity' => $quantity,
-                            'price' => $product['price'],
-                        ];
-
-                        $itemsCount += $quantity;
-                        $total += $product['price'] * $quantity;
-                    }
-
-                    $order = $seller->orders()->create([
-                        'order_number' => sprintf('MP-%d-%05d', $seller->id, $sequence),
-                        'customer_name' => self::CUSTOMERS[mt_rand(0, count(self::CUSTOMERS) - 1)],
-                        'marketplace' => $marketplace,
-                        'status' => $status,
-                        'total' => $total,
-                        'items_count' => $itemsCount,
-                        'ordered_at' => $orderedAt,
-                    ]);
-
-                    $order->items()->createMany($items);
+                    $this->createOrder($seller, $sequence, $marketplace, $status, $orderedAt);
                 }
             }
         });
+    }
+
+    /**
+     * Append additional demo orders for an existing store, up to the current date.
+     */
+    public function appendOrdersForSeller(Seller $seller, int $count): int
+    {
+        if ($count < 1) {
+            return 0;
+        }
+
+        $now = CarbonImmutable::now();
+        $start = $now->subDays(179)->startOfDay();
+        $sequence = $this->nextOrderSequence($seller);
+
+        mt_srand(crc32('mypolka-extra-'.$seller->id.'-'.$now->timestamp));
+
+        DB::transaction(function () use ($seller, $count, $now, $start, $sequence): void {
+            for ($i = 0; $i < $count; $i++) {
+                if ($i === $count - 1) {
+                    $orderedAt = $now;
+                } else {
+                    $orderedAt = $start
+                        ->addDays(mt_rand(0, 179))
+                        ->setTime(mt_rand(8, 21), mt_rand(0, 59));
+
+                    if ($orderedAt->gt($now)) {
+                        $orderedAt = $now->subMinutes(mt_rand(1, 180));
+                    }
+                }
+
+                $marketplaceRoll = mt_rand(1, 100);
+                $marketplace = $seller->marketplace ?: (
+                    $marketplaceRoll <= 45
+                        ? 'wildberries'
+                        : ($marketplaceRoll <= 80 ? 'ozon' : 'yandex_market')
+                );
+
+                $statusRoll = mt_rand(1, 100);
+                $status = match (true) {
+                    $statusRoll <= 55 => 'delivered',
+                    $statusRoll <= 67 => 'processing',
+                    $statusRoll <= 75 => 'shipped',
+                    $statusRoll <= 90 => 'cancelled',
+                    default => 'returned',
+                };
+
+                $this->createOrder($seller, $sequence + $i, $marketplace, $status, $orderedAt);
+            }
+        });
+
+        return $count;
+    }
+
+    private function createOrder(
+        Seller $seller,
+        int $sequence,
+        string $marketplace,
+        string $status,
+        CarbonImmutable $orderedAt,
+    ): void {
+        $items = [];
+        $itemsCount = 0;
+        $total = 0.0;
+
+        $lineCount = mt_rand(1, 3);
+        for ($line = 0; $line < $lineCount; $line++) {
+            $product = self::PRODUCTS[mt_rand(0, count(self::PRODUCTS) - 1)];
+            $quantity = mt_rand(1, 3);
+
+            $items[] = [
+                'product_name' => $product['name'],
+                'sku' => $product['sku'],
+                'quantity' => $quantity,
+                'price' => $product['price'],
+            ];
+
+            $itemsCount += $quantity;
+            $total += $product['price'] * $quantity;
+        }
+
+        $order = $seller->orders()->create([
+            'order_number' => sprintf('MP-%d-%05d', $seller->id, $sequence),
+            'customer_name' => self::CUSTOMERS[mt_rand(0, count(self::CUSTOMERS) - 1)],
+            'marketplace' => $marketplace,
+            'status' => $status,
+            'total' => $total,
+            'items_count' => $itemsCount,
+            'ordered_at' => $orderedAt,
+        ]);
+
+        $order->items()->createMany($items);
+    }
+
+    private function nextOrderSequence(Seller $seller): int
+    {
+        $prefix = 'MP-'.$seller->id.'-';
+
+        $max = $seller->orders()
+            ->where('order_number', 'like', $prefix.'%')
+            ->pluck('order_number')
+            ->reduce(function (int $carry, string $number) use ($prefix): int {
+                $suffix = substr($number, strlen($prefix));
+
+                return ctype_digit($suffix) ? max($carry, (int) $suffix) : $carry;
+            }, 0);
+
+        return $max + 1;
     }
 }

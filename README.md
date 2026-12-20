@@ -11,11 +11,14 @@ primitives, dark/light theme store, and chart setup.
   The preview includes a marketplace donut whose ApexCharts series colors and HTML legend dots are
   both driven by `config/marketplaces.php`.
 - **Authentication** — sign in, sign up, forgot password, reset password, logout, and login throttling.
-  Auth pages are built with TailAdmin's `x-ui.field` components.
+  Signup chooses one marketplace for the first store. Auth pages are built with TailAdmin's
+  `x-ui.field` components.
 - **Seller workspace** with TailAdmin sidebar, sticky top header, page breadcrumb, and flash messages.
-  - Global cabinet filter in the header: all marketplaces/Ozon/WB/Yandex Market and periods
-    (7/14 days, calendar month/quarter, 90 days, year). The selection is stored in `localStorage`
-    and the URL.
+  - Global cabinet filter in the header: a store selector (All stores or one store), a marketplace
+    filter that follows the selected store, and periods (7/14 days, calendar month/quarter, 90 days,
+    year). A single-marketplace store highlights that marketplace; All stores exposes all
+    marketplace choices and aggregates every owned store. Marketplace/period selection is stored
+    in `localStorage` and the URL; the selected store is kept in the session.
   - Async overview with four KPI cards (revenue, orders, average order value and net profit),
     a revenue / net profit chart with metric tabs and a previous-period overlay, an attention
     signal list, channel, advertising and stock widgets, a monthly goal, ABC analysis, a change
@@ -24,24 +27,43 @@ primitives, dark/light theme store, and chart setup.
     with a filterable, sortable and paginated table backed by dedicated JSON endpoints. Local
     filters, search, URL state and skeletons are supported, and the selected local filters are
     restored from the URL.
+  - Marketing and feedback pages: advertising (summary, top campaigns with DRR rings, status/type
+    filters and a daily-dynamics modal), prices (current snapshot, changes, history chart/modal),
+    reviews (rating distribution, answer status, reply modal) and alerts (severity/type/status,
+    open/resolved workflow). Review replies and alert resolutions are stored in the seller
+    session; sidebar badges show unanswered reviews and open alerts for the current filter.
+  - Multi-store workspaces: one profile can create several stores, each tied to one marketplace
+    with its own name, connection credentials and data. Only fields required by the selected
+    marketplace are shown (Ozon additionally needs a Client ID; Wildberries and Yandex Market
+    need an API key). The header store filter can show all stores or one store; All stores
+    aggregates analytics and orders and exposes every marketplace filter. The separate `/stores`
+    module handles create/edit/switch/delete and exposes a per-account store limit hook for
+    future subscription plans. New stores receive demo data for the selected marketplace. Store
+    avatars are removed; only the profile avatar remains.
   - Changing the shared header filter refreshes every dependent widget and table asynchronously
     through the cabinet JSON APIs without a full page reload.
 - **Orders section** at `/orders` with an async table backed by `GET /api/orders`: all sorting,
-  status filter, pagination, active-filter chips, skeletons, error + retry state, URL state via
-  `history.pushState`, and a page-size selector (`10`, `30`, `50`, `100`, `500`). Marketplace and
-  period come from the shared header filter.
-- **Localization** — English and Russian UI, including auth, landing, overview, products, stocks,
-  finance, orders table, validation messages, dates via Carbon, and numbers/currencies via
+  status filter, search by order/customer/product, pagination, active-filter chips, skeletons,
+  error + retry state, URL state via `history.pushState`, and a footer page-size selector
+  (`10`, `30`, `50`, `100`, `500`) matching the other cabinet tables. Marketplace and period come
+  from the shared header filter.
+- **Localization** — English and Russian UI, including auth, landing, overview, products, advertising,
+  stocks, prices, reviews, alerts, finance, orders table, validation messages, dates via Carbon, and numbers/currencies via
   `NumberFormatter`.
   Use the language switcher in the profile menu or the compact switcher on the landing/auth pages.
   The choice is stored in the session and a one-year `locale` cookie.
-- **Profile** — edit name, email, store name, and an optional store avatar. Validation is server-side
-  and the form uses `x-ui.field` components.
+- **Profile** — edit name, INN and an optional profile avatar. Email is set at registration and
+  shown read-only. Store settings moved to the Stores module and store avatars are no longer
+  supported. Validation is server-side and the form uses `x-ui.field` components.
 - **Demo data** — every new registration gets a realistic demo workspace; the seeder additionally
   creates a demo account. Cabinet catalog, stock, goal and finance ledger fixtures are generated
-  deterministically per seller from that workspace's orders.
+  deterministically per seller from that workspace's orders. Additional stores created through
+  the Stores module receive demo data for their selected marketplace. Existing stores can receive
+  more randomized orders (100–500 per store, dated through today) with
+  `sail artisan demo:append-orders`.
 - **myPolka branding** — full SVG logos for light/dark themes, an icon mark, SVG/ICO favicons and an
-  Apple touch icon in `public/`. Brand colors and marketplace accents live in config and CSS tokens.
+  Apple touch icon in `public/`; the favicon uses a bold edge-filling bar-chart mark. Brand colors
+  and marketplace accents live in config and CSS tokens.
 - **Dark / light theme** on the landing page, auth pages, dashboard, and profile. The preference is
   remembered in `localStorage`.
 - **Docker / Laravel Sail** with MySQL, Redis, and Mailpit; Vite is configured for access from the host.
@@ -56,19 +78,37 @@ primitives, dark/light theme store, and chart setup.
 | `/forgot-password` | Guest | Request a password reset link |
 | `/reset-password/{token}` | Guest | Choose a new password |
 | `/dashboard` | Auth | Async seller overview with KPI cards, chart, attention signals and widget board |
-| `/orders` | Auth | Full orders section: sort, status filter, pagination and page-size |
+| `/orders` | Auth | Full orders section: search, sort, status filter, pagination and page-size |
 | `/products` | Auth | Async product catalog: summaries, channel donut, filters, sorting and pagination |
+| `/advertising` | Auth | Campaign spend, revenue, DRR, top campaigns, filters and campaign-detail modal |
 | `/stocks` | Auth | Async stock page: stock summaries, channel donut, warehouse filter and table |
+| `/prices` | Auth | Current prices, period changes, price-history modal and channel donut |
+| `/reviews` | Auth | Review summary, rating distribution, answer filters and reply modal |
+| `/alerts` | Auth | Alert severity/type/status filters, open/resolved workflow and resolve modal |
 | `/finance` | Auth | Async finance ledger: summary cards, operation structure and filters |
-| `/profile` | Auth | Seller profile |
+| `/stores` | Auth | Store management: create, edit, switch/All stores, delete and inspect account stores |
+| `/profile` | Auth | Account profile, profile avatar and INN |
 | `/api/cabinet/overview` | Auth (JSON) | Filtered overview: KPI metrics, chart series and all widget data; `marketplace`, `period` |
 | `/api/cabinet/products` | Auth (JSON) | Product catalog table; `marketplace`, `period`, `search`, `status`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/products/insights` | Auth (JSON) | Product summary cards and channel donut; `marketplace`, `period` |
+| `/api/cabinet/advertising` | Auth (JSON) | Campaign table; `marketplace`, `period`, `search`, `status`, `type`, `sort`, `dir`, `page`, `per_page` |
+| `/api/cabinet/advertising/insights` | Auth (JSON) | Advertising summary cards and top campaigns; `marketplace`, `period` |
+| `/api/cabinet/advertising/{campaign}` | Auth (JSON) | Campaign detail, daily series and SVG chart data; `marketplace`, `period` |
 | `/api/cabinet/stocks` | Auth (JSON) | Stock table; `marketplace`, `period`, `search`, `warehouse`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/stocks/insights` | Auth (JSON) | Stock summary cards and channel donut; `marketplace`, `period` |
+| `/api/cabinet/prices` | Auth (JSON) | Price table; `marketplace`, `period`, `search`, `sort`, `dir`, `page`, `per_page` |
+| `/api/cabinet/prices/insights` | Auth (JSON) | Current-price cards and channel donut; `marketplace`, `period` |
+| `/api/cabinet/prices/{listing}/history` | Auth (JSON) | Price history chart and recent points; `period` |
+| `/api/cabinet/reviews` | Auth (JSON) | Review table; `marketplace`, `period`, `search`, `rating`, `answered`, `sort`, `dir`, `page`, `per_page` |
+| `/api/cabinet/reviews/insights` | Auth (JSON) | Review cards and rating distribution; `marketplace`, `period` |
+| `POST /api/cabinet/reviews/{review}/reply` | Auth (JSON) | Save a demo review answer in the session |
+| `/api/cabinet/alerts` | Auth (JSON) | Alert table; `marketplace`, `period`, `search`, `severity`, `type`, `status`, `sort`, `dir`, `page`, `per_page` |
+| `/api/cabinet/alerts/insights` | Auth (JSON) | Alert severity/open/resolved cards; `marketplace`, `period` |
+| `POST /api/cabinet/alerts/{alert}/resolve` | Auth (JSON) | Mark an alert resolved for the demo session |
+| `/api/cabinet/counters` | Auth (JSON) | Unanswered reviews and open alerts for the current filter; `marketplace`, `period` |
 | `/api/cabinet/finance` | Auth (JSON) | Finance ledger table; `marketplace`, `period`, `search`, `type`, `store`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/finance/insights` | Auth (JSON) | Finance summary cards and operation-structure donut; `marketplace`, `period` |
-| `/api/orders` | Auth (JSON) | Seller orders: `sort`, `dir`, `page`, `per_page`, `status`, `marketplace`, `period` |
+| `/api/orders` | Auth (JSON) | Seller orders: `search`, `sort`, `dir`, `page`, `per_page`, `status`, `marketplace`, `period` |
 | `/locale/{locale}` | Guest/Auth | Switch UI language (`en` or `ru`) |
 
 Legacy TailAdmin URLs `/signin` and `/signup` redirect to `/login` and `/register`.
@@ -79,16 +119,27 @@ The orders API accepts only whitelisted values:
 - `dir`: `asc`, `desc`
 - `page`: positive integer (pages past the end are clamped to the last page)
 - `per_page`: `10`, `30`, `50`, `100`, `500` (default `10`)
+- `search`: order number, customer name, product name or SKU (max 100 characters)
 - `status`: `processing`, `shipped`, `delivered`, `cancelled`, `returned`
 - `marketplace`: `wildberries`, `ozon`, `yandex_market`
 - `period`: `7d`, `14d`, `month`, `quarter`, `90d`, `year` (optional; defaults to `month`)
 
-Cabinet catalog pages use the same `marketplace` and `period` filters plus local table filters:
+Cabinet pages use the same `marketplace` and `period` filters plus local table filters:
 
 - Products (`/api/cabinet/products`): `search`, `status` (`active`, `out_of_stock`), and
   `sort` (`name`, `price`, `cost`, `margin`, `stock`, `status`, `revenue`, `units`)
+- Advertising (`/api/cabinet/advertising`): `search`, `status` (`active`, `paused`),
+  `type` (`search`, `auto`, `banner`), and `sort` (`name`, `status`, `spend`, `revenue`,
+  `drr`, `ctr`, `cpc`, `orders`)
 - Stocks (`/api/cabinet/stocks`): `search`, `warehouse` (seller warehouse IDs such as `ozon`), and
   `sort` (`name`, `available`, `avg_daily_sales`, `days_of_stock`, `in_transit`)
+- Prices (`/api/cabinet/prices`): `search` and `sort` (`name`, `price`, `change`, `min`, `max`,
+  `updated`)
+- Reviews (`/api/cabinet/reviews`): `search`, `rating` (`1`–`5`), `answered`
+  (`answered`, `unanswered`), and `sort` (`name`, `date`, `rating`, `status`)
+- Alerts (`/api/cabinet/alerts`): `search`, `severity` (`info`, `warning`, `critical`), `type`
+  (`stock_low`, `ad_drr`, `review_unanswered`, `price_drop`, `sync_error`), `status`
+  (`open`, `resolved`), and `sort` (`title`, `severity`, `type`, `created_at`, `status`)
 - Finance (`/api/cabinet/finance`): `search`, `type` (`sale`, `commission`, `logistics`, `storage`,
   `refund`, `penalty`, `payout`, `adjustment`), `store` (seller account IDs), and
   `sort` (`date`, `amount`, `type`)
@@ -100,7 +151,37 @@ the summary cards and donut.
 
 Rolling windows (`7d`, `14d`, `90d`) include today. Calendar presets (`month`, `quarter`, `year`)
 run from the start of the current calendar period through today. All data is scoped to the
-authenticated seller.
+authenticated account. The store filter can select one store or All stores. A single-store
+selection follows that store's marketplace; All stores aggregates every owned store and exposes
+all marketplace filters. Legacy stores with no marketplace keep all channels until edited.
+
+Store management is server-rendered (not a JSON API):
+
+- `GET /stores` — stores of the current account;
+- `GET /stores/create`, `POST /stores` — create a store (with demo data by default);
+- `GET /stores/{store}/edit`, `PATCH /stores/{store}` — name, marketplace, API key and Client ID;
+- `POST /stores/{store}/activate` — switch the active store and return to the current page;
+- `POST /stores/activate-all` — select All stores and return to the current page;
+- `DELETE /stores/{store}` — remove a non-last store (its orders/demo data are deleted too).
+
+Store create/edit and signup require exactly one marketplace; the “All marketplaces” option is
+not offered. API key/Client ID are stored for future marketplace integration (the API key is
+encrypted at rest) and no live API requests are made yet. The form shows only connection fields
+required by the selected marketplace (Client ID for Ozon; API key for all three). Store avatars
+are not editable or shown; the profile avatar remains editable. Profile email is read-only and
+cannot be changed after registration.
+
+The store limit is controlled by `users.store_limit`, then `config('stores.default_limit')`.
+The default is unlimited; a future subscription layer can populate the per-account limit.
+
+For ongoing demo traffic, append a different random 100–500 orders to every current store
+(continued order numbering, dates up to today):
+
+```bash
+./vendor/bin/sail artisan demo:append-orders
+```
+
+Options `--min` and `--max` adjust the per-store range.
 
 ## Demo account
 
@@ -197,8 +278,14 @@ and environment are in place.
 - `WWWUSER` / `WWWGROUP` can be adjusted in `.env` if your host user differs.
 - Session and cache use the `file` stores in `.env`; the default `database` stores also work after
   migrations.
-- Uploaded avatars are stored on the `public` disk (`storage/app/public/avatars`). Run
-  `sail artisan storage:link` once after cloning.
+- Profile avatars are stored on the `public` disk (`storage/app/public/avatars`). Run
+  `sail artisan storage:link` once after cloning. Legacy store-avatar files are not editable or
+  shown.
+- `STORES_DEFAULT_LIMIT` is an optional fallback for the number of stores per account
+  (`null`/unset means unlimited). A future subscription layer can set `users.store_limit` per
+  account instead of changing the default.
+- `STORES_SEED_DEMO_DATA=true` fills newly created stores with deterministic demo data for their
+  selected marketplace. Set it to `false` if you want new stores to start empty.
 
 ## Tests
 
@@ -209,19 +296,24 @@ and environment are in place.
 The suite uses Laravel's testing environment with in-memory SQLite (as configured in `phpunit.xml`),
 so it does not touch the MySQL database. It covers registration, login/logout, password reset,
 the async overview shell and API (period ranges, marketplace filtering, previous-period comparison,
-KPI and widget payloads, low-stock attention, goal and tenant isolation), the products, stocks and
-finance pages and JSON APIs (local filters, search, sorting, pagination, validation, stock summary
-math, finance ledger consistency, returned-order refunds and localization), the period resolver,
-the orders page/API (page sizes, sorting, filters and tenant isolation), localization
-(session/cookie switching and Russian copy), marketplace color consistency, and profile updates
-including avatar upload/removal.
+KPI and widget payloads, low-stock attention, goal and tenant isolation), the products, stocks,
+finance, advertising, prices, reviews and alerts pages and JSON APIs (local filters, search,
+sorting, pagination, validation, stock summary math, finance ledger consistency, returned-order
+refunds, demo reply/resolve mutations and localization), the period resolver, the orders
+page/API (search, page sizes, sorting, filters and tenant isolation), multi-store accounts
+(store CRUD, one-marketplace validation, All stores aggregation, store limits, API connection
+fields and marketplace-specific field visibility, active-store scoping and ownership), demo
+order appending, one-heading page rendering, localization (session/cookie switching and Russian
+copy), marketplace color consistency, edge-filling favicon assets, and profile updates including
+INN, read-only email and profile-avatar upload/removal.
 
 ## Project structure (highlights)
 
 ```text
 app/
+├── Console/Commands/AppendDemoOrders.php     # demo:append-orders for existing stores
 ├── Http/Controllers/Api/OrderController.php  # async orders endpoint
-├── Http/Controllers/Api/Cabinet/             # overview, products, stocks and finance JSON APIs
+├── Http/Controllers/Api/Cabinet/             # overview, products, stocks, finance and marketing JSON APIs
 ├── Http/Controllers/Auth/                    # session auth + password reset controllers
 ├── Http/Controllers/DashboardController.php
 ├── Http/Controllers/FinanceController.php
@@ -229,11 +321,14 @@ app/
 ├── Http/Controllers/OrdersController.php
 ├── Http/Controllers/ProfileController.php
 ├── Http/Controllers/ProductsController.php
+├── Http/Controllers/StoreController.php      # account-level store module
 ├── Http/Controllers/StocksController.php
 ├── Http/Middleware/SetLocale.php
 ├── Http/Requests/                            # auth/profile, cabinet filter, and table index requests
-├── Models/                                   # User, Seller, Order, OrderItem
-├── Services/Cabinet/                         # per-seller fixtures, analytics, finance and overview
+├── Models/                                   # User, Seller (store), Order, OrderItem
+├── Services/Cabinet/                         # per-store fixtures, analytics, finance, overview and marketing
+├── Services/Media/                           # profile-avatar storage and cleanup
+├── Services/Stores/                          # active/all-stores context and per-account limit
 ├── Services/DemoDataService.php              # deterministic demo workspace generator
 └── Support/
     ├── Cabinet/                              # periods, enums and table sort/pagination helpers
@@ -242,6 +337,7 @@ app/
 config/
 ├── app.php                                   # available_locales
 ├── marketplaces.php                          # labels, brand colors, dot classes
+├── stores.php                                # store limit and demo-seed settings
 └── page-meta.php
 
 lang/
@@ -256,10 +352,16 @@ resources/views/
 ├── pages/stocks.blade.php
 ├── pages/finance.blade.php
 ├── pages/orders.blade.php
+├── pages/advertising.blade.php
+├── pages/prices.blade.php
+├── pages/reviews.blade.php
+├── pages/alerts.blade.php
+├── pages/stores/                              # store module list + create/edit form
 ├── pages/profile.blade.php
 ├── components/locale-switcher.blade.php
 ├── components/brand/                         # myPolka logo + mark
-├── components/cabinet/                       # reusable insights and table-shell components
+├── components/cabinet/                       # table-shell, insights, summaries and detail dialogs
+├── components/header/store-switcher.blade.php
 └── components/main/
     ├── auth/shell.blade.php
     ├── landing/hero-preview.blade.php
@@ -268,9 +370,14 @@ resources/views/
 resources/js/components/
 ├── cabinet-insights.js                       # Alpine async summary cards/donut
 ├── cabinet-overview.js                       # Alpine async overview board
+├── cabinet-summary.js                        # Alpine async page-specific summaries
 ├── cabinet-table.js                          # Alpine async products/stocks/finance tables
 ├── chart/dashboard/seller-overview-chart.js  # revenue/net profit line chart
 ├── chart/dashboard/seller-marketplaces.js
+├── advertising-detail-dialog.js
+├── price-history-dialog.js
+├── review-reply-dialog.js
+├── alert-resolve-dialog.js
 └── orders-table.js                           # Alpine async Orders table
 
 public/assets/images/

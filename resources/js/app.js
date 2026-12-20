@@ -3,11 +3,16 @@ import Alpine from "alpinejs";
 import flatpickr from "flatpickr";
 import "flatpickr/dist/flatpickr.min.css";
 import "./bootstrap";
+import advertisingDetailDialog from "./components/advertising-detail-dialog";
+import alertResolveDialog from "./components/alert-resolve-dialog";
 import cabinetInsights from "./components/cabinet-insights";
 import cabinetOverview from "./components/cabinet-overview";
+import cabinetSummary from "./components/cabinet-summary";
 import cabinetTable from "./components/cabinet-table";
 import initCharts from "./components/chart";
 import ordersTable from "./components/orders-table";
+import priceHistoryDialog from "./components/price-history-dialog";
+import reviewReplyDialog from "./components/review-reply-dialog";
 import registerUi from "./ui";
 
 window.Alpine = Alpine;
@@ -63,6 +68,11 @@ Alpine.data("ordersTable", ordersTable);
 Alpine.data("cabinetInsights", cabinetInsights);
 Alpine.data("cabinetOverview", cabinetOverview);
 Alpine.data("cabinetTable", cabinetTable);
+Alpine.data("cabinetSummary", cabinetSummary);
+Alpine.data("advertisingDetailDialog", advertisingDetailDialog);
+Alpine.data("priceHistoryDialog", priceHistoryDialog);
+Alpine.data("reviewReplyDialog", reviewReplyDialog);
+Alpine.data("alertResolveDialog", alertResolveDialog);
 
 Alpine.start();
 

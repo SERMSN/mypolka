@@ -189,7 +189,7 @@ class CabinetAnalyticsService
         $channels = [];
         $totalRevenue = 0.0;
 
-        foreach ($this->data->marketplaceKeys() as $key) {
+        foreach ($this->data->marketplaceKeys($seller) as $key) {
             if ($marketplace !== null && $key !== $marketplace) {
                 continue;
             }
@@ -232,7 +232,7 @@ class CabinetAnalyticsService
     {
         $totalsByMarketplace = [];
 
-        foreach ($this->data->marketplaceKeys() as $key) {
+        foreach ($this->data->marketplaceKeys($seller) as $key) {
             if ($marketplace !== null && $key !== $marketplace) {
                 continue;
             }
@@ -524,7 +524,7 @@ class CabinetAnalyticsService
             ],
         ];
 
-        foreach ($this->data->marketplaceKeys() as $key) {
+        foreach ($this->data->marketplaceKeys($seller) as $key) {
             if ($marketplace !== null && $key !== $marketplace) {
                 continue;
             }
@@ -552,7 +552,7 @@ class CabinetAnalyticsService
         $series = [];
         $colors = [];
 
-        foreach ($this->data->marketplaceKeys() as $key) {
+        foreach ($this->data->marketplaceKeys($seller) as $key) {
             $count = $channels[$key] ?? 0;
 
             if ($count <= 0) {
@@ -695,7 +695,7 @@ class CabinetAnalyticsService
         $segments = [];
         $totalAvailable = array_sum($byChannel);
 
-        foreach ($this->data->marketplaceKeys() as $key) {
+        foreach ($this->data->marketplaceKeys($seller) as $key) {
             $value = (float) ($byChannel[$key] ?? 0);
 
             if ($value <= 0) {

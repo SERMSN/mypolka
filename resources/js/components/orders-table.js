@@ -18,6 +18,7 @@ export default function ordersTable(config) {
         dir: "desc",
         page: 1,
         perPage: config.defaultPerPage ?? 10,
+        search: "",
         status: "",
 
         orders: [],
@@ -48,12 +49,14 @@ export default function ordersTable(config) {
             const sort = params.get("sort") || "date";
             const page = Number.parseInt(params.get("page") || "1", 10);
             const perPage = Number.parseInt(params.get("per_page") || String(this.defaultPerPage), 10);
+            const search = params.get("search") || "";
             const status = params.get("status") || "";
 
             this.sort = this.allowedSorts.includes(sort) ? sort : "date";
             this.dir = params.get("dir") === "asc" ? "asc" : "desc";
             this.page = Number.isFinite(page) && page > 0 ? page : 1;
             this.perPage = this.perPageOptions.includes(perPage) ? perPage : this.defaultPerPage;
+            this.search = search;
             this.status = this.statuses.includes(status) ? status : "";
         },
 
@@ -63,6 +66,10 @@ export default function ordersTable(config) {
             params.set("dir", this.dir);
             params.set("page", String(this.page));
             params.set("per_page", String(this.perPage));
+
+            if (this.search) {
+                params.set("search", this.search);
+            }
 
             if (this.status) {
                 params.set("status", this.status);
@@ -122,6 +129,7 @@ export default function ordersTable(config) {
                 this.dir = payload.state?.dir ?? this.dir;
                 this.page = payload.state?.page ?? this.page;
                 this.perPage = payload.state?.per_page ?? this.perPage;
+                this.search = payload.state?.search ?? this.search;
                 this.status = payload.state?.status ?? "";
 
                 if (historyMode === "push") {
@@ -158,6 +166,18 @@ export default function ordersTable(config) {
             this.fetchOrders("push");
         },
 
+        setSearch(value) {
+            const search = String(value ?? "").trim();
+
+            if (search === this.search) {
+                return;
+            }
+
+            this.search = search;
+            this.page = 1;
+            this.fetchOrders("push");
+        },
+
         setFilter(key, value) {
             if (key === "status") {
                 this.status = value;
@@ -182,9 +202,14 @@ export default function ordersTable(config) {
         },
 
         resetFilters() {
+            this.search = "";
             this.status = "";
             this.page = 1;
             this.fetchOrders("push");
+        },
+
+        hasActiveFilters() {
+            return Boolean(this.search) || Boolean(this.status);
         },
 
         onCabinetFilterChanged() {

@@ -71,7 +71,7 @@ class CabinetDataService
      */
     public function orders(Seller $seller): Collection
     {
-        return $this->orders[$seller->id] ??= $seller->orders()
+        return $this->orders[$seller->id] ??= $seller->orderQuery()
             ->with('items')
             ->orderBy('ordered_at')
             ->orderBy('id')
@@ -83,14 +83,20 @@ class CabinetDataService
      *
      * @return list<string>
      */
-    public function marketplaceKeys(): array
+    public function marketplaceKeys(?Seller $seller = null): array
     {
-        return collect(['ozon', 'wildberries', 'yandex_market'])
+        $keys = collect(['ozon', 'wildberries', 'yandex_market'])
             ->merge(array_keys(config('marketplaces', [])))
             ->unique()
             ->filter(fn (string $key): bool => (bool) config('marketplaces.'.$key))
             ->values()
             ->all();
+
+        if ($seller !== null && $seller->marketplace && in_array($seller->marketplace, $keys, true)) {
+            return [$seller->marketplace];
+        }
+
+        return $keys;
     }
 
     /**
@@ -104,7 +110,7 @@ class CabinetDataService
 
         $accounts = [];
 
-        foreach ($this->marketplaceKeys() as $marketplace) {
+        foreach ($this->marketplaceKeys($seller) as $marketplace) {
             $marketplaceConfig = config('marketplaces.'.$marketplace);
             $label = __($marketplaceConfig['short_label'] ?? $marketplaceConfig['label']);
             $count = self::MARKETPLACE_ACCOUNT_COUNTS[$marketplace] ?? 1;
@@ -134,7 +140,7 @@ class CabinetDataService
 
         $warehouses = [];
 
-        foreach ($this->marketplaceKeys() as $marketplace) {
+        foreach ($this->marketplaceKeys($seller) as $marketplace) {
             $warehouses[$marketplace] = [
                 'id' => $marketplace,
                 'marketplace' => $marketplace,
@@ -143,6 +149,22 @@ class CabinetDataService
         }
 
         return $this->warehouses[$seller->id] = $warehouses;
+    }
+
+    /**
+     * @return array{key: string, label: string, short_label: string, dot_class: string, color: string}
+     */
+    public function marketplace(string $key): array
+    {
+        $config = config('marketplaces.'.$key);
+
+        return [
+            'key' => $key,
+            'label' => __($config['label']),
+            'short_label' => __($config['short_label'] ?? $config['label']),
+            'dot_class' => $config['dot_class'],
+            'color' => $config['color'],
+        ];
     }
 
     /**
@@ -194,7 +216,7 @@ class CabinetDataService
             $category = self::CATEGORY_BY_SKU[$sku] ?? 'other';
             $photoSeed = crc32('photo|'.$seller->id.'|'.$sku);
 
-            foreach ($this->marketplaceKeys() as $marketplace) {
+            foreach ($this->marketplaceKeys($seller) as $marketplace) {
                 $listingId = $marketplace.':'.$sku;
                 $marketplaceConfig = config('marketplaces.'.$marketplace);
                 $marketplaceAccounts = array_values(array_filter(

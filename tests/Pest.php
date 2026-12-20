@@ -81,3 +81,32 @@ function createCabinetOrder(User $user, array $overrides = [], array $items = []
 
     return $order;
 }
+
+/**
+ * Seeds two sellers' listings (two SKUs across marketplaces) for stage 2 tests.
+ */
+function seedMarketingCabinet(): User
+{
+    $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Marketing Store']);
+
+    createCabinetOrder($user, [
+        'marketplace' => 'ozon',
+        'total' => 1000,
+        'items_count' => 2,
+        'ordered_at' => now()->subDays(5),
+    ], [
+        ['product_name' => 'Nordic Mug', 'sku' => 'MUG-350', 'quantity' => 2, 'price' => 500],
+    ]);
+
+    createCabinetOrder($user, [
+        'marketplace' => 'wildberries',
+        'total' => 2000,
+        'items_count' => 2,
+        'ordered_at' => now()->subDays(4),
+    ], [
+        ['product_name' => 'Studio Headphones', 'sku' => 'AUD-PRO', 'quantity' => 2, 'price' => 1000],
+    ]);
+
+    return $user;
+}

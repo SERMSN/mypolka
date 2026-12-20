@@ -9,7 +9,6 @@ export default (el) => {
         previousName,
         locale,
         currentColor = '#465FFF',
-        previousColor = '#12B886',
     } = readConfig(el);
     const currency = currencyFormatter(locale);
     const compactCurrency = compactCurrencyFormatter(locale);
@@ -23,9 +22,12 @@ export default (el) => {
         series.push({ name: previousName, type: 'line', data: previous });
     }
 
-    mountChart(el, (dark) => ({
-        series,
-        chart: {
+    mountChart(el, (dark) => {
+        const previousLineColor = dark ? '#CBD5E1' : '#64748B';
+
+        return {
+            series,
+            chart: {
             id: 'sellerOverviewChart',
             type: 'line',
             height: 330,
@@ -33,15 +35,19 @@ export default (el) => {
             toolbar: { show: false },
             zoom: { enabled: false },
         },
-        colors: hasPrevious ? [currentColor, previousColor] : [currentColor],
+        colors: hasPrevious ? [currentColor, previousLineColor] : [currentColor],
         dataLabels: { enabled: false },
         stroke: {
             curve: 'smooth',
-            width: hasPrevious ? [2.5, 1.5] : 2.5,
-            dashArray: hasPrevious ? [0, 5] : [0],
+            width: hasPrevious ? [2.5, 2.25] : 2.5,
+            dashArray: hasPrevious ? [0, 6] : [0],
         },
         fill: {
-            type: 'gradient',
+            // A chart-level fill type is applied to stroke colors too. Keep the
+            // current area gradient, but make the previous-period line solid so
+            // its dashed stroke is not rendered with 2% gradient opacity.
+            type: hasPrevious ? ['gradient', 'solid'] : 'gradient',
+            opacity: hasPrevious ? [1, 1] : 1,
             gradient: {
                 shadeIntensity: 1,
                 opacityFrom: 0.32,
@@ -103,5 +109,6 @@ export default (el) => {
             x: { show: true },
             y: { formatter: (value) => currency.format(Number(value)) },
         },
-    }));
+        };
+    });
 };

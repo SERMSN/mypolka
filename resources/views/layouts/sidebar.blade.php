@@ -195,6 +195,20 @@
                                                     </span>
                                                 @endif
                                             </span>
+                                            @if (!empty($item['badge_key']))
+                                                <span
+                                                    x-show="$store.sidebar.isExpanded || $store.sidebar.isHovered || $store.sidebar.isMobileOpen"
+                                                    class="ms-auto inline-flex shrink-0 items-center">
+                                                    <span x-show="$store.cabinetCounters.loading"
+                                                        x-cloak
+                                                        class="inline-block h-5 w-6 animate-pulse rounded-full bg-gray-100 dark:bg-gray-800"
+                                                        aria-hidden="true"></span>
+                                                    <span x-show="!$store.cabinetCounters.loading && $store.cabinetCounters.{{ $item['badge_key'] }} > 0"
+                                                        x-cloak
+                                                        class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-error-500 px-1.5 text-[10px] font-semibold leading-none text-white"
+                                                        x-text="$store.cabinetCounters.{{ $item['badge_key'] }}"></span>
+                                                </span>
+                                            @endif
                                         </a>
                                     @endif
                                 </li>

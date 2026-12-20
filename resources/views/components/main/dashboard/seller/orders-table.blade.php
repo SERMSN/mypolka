@@ -45,20 +45,31 @@
     x-on:popstate.window="readUrl(); fetchOrders('none')"
     x-on:cabinet-filter-changed.window="onCabinetFilterChanged()"
     class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
-    <div class="flex flex-col gap-4 px-5 pt-5 pb-4 sm:px-6">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            @if ($showHeading)
-                <div>
-                    <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
-                        {{ __('mypolka.dashboard.orders.title') }}
-                    </h3>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                        {{ __('mypolka.dashboard.orders.subtitle') }}
-                    </p>
-                </div>
-            @endif
+    <div class="flex flex-col gap-3 px-5 pt-5 pb-4 sm:px-6">
+        @if ($showHeading)
+            <div>
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
+                    {{ __('mypolka.dashboard.orders.title') }}
+                </h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    {{ __('mypolka.dashboard.orders.subtitle') }}
+                </p>
+            </div>
+        @endif
 
-            <div class="flex flex-wrap items-center gap-2 {{ $showHeading ? '' : 'sm:ms-auto' }}">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div class="relative w-full lg:max-w-xs">
+                <x-svg.search class="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                <input type="search" maxlength="100" autocomplete="off"
+                    x-bind:value="search"
+                    x-on:input.debounce.350ms="setSearch($event.target.value)"
+                    x-on:keydown.enter.prevent="setSearch($event.target.value)"
+                    placeholder="{{ __('mypolka.cabinet.table.search_placeholder') }}"
+                    aria-label="{{ __('mypolka.cabinet.table.search_placeholder') }}"
+                    class="h-10 w-full rounded-lg border border-gray-300 bg-white py-2 ps-9 pe-3 text-sm text-gray-700 placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-brand-500/40">
+            </div>
+
+            <div class="flex flex-1 flex-wrap items-center gap-2 lg:justify-end">
                 <x-ui.dropdown-menu>
                     <x-ui.dropdown-menu.trigger as-child>
                         <x-ui.button variant="outline" size="sm" class="gap-2">
@@ -92,24 +103,10 @@
                     </x-ui.dropdown-menu.content>
                 </x-ui.dropdown-menu>
 
-                <x-ui.button type="button" variant="ghost" size="sm" x-show="status" x-cloak
+                <x-ui.button type="button" variant="ghost" size="sm" x-show="hasActiveFilters()" x-cloak
                     x-on:click="resetFilters()">
                     {{ __('mypolka.dashboard.orders.filters.reset') }}
                 </x-ui.button>
-
-                <label class="inline-flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                    <span class="hidden sm:inline">{{ __('mypolka.dashboard.orders.per_page') }}</span>
-                    <span class="relative">
-                        <select name="per_page" x-model.number="perPage" x-on:change="setPerPage($event.target.value)"
-                            aria-label="{{ __('mypolka.dashboard.orders.per_page') }}"
-                            class="h-9 appearance-none rounded-lg border border-gray-300 bg-white py-2 ps-3.5 pe-8 text-sm font-medium text-gray-700 shadow-theme-xs transition-colors focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-brand-500/40">
-                            @foreach ($perPageOptions as $option)
-                                <option value="{{ $option }}">{{ $option }}</option>
-                            @endforeach
-                        </select>
-                        <x-svg.chevron-down class="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
-                    </span>
-                </label>
             </div>
         </div>
 
@@ -246,7 +243,23 @@
 
     <div x-show="!loading && !error && meta.total > 0" x-cloak
         class="flex flex-col gap-3 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-gray-800">
-        <p class="text-sm text-gray-500 dark:text-gray-400" x-text="meta.summary"></p>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p class="text-sm text-gray-500 dark:text-gray-400" x-text="meta.summary"></p>
+
+            <label class="inline-flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                <span>{{ __('mypolka.cabinet.table.per_page') }}</span>
+                <span class="relative">
+                    <select name="per_page" x-model.number="perPage" x-on:change="setPerPage($event.target.value)"
+                        aria-label="{{ __('mypolka.cabinet.table.per_page') }}"
+                        class="h-9 appearance-none rounded-lg border border-gray-300 bg-white py-2 ps-3 pe-8 text-sm font-medium text-gray-700 shadow-theme-xs transition-colors focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-brand-500/40">
+                        @foreach ($perPageOptions as $option)
+                            <option value="{{ $option }}">{{ $option }}</option>
+                        @endforeach
+                    </select>
+                    <x-svg.chevron-down class="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
+                </span>
+            </label>
+        </div>
 
         <x-ui.pagination x-show="meta.last_page > 1" :label="__('mypolka.pagination.label')" class="mx-0 w-auto justify-start">
             <x-ui.pagination.content class="gap-1.5">

@@ -45,6 +45,7 @@
 <div x-data="cabinetTable({{ Js::from($tableConfig) }})" x-init="boot()"
     x-on:popstate.window="readUrl(); fetchItems('none')"
     x-on:cabinet-filter-changed.window="onCabinetFilterChanged()"
+    x-on:cabinet-data-changed.window="retry()"
     class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
     <div class="flex flex-col gap-3 px-5 pt-5 pb-4 sm:px-6 lg:flex-row lg:items-center">
         <div class="relative w-full lg:max-w-xs">

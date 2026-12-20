@@ -10,7 +10,7 @@ class StockIndexRequest extends CabinetFilterRequest
 {
     public function rules(): array
     {
-        $seller = $this->user()?->seller;
+        $seller = $this->user()?->ensureSeller();
         $warehouses = $seller
             ? array_keys(app(CabinetDataService::class)->warehouses($seller))
             : [];

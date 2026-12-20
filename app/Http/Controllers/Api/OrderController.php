@@ -28,7 +28,8 @@ class OrderController extends Controller
         $sort = $validated['sort'] ?? 'date';
         $dir = $validated['dir'] ?? 'desc';
         $status = $validated['status'] ?? null;
-        $marketplace = $validated['marketplace'] ?? null;
+        $search = trim((string) ($validated['search'] ?? ''));
+        $marketplace = $request->marketplace();
         $period = isset($validated['period'])
             ? CabinetPeriod::fromValue($validated['period'])
             : null;
@@ -36,10 +37,19 @@ class OrderController extends Controller
 
         $range = $period?->range();
 
-        $query = $seller->orders()
+        $query = $seller->orderQuery()
             ->with('items')
             ->when($status, fn ($query) => $query->where('status', $status))
             ->when($marketplace, fn ($query) => $query->where('marketplace', $marketplace))
+            ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search): void {
+                $needle = '%'.$search.'%';
+
+                $query->where('order_number', 'like', $needle)
+                    ->orWhere('customer_name', 'like', $needle)
+                    ->orWhereHas('items', fn ($items) => $items
+                        ->where('product_name', 'like', $needle)
+                        ->orWhere('sku', 'like', $needle));
+            }))
             ->when($range, fn ($query) => $query->whereBetween('ordered_at', $range))
             ->orderBy(self::SORT_COLUMNS[$sort], $dir)
             ->orderBy('id', 'desc');
@@ -76,6 +86,7 @@ class OrderController extends Controller
                 'dir' => $dir,
                 'page' => $orders->currentPage(),
                 'per_page' => $orders->perPage(),
+                'search' => $search,
                 'status' => $status,
                 'marketplace' => $marketplace,
                 'period' => $period?->value,
@@ -84,6 +95,7 @@ class OrderController extends Controller
                     'dir' => $dir,
                     'page' => $orders->currentPage(),
                     'per_page' => $orders->perPage(),
+                    'search' => $search,
                     'status' => $status,
                     'marketplace' => $marketplace,
                     'period' => $period?->value,

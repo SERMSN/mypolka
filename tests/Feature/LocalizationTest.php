@@ -87,6 +87,8 @@ test('the seller dashboard is localized in Russian', function () {
         ->assertSee('Товары')
         ->assertSee('Остатки')
         ->assertSee('Финансы')
+        ->assertSee('Настройки магазинов')
+        ->assertDontSee('Поддержка')
         ->assertSee('<title>Обзор · myPolka</title>', false)
         ->assertSee('<html lang="ru"', false);
 });
@@ -131,6 +133,96 @@ test('the products, stocks and finance sections are localized in Russian', funct
         ->assertSee('Все магазины');
 });
 
+test('the advertising, prices, reviews and alerts sections are localized in Russian', function () {
+    $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Магазин']);
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/advertising')
+        ->assertOk()
+        ->assertSee('<title>Реклама · myPolka</title>', false)
+        ->assertSee('Расход кампаний, выручка с рекламы и ДРР за выбранный период.')
+        ->assertSee('Топ кампаний по расходу')
+        ->assertSee('Кампания')
+        ->assertSee('Расход')
+        ->assertSee('Все статусы')
+        ->assertSee('Все типы')
+        ->assertSee('Детали кампании')
+        ->assertSee('Дневной бюджет');
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/prices')
+        ->assertOk()
+        ->assertSee('<title>Цены · myPolka</title>', false)
+        ->assertSee('Текущие цены, изменения и история по маркетплейсам.')
+        ->assertSee('Товар')
+        ->assertSee('Цена')
+        ->assertSee('Изменение')
+        ->assertSee('Мин.')
+        ->assertSee('Макс.')
+        ->assertSee('Обновлено')
+        ->assertSee('История цены')
+        ->assertSee('Текущая цена')
+        ->assertSee('Последние цены')
+        ->assertSee('Цены не найдены');
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/reviews')
+        ->assertOk()
+        ->assertSee('<title>Отзывы · myPolka</title>', false)
+        ->assertSee('Оценки, ответы и обратная связь покупателей.')
+        ->assertSee('Распределение оценок')
+        ->assertSee('Все оценки')
+        ->assertSee('Все ответы')
+        ->assertSee('Ответить')
+        ->assertSee('Ответ на отзыв')
+        ->assertSee('Ваш ответ')
+        ->assertSee('Отзывы не найдены');
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/alerts')
+        ->assertOk()
+        ->assertSee('<title>Алерты · myPolka</title>', false)
+        ->assertSee('Операционные сигналы, которым нужно ваше внимание.')
+        ->assertSee('Важность')
+        ->assertSee('Событие')
+        ->assertSee('Создан')
+        ->assertSee('Все уровни')
+        ->assertSee('Все типы')
+        ->assertSee('Все статусы')
+        ->assertSee('Решить алерт')
+        ->assertSee('Алерты не найдены');
+});
+
+test('the stores section is localized in Russian', function () {
+    $user = User::factory()->create();
+    $store = $user->stores()->create(['store_name' => 'Магазин', 'marketplace' => 'ozon']);
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get('/stores')
+        ->assertOk()
+        ->assertSee('<title>Магазины · myPolka</title>', false)
+        ->assertSee('Управляйте магазинами аккаунта.')
+        ->assertSee('Создать магазин')
+        ->assertSee('Магазинов: 1')
+        ->assertSee('Настройки')
+        ->assertSee('Открыть');
+
+    $this->actingAs($user)
+        ->withSession(['locale' => 'ru'])
+        ->get(route('stores.edit', $store))
+        ->assertOk()
+        ->assertSee('Подключение по API')
+        ->assertSee('API-ключ')
+        ->assertSee('Client ID')
+        ->assertDontSee('Все маркетплейсы');
+});
+
 test('validation and authentication errors are localized in Russian', function () {
     $this->withSession(['locale' => 'ru'])
         ->from('/register')
@@ -156,9 +248,12 @@ test('the profile page is localized in Russian', function () {
         ->assertOk()
         ->assertSee('Профиль')
         ->assertSee('Данные аккаунта')
-        ->assertSee('Данные магазина')
+        ->assertSee('Email задаётся при регистрации и не может быть изменён.')
+        ->assertSee('ИНН')
+        ->assertSee('Фото профиля')
+        ->assertSee('Аккаунт с')
+        ->assertSee('Магазины')
         ->assertSee('Сохранить изменения')
-        ->assertSee('Продавец с')
         ->assertSee('Владелец');
 });
 

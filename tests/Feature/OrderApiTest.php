@@ -230,6 +230,70 @@ test('status and marketplace filters combine with sorting and pagination', funct
         ->assertJsonPath('data.0.number', 'F-10');
 });
 
+test('the orders API supports search by order, customer and product', function () {
+    $user = User::factory()->create();
+    $seller = $user->seller()->create(['store_name' => 'Search Store']);
+
+    $one = makeApiTestOrder($user, [
+        'order_number' => 'SEARCH-001',
+        'customer_name' => 'Alice Johnson',
+    ]);
+    $one->items()->create([
+        'product_name' => 'Ceramic Mug',
+        'sku' => 'MUG-350',
+        'quantity' => 1,
+        'price' => 100,
+    ]);
+    $one->forceFill(['items_count' => 1])->save();
+
+    $two = makeApiTestOrder($user, [
+        'order_number' => 'SEARCH-002',
+        'customer_name' => 'Bob Smith',
+    ]);
+    $two->items()->create([
+        'product_name' => 'Studio Headphones',
+        'sku' => 'AUD-PRO',
+        'quantity' => 1,
+        'price' => 100,
+    ]);
+    $two->forceFill(['items_count' => 1])->save();
+
+    $other = User::factory()->create();
+    $other->seller()->create(['store_name' => 'Other Search Store']);
+    $otherOrder = $other->seller->orders()->create([
+        'order_number' => 'SEARCH-OTHER',
+        'customer_name' => 'Alice Johnson',
+        'marketplace' => 'ozon',
+        'status' => 'delivered',
+        'total' => 100,
+        'items_count' => 1,
+        'ordered_at' => now(),
+    ]);
+    $otherOrder->items()->create([
+        'product_name' => 'Ceramic Mug',
+        'sku' => 'MUG-OTHER',
+        'quantity' => 1,
+        'price' => 100,
+    ]);
+
+    $this->actingAs($user);
+
+    foreach (['SEARCH-001', 'Alice Johnson', 'Ceramic Mug', 'MUG-350'] as $search) {
+        $this->getJson('/api/orders?'.http_build_query(['search' => $search]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.number', 'SEARCH-001')
+            ->assertJsonPath('state.search', $search);
+    }
+
+    $this->getJson('/api/orders?'.http_build_query(['search' => 'no-such-order']))
+        ->assertOk()
+        ->assertJsonCount(0, 'data')
+        ->assertJsonPath('meta.total', 0);
+
+    expect($seller->orders()->count())->toBe(2);
+});
+
 test('the orders API rejects values outside the whitelists', function (array $query, string $field) {
     $user = User::factory()->create();
     $user->seller()->create(['store_name' => 'Validation Store']);
@@ -250,6 +314,7 @@ test('the orders API rejects values outside the whitelists', function (array $qu
     'unsupported per page' => [['per_page' => 8], 'per_page'],
     'zero per page' => [['per_page' => 0], 'per_page'],
     'non-numeric per page' => [['per_page' => 'all'], 'per_page'],
+    'oversized search' => [['search' => str_repeat('a', 101)], 'search'],
 ]);
 
 test('the orders API supports every configured page size', function (int $perPage) {

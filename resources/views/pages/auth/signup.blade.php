@@ -31,6 +31,30 @@
                 </x-ui.field>
             </div>
 
+            <x-ui.field data-invalid="{{ $errors->has('marketplace') ? 'true' : 'false' }}" class="gap-1.5">
+                <x-ui.field.label for="marketplace">
+                    {{ __('mypolka.auth.signup.marketplace') }} <span class="text-error-500">*</span>
+                </x-ui.field.label>
+                <span class="relative block">
+                    <select id="marketplace" name="marketplace" required
+                        class="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white py-2 ps-3.5 pe-9 text-sm text-gray-700 shadow-theme-xs transition-colors focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-brand-500/40"
+                        aria-invalid="{{ $errors->has('marketplace') ? 'true' : 'false' }}">
+                        <option value="" disabled @selected(! old('marketplace'))>
+                            {{ __('mypolka.stores.marketplacePlaceholder') }}
+                        </option>
+                        @foreach (config('marketplaces', []) as $key => $marketplace)
+                            <option value="{{ $key }}" @selected(old('marketplace') === $key)>
+                                {{ __($marketplace['label']) }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <x-svg.chevron-down class="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
+                </span>
+                @error('marketplace')
+                    <x-ui.field.error>{{ $message }}</x-ui.field.error>
+                @enderror
+            </x-ui.field>
+
             <x-ui.field data-invalid="{{ $errors->has('email') ? 'true' : 'false' }}" class="gap-1.5">
                 <x-ui.field.label for="email">
                     {{ __('mypolka.auth.signup.email') }} <span class="text-error-500">*</span>

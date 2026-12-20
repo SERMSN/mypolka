@@ -3,8 +3,6 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class ProfileUpdateRequest extends FormRequest
 {
@@ -20,15 +18,7 @@ class ProfileUpdateRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => [
-                'required',
-                'string',
-                'lowercase',
-                'email',
-                'max:255',
-                Rule::unique('users', 'email')->ignore($this->user()->id),
-            ],
-            'store_name' => ['required', 'string', 'max:255'],
+            'inn' => ['nullable', 'string', 'regex:/^(?:\d{10}|\d{12})$/'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_avatar' => ['nullable', 'boolean'],
         ];
@@ -37,8 +27,18 @@ class ProfileUpdateRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'email' => Str::lower(trim((string) $this->input('email'))),
+            'inn' => preg_replace('/\s+/', '', (string) $this->input('inn')) ?: null,
         ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'inn.regex' => __('mypolka.profile.innInvalid'),
+        ];
     }
 
     /**
@@ -48,9 +48,8 @@ class ProfileUpdateRequest extends FormRequest
     {
         return [
             'name' => __('mypolka.fields.name'),
-            'email' => __('mypolka.fields.email'),
-            'store_name' => __('mypolka.fields.store_name'),
-            'avatar' => __('mypolka.fields.avatar'),
+            'inn' => __('mypolka.profile.inn'),
+            'avatar' => __('mypolka.profile.avatar'),
         ];
     }
 }

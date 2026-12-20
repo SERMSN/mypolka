@@ -47,6 +47,12 @@ class CabinetFilterRequest extends FormRequest
 
     public function marketplace(): ?string
     {
+        $store = $this->user()?->activeStore();
+
+        if ($store?->marketplace) {
+            return $store->marketplace;
+        }
+
         return $this->validated()['marketplace'] ?? null;
     }
 

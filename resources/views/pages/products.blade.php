@@ -18,10 +18,10 @@
         <x-cabinet.insights :endpoint="route('api.cabinet.products.insights')" :skeleton-cards="6" />
 
         <x-cabinet.table-shell :endpoint="route('api.cabinet.products')"
-            :allowed-sorts="['name', 'price', 'cost', 'margin', 'stock', 'status']"
+            :allowed-sorts="['name', 'price', 'cost', 'margin', 'stock', 'units', 'revenue', 'status']"
             :filter-keys="['status']"
             :allowed-filters="['status' => ProductStatus::values()]"
-            default-sort="name" :skeleton-columns="6"
+            default-sort="name" :skeleton-columns="9"
             :empty-text="__('mypolka.cabinet.table.empty_products')" empty-icon="box">
             <x-slot:filters>
                 <x-ui.dropdown-menu>
@@ -61,10 +61,13 @@
             <x-slot:head>
                 <tr>
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.product')" sort-key="name" />
+                    <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.store')" />
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.price')" sort-key="price" align="end" />
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.cost')" sort-key="cost" align="end" />
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.margin')" sort-key="margin" align="end" />
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.stock')" sort-key="stock" align="end" />
+                    <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.units')" sort-key="units" align="end" />
+                    <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.revenue')" sort-key="revenue" align="end" />
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.status')" sort-key="status" />
                 </tr>
             </x-slot:head>
@@ -88,6 +91,7 @@
                                 </div>
                             </div>
                         </td>
+                        <td class="px-4 py-4 text-sm whitespace-nowrap text-gray-600 dark:text-gray-300" x-text="row.store"></td>
                         <td class="px-4 py-4 text-end text-sm tabular-nums whitespace-nowrap text-gray-700 dark:text-gray-200"
                             x-text="row.price"></td>
                         <td class="px-4 py-4 text-end text-sm tabular-nums whitespace-nowrap text-gray-500 dark:text-gray-400"
@@ -99,6 +103,10 @@
                             x-text="row.margin"></td>
                         <td class="px-4 py-4 text-end text-sm tabular-nums whitespace-nowrap text-gray-700 dark:text-gray-200"
                             x-text="row.stock"></td>
+                        <td class="px-4 py-4 text-end text-sm tabular-nums whitespace-nowrap text-gray-600 dark:text-gray-300"
+                            x-text="row.sales.units"></td>
+                        <td class="px-4 py-4 text-end text-sm font-medium tabular-nums whitespace-nowrap text-gray-800 dark:text-white/90"
+                            x-text="row.sales.revenue"></td>
                         <td class="px-4 py-4">
                             <span data-slot="badge" :class="row.status.badge_class" x-text="row.status.label"></span>
                         </td>

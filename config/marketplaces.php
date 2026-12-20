@@ -13,17 +13,29 @@ return [
         'short_label' => 'mypolka.marketplaces.short.wildberries',
         'color' => '#CB11AB',
         'dot_class' => 'bg-marketplace-wildberries',
+        'connection' => [
+            'api_key' => true,
+            'client_id' => false,
+        ],
     ],
     'ozon' => [
         'label' => 'mypolka.marketplaces.ozon',
         'short_label' => 'mypolka.marketplaces.short.ozon',
         'color' => '#005BFF',
         'dot_class' => 'bg-marketplace-ozon',
+        'connection' => [
+            'api_key' => true,
+            'client_id' => true,
+        ],
     ],
     'yandex_market' => [
         'label' => 'mypolka.marketplaces.yandex_market',
         'short_label' => 'mypolka.marketplaces.short.yandex_market',
         'color' => '#FFCC00',
         'dot_class' => 'bg-marketplace-yandex-market',
+        'connection' => [
+            'api_key' => true,
+            'client_id' => false,
+        ],
     ],
 ];
