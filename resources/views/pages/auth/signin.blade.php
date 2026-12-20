@@ -12,14 +12,14 @@
         <form method="POST" action="{{ route('login.store') }}" class="space-y-5">
             @csrf
 
-            <x-ui.field data-invalid="{{ $errors->has('email') ? 'true' : 'false' }}" class="gap-1.5">
-                <x-ui.field.label for="email">
-                    {{ __('mypolka.auth.signin.email') }} <span class="text-error-500">*</span>
+            <x-ui.field data-invalid="{{ $errors->has('identifier') ? 'true' : 'false' }}" class="gap-1.5">
+                <x-ui.field.label for="identifier">
+                    {{ __('mypolka.auth.signin.identifier') }} <span class="text-error-500">*</span>
                 </x-ui.field.label>
-                <x-ui.input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus
-                    autocomplete="email" placeholder="{{ __('mypolka.auth.signin.emailPlaceholder') }}"
-                    aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}" />
-                @error('email')
+                <x-ui.input id="identifier" name="identifier" type="text" value="{{ old('identifier') }}" required autofocus
+                    autocomplete="username" placeholder="{{ __('mypolka.auth.signin.identifierPlaceholder') }}"
+                    aria-invalid="{{ $errors->has('identifier') ? 'true' : 'false' }}" />
+                @error('identifier')
                     <x-ui.field.error>{{ $message }}</x-ui.field.error>
                 @enderror
             </x-ui.field>

@@ -5,11 +5,10 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\User;
-use App\Services\DemoDataService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class RegisteredUserController extends Controller
@@ -19,25 +18,16 @@ class RegisteredUserController extends Controller
         return view('pages.auth.signup', ['title' => __('mypolka.meta.register.title')]);
     }
 
-    public function store(RegisterRequest $request, DemoDataService $demoData): RedirectResponse
+    public function store(RegisterRequest $request): RedirectResponse
     {
-        $user = DB::transaction(function () use ($request, $demoData): User {
-            $user = User::create([
-                'name' => $request->validated('name'),
-                'email' => $request->validated('email'),
-                'password' => $request->validated('password'),
-            ]);
-
-            $seller = $user->stores()->create([
-                'store_name' => $request->validated('store_name'),
-                'marketplace' => $request->validated('marketplace'),
-            ]);
-
-            // Every new workspace starts with a realistic demo dataset.
-            $demoData->seedForSeller($seller);
-
-            return $user;
-        });
+        $data = $request->validated();
+        $user = User::create([
+            'name' => Str::before($data['email'], '@'),
+            'email' => $data['email'],
+            'phone' => $data['phone'],
+            'inn' => $data['inn'],
+            'password' => $data['password'],
+        ]);
 
         event(new Registered($user));
 
@@ -45,6 +35,8 @@ class RegisteredUserController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->route('dashboard');
+        return redirect()
+            ->route('stores.create')
+            ->with('status', __('mypolka.stores.createFirst'));
     }
 }

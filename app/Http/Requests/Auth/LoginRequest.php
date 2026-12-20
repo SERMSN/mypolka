@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Support\PhoneNumber;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'identifier' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'remember' => ['boolean'],
         ];
@@ -30,9 +31,15 @@ class LoginRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
-            'email' => Str::lower(trim((string) $this->input('email'))),
-        ]);
+        $identifier = trim((string) $this->input('identifier'));
+
+        if (str_contains($identifier, '@')) {
+            $identifier = Str::lower($identifier);
+        } else {
+            $identifier = PhoneNumber::normalize($identifier) ?? $identifier;
+        }
+
+        $this->merge(['identifier' => $identifier]);
     }
 
     /**
@@ -44,11 +51,16 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        $identifier = (string) $this->validated('identifier');
+        $credentials = str_contains($identifier, '@')
+            ? ['email' => $identifier, 'password' => (string) $this->validated('password')]
+            : ['phone' => $identifier, 'password' => (string) $this->validated('password')];
+
+        if (! Auth::attempt($credentials, $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => __('auth.failed'),
+                'identifier' => __('auth.failed'),
             ]);
         }
 
@@ -69,7 +81,7 @@ class LoginRequest extends FormRequest
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'email' => __('auth.throttle', [
+            'identifier' => __('auth.throttle', [
                 'seconds' => $seconds,
                 'minutes' => ceil($seconds / 60),
             ]),
@@ -78,7 +90,7 @@ class LoginRequest extends FormRequest
 
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower((string) $this->input('email')).'|'.$this->ip());
+        return Str::transliterate(Str::lower((string) $this->input('identifier')).'|'.$this->ip());
     }
 
     /**
@@ -87,7 +99,7 @@ class LoginRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'email' => __('mypolka.fields.email'),
+            'identifier' => __('mypolka.fields.identifier'),
             'password' => __('mypolka.fields.password'),
         ];
     }

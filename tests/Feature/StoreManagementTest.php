@@ -86,11 +86,9 @@ test('a user can create a store and it becomes active', function () {
         ->and($store->api_key)->toBe('ozon-api-token')
         ->and($store->client_id)->toBe('ozon-client-id')
         ->and($user->stores()->count())->toBe(2)
-        ->and($store->orders()->count())->toBeGreaterThan(0);
+        ->and($store->orders()->count())->toBe(0);
 
     $response->assertSessionHas('mypolka.active_store_id', $store->id);
-
-    expect($store->orders()->where('marketplace', '!=', 'ozon')->exists())->toBeFalse();
 });
 
 test('switching the active store scopes cabinet APIs and orders', function () {
@@ -188,8 +186,6 @@ test('all stores aggregate data and keep all marketplace filters available', fun
 });
 
 test('store creation is blocked when the account limit is reached', function () {
-    config(['stores.seed_demo_data' => false]);
-
     $user = User::factory()->create(['store_limit' => 1]);
     $user->stores()->create(['store_name' => 'Only Store', 'marketplace' => 'wildberries']);
 

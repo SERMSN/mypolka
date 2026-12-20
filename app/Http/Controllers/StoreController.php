@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreRequest;
 use App\Models\Seller;
-use App\Services\DemoDataService;
 use App\Services\Stores\StoreContext;
 use App\Services\Stores\StoreLimit;
 use Illuminate\Http\RedirectResponse;
@@ -50,7 +49,6 @@ class StoreController extends Controller
         StoreRequest $request,
         StoreLimit $limit,
         StoreContext $context,
-        DemoDataService $demoData,
     ): RedirectResponse {
         $user = $request->user();
 
@@ -63,19 +61,13 @@ class StoreController extends Controller
         $data = $request->validated();
         $marketplace = $data['marketplace'];
 
-        $store = DB::transaction(function () use ($user, $data, $marketplace, $demoData): Seller {
-            $store = $user->stores()->create([
+        $store = DB::transaction(function () use ($user, $data, $marketplace): Seller {
+            return $user->stores()->create([
                 'store_name' => $data['store_name'],
                 'marketplace' => $marketplace,
                 'api_key' => $this->requiresApiKey($marketplace) ? ($data['api_key'] ?? null) : null,
                 'client_id' => $this->requiresClientId($marketplace) ? ($data['client_id'] ?? null) : null,
             ]);
-
-            if (config('stores.seed_demo_data', true)) {
-                $demoData->seedForSeller($store);
-            }
-
-            return $store;
         });
 
         $context->activate($user, $store);

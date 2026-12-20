@@ -35,7 +35,7 @@
                 </p>
 
                 <ul class="mt-8 w-full space-y-3 text-start">
-                    @foreach (['revenue', 'marketplaces', 'theme', 'demo'] as $highlight)
+                    @foreach (['revenue', 'marketplaces', 'theme'] as $highlight)
                         <li class="flex items-start gap-3 rounded-xl bg-white/5 px-4 py-3 text-sm text-gray-200">
                             <x-svg.check-circle class="mt-0.5 size-5 shrink-0 text-success-400" />
                             <span>{{ __('mypolka.auth.highlight.' . $highlight) }}</span>

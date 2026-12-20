@@ -17,6 +17,8 @@ class DatabaseSeeder extends Seeder
             ['email' => 'demo@mypolka.test'],
             [
                 'name' => 'Demo Seller',
+                'phone' => '79990000001',
+                'inn' => '123456789012',
                 'password' => 'password',
             ],
         );

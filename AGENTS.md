@@ -29,6 +29,7 @@ app/
 │   ├── Controllers/                    # page controllers (dashboard, orders, products, advertising, stocks, prices, reviews, alerts, finance, unit economics, product cards, reports, stores, profile)
 │   │   └── Api/Cabinet/                # JSON controllers for every cabinet section
 │   ├── Middleware/SetLocale.php        # session/cookie locale resolution
+│   ├── Middleware/EnsureStoreExists.php # no-store workspace onboarding guard
 │   └── Requests/                       # CabinetFilterRequest base, per-table, store and review-reply requests
 ├── Models/                             # User, Seller, Order, OrderItem
 ├── Services/
@@ -36,18 +37,19 @@ app/
 │   ├── Media/AvatarStore.php           # profile-avatar storage and reference-safe deletion
 │   ├── Stores/                         # active/all-stores context and per-account store limit
 │   ├── Orders/OrderPresenter.php       # orders table row presenter
-│   └── DemoDataService.php             # registration/demo workspace generator
+│   └── DemoDataService.php             # demo-account workspace generator (seeder and commands)
 ├── Support/
 │   ├── Cabinet/                        # CabinetPeriod, CabinetTable, Sparkline, CardCheck/CardQualityStatus/ReportType enums
 │   ├── Export/XlsxWriter.php           # dependency-free single-sheet XLSX writer
 │   ├── Format.php                      # localized numbers, money, percentages and dates
+│   ├── PhoneNumber.php                 # phone normalization and display
 │   └── Ui/                             # BadgeVariants, ButtonVariants, AsChild
 └── View/Components/                    # class-based Blade components
 
 config/
 ├── app.php                             # available_locales = ['en', 'ru']
 ├── marketplaces.php                    # labels, brand colors and dot classes
-├── stores.php                          # store limit and demo-seed configuration
+├── stores.php                          # store limit configuration
 └── page-meta.php                       # route <title>/<meta description> translation keys
 
 database/
@@ -103,7 +105,7 @@ tests/Feature/                          # Pest feature tests for auth, APIs, pag
 - `/product-cards` — card completeness, content rating, checklist/hints and quality filters.
 - `/reports` — report cards for orders, products and finance with CSV/XLSX exports.
 - `/stores` — account store module: list/create/edit/switch/delete stores, including “All stores”.
-- `/profile` — account details, profile avatar and INN (store settings moved to `/stores`).
+- `/profile` — account details, phone, profile avatar and INN (store settings moved to `/stores`).
 - `/locale/{locale}` — switches UI language (`en` or `ru`).
 
 ### Main cabinet JSON endpoints
@@ -157,14 +159,13 @@ Store management is server-rendered rather than JSON:
 
 - One `User` (account/profile) owns many store workspaces. Store rows remain in the existing
   `sellers` table: `sellers.user_id` is no longer unique, and each seller has `store_name`,
-  `marketplace`, `api_key` and `client_id`. The `users` table owns `inn`, profile `avatar_path`
+  `marketplace`, `api_key` and `client_id`. The `users` table owns `phone`, `inn`, profile `avatar_path`
   and `store_limit`. The old `sellers.avatar_path` column is legacy data only: store avatars are
   no longer editable or displayed.
 - `User::stores()` is the canonical relationship. `User::seller()` is kept only for legacy
   compatibility and tests; do not use it to resolve the active workspace in new code.
 - `StoreRequest` requires exactly one marketplace for every created/edited store. The store form
-  and signup form no longer offer “All marketplaces”, and `RegisteredUserController` requires and
-  stores `marketplace` on the first store. Existing legacy rows with `marketplace = null` remain
+  no longer offers “All marketplaces”; registration does not create a store. Existing legacy rows with `marketplace = null` remain
   readable and show “Marketplace not set” until edited; `CabinetDataService::marketplaceKeys()`
   still treats such a legacy store as all channels. A placeholder store created by
   `User::ensureSeller()` uses the first configured marketplace.
@@ -195,17 +196,31 @@ Store management is server-rendered rather than JSON:
 - `StoreController` is the account-level CRUD module (`/stores`, `/stores/create`, edit/update/
   activate/activate-all/delete). Ownership is checked with
   `abort_unless($store->user_id === $request->user()->id, 404)`; there is no implicit global
-  scope. Deleting the last store is forbidden and deleting a store cascades its orders/demo data.
-- New stores seed deterministic demo data for their selected marketplace when
-  `config('stores.seed_demo_data')` is true. If a store's marketplace changes, orders from other
-  channels remain in the database but are hidden by the store's marketplace scope.
+  scope. Deleting the last store is forbidden and deleting a store cascades its orders/data.
+- New accounts and stores start empty. Demo data is created only for the seeded Demo Seller
+  workspace or by the `demo:append-orders` command. If a store's marketplace changes, orders from
+  other channels remain in the database but are hidden by the store's marketplace scope.
 - `App\Services\Media\AvatarStore` owns profile avatar upload and safe deletion. Its reference
   check still includes legacy seller avatar rows so shared files cannot be removed accidentally.
-- The profile page manages account identity (`name`, `email`, `inn`, profile avatar). Store name
+- The profile page manages account identity (`name`, `email`, `phone`, `inn`, profile avatar). Store name
   and marketplace live only in the stores module; store avatars are not part of the UI anymore.
   Email is set at registration and is rendered read-only; `ProfileUpdateRequest` intentionally
   omits it and `ProfileController` never updates it. Do not reintroduce store avatar upload
   fields or editable email.
+
+### Registration, sign-in and onboarding
+
+- `RegisterRequest` requires `email`, `phone`, `inn` and a confirmed password; it has no `name`,
+  `store_name` or `marketplace`. Email is lowercased, phone is normalized to digits by
+  `App\Support\PhoneNumber`, INN spaces are stripped, and all three are unique by validation and
+  unique indexes. Duplicate messages explain which identity field already exists.
+- `RegisteredUserController` creates only the user (temporary name = email local part), logs the
+  user in and redirects to `stores.create`. It never creates a store or demo orders.
+- `LoginRequest` uses `identifier`: an email when it contains `@`, otherwise a normalized phone.
+  The login rate-limit key and validation error use `identifier`.
+- `EnsureStoreExists` protects workspace pages and APIs. Users without a store are redirected to
+  `/stores/create` (or receive `409` JSON on API calls). `/stores`, `/profile` and logout
+  remain available before the first store exists.
 
 ### Shared filter and period
 
@@ -229,7 +244,8 @@ Store management is server-rendered rather than JSON:
   donut). Always pass `$seller`; do not call `marketplaceKeys()` without the seller argument in
   new code.
 - `DemoDataService::seedForSeller()` uses the store marketplace for every generated order when
-  one is set. New-store creation uses this path.
+  one is set. It is used by the seeder and explicit demo commands, not by registration or
+  store creation.
 
 ### Table API convention
 
@@ -274,9 +290,10 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 - `StoreContext` — active-store resolution, all-stores mode and the synthetic aggregate store
   scope (including the `current()`/`isAll()`/`activateAll()` API).
 - `StoreLimit` — per-account store creation limit for the future subscription layer.
-- `DemoDataService` — deterministic workspace generator; for a store with a marketplace it only
-  generates orders in that marketplace. `appendOrdersForSeller()` adds additional orders to an
-  existing store, continuing `MP-{sellerId}-{sequence}` numbers through now.
+- `DemoDataService` — deterministic demo-account workspace generator; for a store with a
+  marketplace it only generates orders in that marketplace. `appendOrdersForSeller()` adds
+  additional orders to an existing store, continuing `MP-{sellerId}-{sequence}` numbers through
+  now.
 - `AvatarStore` — profile avatar storage and reference-safe cleanup (legacy store references are
   still checked to avoid deleting a shared file).
 
@@ -479,9 +496,11 @@ Important Alpine details:
 - Store coverage includes one-marketplace validation, encrypted API connection fields, the
   no-store-avatar form, All-stores aggregation/orders/overview, header marketplace option
   filtering, marketplace-specific API/Client ID fields, ownership and the last-store guard.
-  `AuthTest` covers the signup marketplace field; `CabinetPagesTest` covers the Store settings
+  `AuthTest` covers email/phone/INN registration uniqueness, phone/email login and no-store
+  onboarding; `CabinetPagesTest` covers the Store settings
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
-  `ProfileTest` covers read-only email and `DemoDataOrderAppendTest` covers appending orders.
+  `ProfileTest` covers read-only email, phone update and `DemoDataOrderAppendTest` covers
+  appending orders.
   Stage 3 tests cover unit-economics summary/rows/detail, card quality filters and modal data,
   report insights, last-export cache, CSV BOM/headers and a readable XLSX worksheet.
 - `tests/Pest.php` has `createCabinetOrder()` and `seedMarketingCabinet()` helpers. Use
@@ -503,10 +522,14 @@ Important Alpine details:
 - Store-filter QA is in the workspace-root `.preview/qa-store-filters/qa.cjs`. It verifies the
   account menu/Store settings link, “All stores” alignment, no store avatars,
   all-stores/marketplace filter behaviour, dynamic API key/Client ID visibility per marketplace,
-  single page headings, read-only profile email, profile avatar retention and signup marketplace.
+  single page headings, read-only profile email, profile avatar retention and the new signup
+  fields (email, phone, INN; no name/store/marketplace).
 - Stage 3 QA is in the workspace-root `.preview/qa-stage3/qa.cjs`. It verifies the Tools
   navigation, unit-economics summary and product modal (including the period/per-unit waterfall),
   product-card quality filters and review modal, report cards and a real CSV download.
+- Onboarding/corrections QA is in the workspace-root `.preview/qa-corrections/qa.cjs`. It verifies
+  phone login, removed dashboard demo badge/button, left-aligned breadcrumbs, compact attention
+  heading, profile phone and the new registration fields.
 - After changing JS/Blade assets run `npm run build` (or ensure the Vite watcher is running) and
   re-check the GUI at `http://localhost`.
 - Keep `resources/views/layouts/app.blade.php`'s inline `Alpine.store('cabinetFilter')` block and
@@ -534,11 +557,14 @@ Important Alpine details:
 - Don't assume one store per user or use `$user->seller` for the active workspace. Use
   `ensureSeller()`, `activeStore()` or `StoreContext`; use `$user->stores()` for the collection.
 - Don't manage store name/marketplace from the profile page. Those settings belong to the Stores
-  module. Profile owns account name/email/INN and the profile avatar.
+  module. Profile owns account name/email/phone/INN and the profile avatar.
 - Don't add store avatar upload fields or show store avatars again. The profile avatar is the
   only editable/displayed account image; `sellers.avatar_path` is legacy data.
-- Don't offer an “All marketplaces” store option or create/register a store without one
-  marketplace. Legacy null-marketplace rows may be read, but new/edited stores must have one.
+- Don't offer an “All marketplaces” store option or create a store without one marketplace.
+  Registration must not create a store. Legacy null-marketplace rows may be read, but new/edited
+  stores must have one.
+- Don't seed demo data from registration or store creation; use the seeder/demo commands
+  explicitly for the Demo Seller workspace.
 - Don't use `activeStore()` to resolve a seller for all-stores requests; it is null in that mode.
   Use `ensureSeller()` and `Seller::orderQuery()` for aggregate-safe data access.
 - Don't reintroduce the duplicate “Account settings” item in the account menu; “Edit profile”

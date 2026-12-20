@@ -290,6 +290,7 @@ test('the overview API resolves rolling and calendar periods', function () {
 
 test('the overview API rejects values outside the filter whitelists', function (array $query, string $field) {
     $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Validation Store']);
 
     $this->actingAs($user)
         ->getJson('/api/cabinet/overview?'.http_build_query($query))

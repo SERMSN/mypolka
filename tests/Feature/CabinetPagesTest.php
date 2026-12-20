@@ -43,6 +43,16 @@ test('seller pages render one main heading', function () {
     }
 });
 
+test('page breadcrumbs are aligned to the start of the page', function () {
+    $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Breadcrumb Store']);
+
+    $this->actingAs($user)
+        ->get('/dashboard')
+        ->assertOk()
+        ->assertSee('mb-6 flex flex-wrap items-center justify-start gap-3', false);
+});
+
 test('the products page renders the async insights and catalog table shell', function () {
     $user = User::factory()->create();
     $user->seller()->create(['store_name' => 'Catalog Store']);

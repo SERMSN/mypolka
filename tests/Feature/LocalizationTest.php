@@ -59,8 +59,18 @@ test('the landing and authentication pages are available in Russian', function (
     $this->withSession(['locale' => 'ru'])->get('/login')
         ->assertOk()
         ->assertSee('Вход в myPolka')
+        ->assertSee('Email или телефон')
         ->assertSee('Забыли пароль?')
         ->assertSee('Впервые в myPolka?');
+
+    $this->withSession(['locale' => 'ru'])->get('/register')
+        ->assertOk()
+        ->assertSee('Мобильный телефон')
+        ->assertSee('ИНН')
+        ->assertSee('Демо-данные не добавляются.')
+        ->assertDontSee('Имя и фамилия')
+        ->assertDontSee('Название магазина')
+        ->assertDontSee('Маркетплейс');
 });
 
 test('the seller dashboard is localized in Russian', function () {
@@ -81,6 +91,8 @@ test('the seller dashboard is localized in Russian', function () {
         ->assertSee('Топ товаров по выручке')
         ->assertSee('Структура выручки')
         ->assertSee('Магазины')
+        ->assertDontSee('Демо-данные')
+        ->assertDontSee('Настроить магазин')
         ->assertSee('Все')
         ->assertSee('1 месяц')
         ->assertSee('Маркетплейс')
@@ -228,14 +240,15 @@ test('validation and authentication errors are localized in Russian', function (
         ->from('/register')
         ->post('/register', [])
         ->assertSessionHasErrors([
-            'name' => 'Поле Имя и фамилия обязательно.',
             'email' => 'Поле Адрес электронной почты обязательно.',
+            'phone' => 'Поле Телефон обязательно.',
+            'inn' => 'Поле ИНН обязательно.',
         ]);
 
     $this->withSession(['locale' => 'ru'])
         ->from('/login')
-        ->post('/login', ['email' => 'unknown@example.com', 'password' => 'wrong'])
-        ->assertSessionHasErrors(['email' => 'Неверное имя пользователя или пароль.']);
+        ->post('/login', ['identifier' => 'unknown@example.com', 'password' => 'wrong'])
+        ->assertSessionHasErrors(['identifier' => 'Неверное имя пользователя или пароль.']);
 });
 
 test('the profile page is localized in Russian', function () {

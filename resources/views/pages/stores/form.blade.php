@@ -130,12 +130,6 @@
                     </div>
                 </div>
 
-                @if (! $isEdit)
-                    <p class="rounded-xl bg-gray-50 px-4 py-3 text-xs text-gray-500 dark:bg-white/5 dark:text-gray-400">
-                        {{ __('mypolka.stores.demoSeedHint') }}
-                    </p>
-                @endif
-
                 <div class="flex flex-col-reverse gap-3 border-t border-gray-100 pt-6 sm:flex-row sm:items-center sm:justify-end dark:border-gray-800">
                     <x-ui.button as="a" :href="route('stores.index')" variant="outline">
                         {{ __('mypolka.stores.back') }}

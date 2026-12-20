@@ -1,6 +1,6 @@
 @props(['pageTitle' => 'Page'])
 
-<div class="mb-6 flex flex-wrap items-center justify-end gap-3">
+<div class="mb-6 flex flex-wrap items-center justify-start gap-3">
     <nav>
         <ol class="flex items-center gap-1.5">
             <li>

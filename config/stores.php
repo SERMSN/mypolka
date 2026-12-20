@@ -15,5 +15,4 @@ return [
         ? (int) env('STORES_DEFAULT_LIMIT')
         : null,
 
-    'seed_demo_data' => (bool) env('STORES_SEED_DEMO_DATA', true),
 ];

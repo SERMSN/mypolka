@@ -38,6 +38,8 @@ test('the dashboard renders the async filtered overview shell with the full widg
         ->assertSee('Stores')
         ->assertSee('aria-label="Cabinet filter"', false)
         ->assertSee('aria-label="Marketplace"', false)
+        ->assertDontSee('Demo data')
+        ->assertDontSee('Edit store profile')
         ->assertSee('1 month')
         ->assertSee('7 days')
         ->assertSee('14 days')

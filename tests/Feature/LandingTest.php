@@ -22,13 +22,17 @@ test('guests can open the authentication pages', function () {
     $this->get('/login')
         ->assertOk()
         ->assertSee('Sign in to myPolka')
-        ->assertSee('name="email"', false)
+        ->assertSee('name="identifier"', false)
         ->assertSee('name="password"', false);
 
     $this->get('/register')
         ->assertOk()
         ->assertSee('Create your seller account')
-        ->assertSee('name="store_name"', false)
+        ->assertSee('name="email"', false)
+        ->assertSee('name="phone"', false)
+        ->assertSee('name="inn"', false)
+        ->assertDontSee('name="store_name"', false)
+        ->assertDontSee('name="marketplace"', false)
         ->assertSee('name="password_confirmation"', false);
 
     $this->get('/forgot-password')

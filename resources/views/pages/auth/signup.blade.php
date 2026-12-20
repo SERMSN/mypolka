@@ -5,67 +5,43 @@
         <form method="POST" action="{{ route('register.store') }}" class="space-y-5">
             @csrf
 
-            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <x-ui.field data-invalid="{{ $errors->has('name') ? 'true' : 'false' }}" class="gap-1.5">
-                    <x-ui.field.label for="name">
-                        {{ __('mypolka.auth.signup.name') }} <span class="text-error-500">*</span>
-                    </x-ui.field.label>
-                    <x-ui.input id="name" name="name" type="text" value="{{ old('name') }}" required autofocus
-                        autocomplete="name" placeholder="{{ __('mypolka.auth.signup.namePlaceholder') }}"
-                        aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}" />
-                    @error('name')
-                        <x-ui.field.error>{{ $message }}</x-ui.field.error>
-                    @enderror
-                </x-ui.field>
-
-                <x-ui.field data-invalid="{{ $errors->has('store_name') ? 'true' : 'false' }}" class="gap-1.5">
-                    <x-ui.field.label for="store_name">
-                        {{ __('mypolka.auth.signup.storeName') }} <span class="text-error-500">*</span>
-                    </x-ui.field.label>
-                    <x-ui.input id="store_name" name="store_name" type="text" value="{{ old('store_name') }}" required
-                        autocomplete="organization" placeholder="{{ __('mypolka.auth.signup.storeNamePlaceholder') }}"
-                        aria-invalid="{{ $errors->has('store_name') ? 'true' : 'false' }}" />
-                    @error('store_name')
-                        <x-ui.field.error>{{ $message }}</x-ui.field.error>
-                    @enderror
-                </x-ui.field>
-            </div>
-
-            <x-ui.field data-invalid="{{ $errors->has('marketplace') ? 'true' : 'false' }}" class="gap-1.5">
-                <x-ui.field.label for="marketplace">
-                    {{ __('mypolka.auth.signup.marketplace') }} <span class="text-error-500">*</span>
-                </x-ui.field.label>
-                <span class="relative block">
-                    <select id="marketplace" name="marketplace" required
-                        class="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white py-2 ps-3.5 pe-9 text-sm text-gray-700 shadow-theme-xs transition-colors focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-brand-500/40"
-                        aria-invalid="{{ $errors->has('marketplace') ? 'true' : 'false' }}">
-                        <option value="" disabled @selected(! old('marketplace'))>
-                            {{ __('mypolka.stores.marketplacePlaceholder') }}
-                        </option>
-                        @foreach (config('marketplaces', []) as $key => $marketplace)
-                            <option value="{{ $key }}" @selected(old('marketplace') === $key)>
-                                {{ __($marketplace['label']) }}
-                            </option>
-                        @endforeach
-                    </select>
-                    <x-svg.chevron-down class="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
-                </span>
-                @error('marketplace')
-                    <x-ui.field.error>{{ $message }}</x-ui.field.error>
-                @enderror
-            </x-ui.field>
-
             <x-ui.field data-invalid="{{ $errors->has('email') ? 'true' : 'false' }}" class="gap-1.5">
                 <x-ui.field.label for="email">
                     {{ __('mypolka.auth.signup.email') }} <span class="text-error-500">*</span>
                 </x-ui.field.label>
-                <x-ui.input id="email" name="email" type="email" value="{{ old('email') }}" required
+                <x-ui.input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus
                     autocomplete="email" placeholder="{{ __('mypolka.auth.signup.emailPlaceholder') }}"
                     aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}" />
                 @error('email')
                     <x-ui.field.error>{{ $message }}</x-ui.field.error>
                 @enderror
             </x-ui.field>
+
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <x-ui.field data-invalid="{{ $errors->has('phone') ? 'true' : 'false' }}" class="gap-1.5">
+                    <x-ui.field.label for="phone">
+                        {{ __('mypolka.auth.signup.phone') }} <span class="text-error-500">*</span>
+                    </x-ui.field.label>
+                    <x-ui.input id="phone" name="phone" type="tel" value="{{ old('phone') }}" required
+                        autocomplete="tel" inputmode="tel" placeholder="{{ __('mypolka.auth.signup.phonePlaceholder') }}"
+                        aria-invalid="{{ $errors->has('phone') ? 'true' : 'false' }}" />
+                    @error('phone')
+                        <x-ui.field.error>{{ $message }}</x-ui.field.error>
+                    @enderror
+                </x-ui.field>
+
+                <x-ui.field data-invalid="{{ $errors->has('inn') ? 'true' : 'false' }}" class="gap-1.5">
+                    <x-ui.field.label for="inn">
+                        {{ __('mypolka.auth.signup.inn') }} <span class="text-error-500">*</span>
+                    </x-ui.field.label>
+                    <x-ui.input id="inn" name="inn" type="text" value="{{ old('inn') }}" required maxlength="20"
+                        autocomplete="off" inputmode="numeric" placeholder="{{ __('mypolka.auth.signup.innPlaceholder') }}"
+                        aria-invalid="{{ $errors->has('inn') ? 'true' : 'false' }}" />
+                    @error('inn')
+                        <x-ui.field.error>{{ $message }}</x-ui.field.error>
+                    @enderror
+                </x-ui.field>
+            </div>
 
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <x-ui.field data-invalid="{{ $errors->has('password') ? 'true' : 'false' }}" class="gap-1.5">

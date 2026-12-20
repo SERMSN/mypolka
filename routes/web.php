@@ -33,6 +33,7 @@ use App\Http\Controllers\ReviewsController;
 use App\Http\Controllers\StoreController;
 use App\Http\Controllers\StocksController;
 use App\Http\Controllers\UnitEconomicsController;
+use App\Http\Middleware\EnsureStoreExists;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -79,6 +80,20 @@ Route::middleware('guest')->group(function () {
 */
 
 Route::middleware('auth')->group(function () {
+    Route::get('/stores', [StoreController::class, 'index'])->name('stores.index');
+    Route::get('/stores/create', [StoreController::class, 'create'])->name('stores.create');
+    Route::post('/stores', [StoreController::class, 'store'])->name('stores.store');
+    Route::get('/stores/{store}/edit', [StoreController::class, 'edit'])->name('stores.edit');
+    Route::patch('/stores/{store}', [StoreController::class, 'update'])->name('stores.update');
+    Route::delete('/stores/{store}', [StoreController::class, 'destroy'])->name('stores.destroy');
+    Route::post('/stores/activate-all', [StoreController::class, 'activateAll'])->name('stores.activate-all');
+    Route::post('/stores/{store}/activate', [StoreController::class, 'activate'])->name('stores.activate');
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+});
+
+Route::middleware(['auth', EnsureStoreExists::class])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/orders', [OrdersController::class, 'index'])->name('orders.index');
     Route::get('/products', [ProductsController::class, 'index'])->name('products.index');
@@ -92,14 +107,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/product-cards', [ProductCardsController::class, 'index'])->name('product-cards.index');
     Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportExportController::class, 'export'])->name('reports.export');
-    Route::get('/stores', [StoreController::class, 'index'])->name('stores.index');
-    Route::get('/stores/create', [StoreController::class, 'create'])->name('stores.create');
-    Route::post('/stores', [StoreController::class, 'store'])->name('stores.store');
-    Route::get('/stores/{store}/edit', [StoreController::class, 'edit'])->name('stores.edit');
-    Route::patch('/stores/{store}', [StoreController::class, 'update'])->name('stores.update');
-    Route::delete('/stores/{store}', [StoreController::class, 'destroy'])->name('stores.destroy');
-    Route::post('/stores/activate-all', [StoreController::class, 'activateAll'])->name('stores.activate-all');
-    Route::post('/stores/{store}/activate', [StoreController::class, 'activate'])->name('stores.activate');
     Route::get('/api/orders', [OrderApiController::class, 'index'])->name('api.orders');
     Route::get('/api/cabinet/overview', CabinetOverviewController::class)->name('api.cabinet.overview');
     Route::get('/api/cabinet/products/insights', [CabinetProductController::class, 'insights'])->name('api.cabinet.products.insights');
@@ -128,7 +135,4 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/cabinet/product-cards', [CabinetProductCardController::class, 'index'])->name('api.cabinet.product-cards.index');
     Route::get('/api/cabinet/product-cards/{listing}', [CabinetProductCardController::class, 'show'])->name('api.cabinet.product-cards.show');
     Route::get('/api/cabinet/reports/insights', [CabinetReportController::class, 'insights'])->name('api.cabinet.reports.insights');
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });

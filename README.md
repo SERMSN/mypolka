@@ -11,8 +11,9 @@ primitives, dark/light theme store, and chart setup.
   The preview includes a marketplace donut whose ApexCharts series colors and HTML legend dots are
   both driven by `config/marketplaces.php`.
 - **Authentication** — sign in, sign up, forgot password, reset password, logout, and login throttling.
-  Signup chooses one marketplace for the first store. Auth pages are built with TailAdmin's
-  `x-ui.field` components.
+  Registration asks for email, mobile phone and INN; name and store are added later. Existing
+  email, phone or INN blocks registration. Sign-in accepts either email or phone. Auth pages are
+  built with TailAdmin's `x-ui.field` components.
 - **Seller workspace** with TailAdmin sidebar, sticky top header, page breadcrumb, and flash messages.
   - Global cabinet filter in the header: a store selector (All stores or one store), a marketplace
     filter that follows the selected store, and periods (7/14 days, calendar month/quarter, 90 days,
@@ -38,8 +39,8 @@ primitives, dark/light theme store, and chart setup.
     need an API key). The header store filter can show all stores or one store; All stores
     aggregates analytics and orders and exposes every marketplace filter. The separate `/stores`
     module handles create/edit/switch/delete and exposes a per-account store limit hook for
-    future subscription plans. New stores receive demo data for the selected marketplace. Store
-    avatars are removed; only the profile avatar remains.
+    future subscription plans. New accounts and stores start empty; demo data is only seeded for
+    the demo account. Store avatars are removed; only the profile avatar remains.
   - Stage 3 tools: unit economics (store summary, price structure, growth potential, per-product
     margin/DRR and a calculation modal with waterfall, donut and scenarios), product cards
     (completeness, content rating, quality filters and improvement hints) and reports
@@ -56,14 +57,13 @@ primitives, dark/light theme store, and chart setup.
   validation messages, dates via Carbon, and numbers/currencies via `NumberFormatter`.
   Use the language switcher in the profile menu or the compact switcher on the landing/auth pages.
   The choice is stored in the session and a one-year `locale` cookie.
-- **Profile** — edit name, INN and an optional profile avatar. Email is set at registration and
-  shown read-only. Store settings moved to the Stores module and store avatars are no longer
+- **Profile** — edit name, phone, INN and an optional profile avatar. Email is set at registration
+  and shown read-only. Store settings moved to the Stores module and store avatars are no longer
   supported. Validation is server-side and the form uses `x-ui.field` components.
-- **Demo data** — every new registration gets a realistic demo workspace; the seeder additionally
-  creates a demo account. Cabinet catalog, stock, goal and finance ledger fixtures are generated
-  deterministically per seller from that workspace's orders. Additional stores created through
-  the Stores module receive demo data for their selected marketplace. Existing stores can receive
-  more randomized orders (100–500 per store, dated through today) with
+- **Demo data** — the database starts with the Demo Seller account and its stores; new
+  registrations and new stores receive no demo data. Cabinet catalog, stock, goal and finance
+  ledger fixtures are generated deterministically per seller from that workspace's orders.
+  Existing stores can receive more randomized orders (100–500 per store, dated through today) with
   `sail artisan demo:append-orders`.
 - **myPolka branding** — full SVG logos for light/dark themes, an icon mark, SVG/ICO favicons and an
   Apple touch icon in `public/`; the favicon uses a bold edge-filling bar-chart mark. Brand colors
@@ -104,7 +104,7 @@ See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 | `/product-cards` | Auth | Product cards: completeness, content rating, quality filters and improvement review |
 | `/reports` | Auth | Orders, products and finance reports with CSV/XLSX downloads |
 | `/stores` | Auth | Store management: create, edit, switch/All stores, delete and inspect account stores |
-| `/profile` | Auth | Account profile, profile avatar and INN |
+| `/profile` | Auth | Account profile, phone, profile avatar and INN |
 | `/api/cabinet/overview` | Auth (JSON) | Filtered overview: KPI metrics, chart series and all widget data; `marketplace`, `period` |
 | `/api/cabinet/products` | Auth (JSON) | Product catalog table; `marketplace`, `period`, `search`, `status`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/products/insights` | Auth (JSON) | Product summary cards and channel donut; `marketplace`, `period` |
@@ -187,18 +187,18 @@ all marketplace filters. Legacy stores with no marketplace keep all channels unt
 Store management is server-rendered (not a JSON API):
 
 - `GET /stores` — stores of the current account;
-- `GET /stores/create`, `POST /stores` — create a store (with demo data by default);
+- `GET /stores/create`, `POST /stores` — create an empty store;
 - `GET /stores/{store}/edit`, `PATCH /stores/{store}` — name, marketplace, API key and Client ID;
 - `POST /stores/{store}/activate` — switch the active store and return to the current page;
 - `POST /stores/activate-all` — select All stores and return to the current page;
-- `DELETE /stores/{store}` — remove a non-last store (its orders/demo data are deleted too).
+- `DELETE /stores/{store}` — remove a non-last store (its orders and data are deleted too).
 
-Store create/edit and signup require exactly one marketplace; the “All marketplaces” option is
-not offered. API key/Client ID are stored for future marketplace integration (the API key is
-encrypted at rest) and no live API requests are made yet. The form shows only connection fields
-required by the selected marketplace (Client ID for Ozon; API key for all three). Store avatars
-are not editable or shown; the profile avatar remains editable. Profile email is read-only and
-cannot be changed after registration.
+Store create/edit require exactly one marketplace; the “All marketplaces” option is not offered.
+API key/Client ID are stored for future marketplace integration (the API key is encrypted at
+rest) and no live API requests are made yet. The form shows only connection fields required by
+the selected marketplace (Client ID for Ozon; API key for all three). Store avatars are not
+editable or shown; the profile avatar remains editable. Profile email is read-only and cannot be
+changed after registration.
 
 The store limit is controlled by `users.store_limit`, then `config('stores.default_limit')`.
 The default is unlimited; a future subscription layer can populate the per-account limit.
@@ -228,10 +228,13 @@ generated by the dependency-free `App\Support\Export\XlsxWriter`.
 
 ```text
 Email:    demo@mypolka.test
+Phone:    +7 999 000-00-01
+INN:      123456789012
 Password: password
 ```
 
-New registrations also receive deterministic demo orders, so the dashboard is populated immediately.
+Registration creates an empty account and redirects to store creation; the dashboard becomes
+available after the first store is created.
 
 ## Localization
 
@@ -325,8 +328,6 @@ and environment are in place.
 - `STORES_DEFAULT_LIMIT` is an optional fallback for the number of stores per account
   (`null`/unset means unlimited). A future subscription layer can set `users.store_limit` per
   account instead of changing the default.
-- `STORES_SEED_DEMO_DATA=true` fills newly created stores with deterministic demo data for their
-  selected marketplace. Set it to `false` if you want new stores to start empty.
 
 ## Tests
 
@@ -335,7 +336,8 @@ and environment are in place.
 ```
 
 The suite uses Laravel's testing environment with in-memory SQLite (as configured in `phpunit.xml`),
-so it does not touch the MySQL database. It covers registration, login/logout, password reset,
+so it does not touch the MySQL database. It covers registration (email/phone/INN uniqueness and
+no-store onboarding), email and phone login/logout, password reset,
 the async overview shell and API (period ranges, marketplace filtering, previous-period comparison,
 KPI and widget payloads, low-stock attention, goal and tenant isolation), the products, stocks,
 finance, advertising, prices, reviews and alerts pages and JSON APIs (local filters, search,
@@ -348,7 +350,7 @@ page/API (search, page sizes, sorting, filters and tenant isolation), multi-stor
 fields and marketplace-specific field visibility, active-store scoping and ownership), demo
 order appending, one-heading page rendering, localization (session/cookie switching and Russian
 copy), marketplace color consistency, edge-filling favicon assets, and profile updates including
-INN, read-only email and profile-avatar upload/removal.
+INN, phone, read-only email and profile-avatar upload/removal.
 
 ## Project structure (highlights)
 
@@ -371,21 +373,23 @@ app/
 ├── Http/Controllers/StocksController.php
 ├── Http/Controllers/UnitEconomicsController.php
 ├── Http/Middleware/SetLocale.php
+├── Http/Middleware/EnsureStoreExists.php      # redirects users without a store to onboarding
 ├── Http/Requests/                            # auth/profile, cabinet filter, and table index requests
 ├── Models/                                   # User, Seller (store), Order, OrderItem
 ├── Services/Cabinet/                         # per-store fixtures, analytics, finance, overview, marketing and stage 3 tools
 ├── Services/Media/                           # profile-avatar storage and cleanup
 ├── Services/Stores/                          # active/all-stores context and per-account limit
-├── Services/DemoDataService.php              # deterministic demo workspace generator
+├── Services/DemoDataService.php              # deterministic demo-account workspace generator
 └── Support/
     ├── Cabinet/                              # periods, enums and table sort/pagination helpers
     ├── Export/XlsxWriter.php                 # dependency-free XLSX writer
+    ├── PhoneNumber.php                       # normalization and display of phone numbers
     └── Format.php                            # locale-aware number/currency/date formatting
 
 config/
 ├── app.php                                   # available_locales
 ├── marketplaces.php                          # labels, brand colors, dot classes
-├── stores.php                                # store limit and demo-seed settings
+├── stores.php                                # store limit
 └── page-meta.php
 
 lang/

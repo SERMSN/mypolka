@@ -8,6 +8,7 @@ test('a user can update their profile details and INN while email stays read-onl
     $user = User::factory()->create([
         'name' => 'Old Name',
         'email' => 'old@example.com',
+        'phone' => '79990000001',
     ]);
     $seller = $user->seller()->create(['store_name' => 'Old Store']);
 
@@ -18,6 +19,7 @@ test('a user can update their profile details and INN while email stays read-onl
         ->assertSee('name="email"', false)
         ->assertSee('aria-readonly="true"', false)
         ->assertSee('Email is set at registration and cannot be changed.')
+        ->assertSee('name="phone"', false)
         ->assertSee('name="inn"', false)
         ->assertSee('name="avatar"', false)
         ->assertDontSee('name="store_name"', false)
@@ -27,6 +29,7 @@ test('a user can update their profile details and INN while email stays read-onl
         ->patch('/profile', [
             'name' => 'New Name',
             'email' => 'new@example.com',
+            'phone' => '8 (999) 000-00-02',
             'inn' => '1234567890',
         ])
         ->assertRedirect(route('profile.edit'))
@@ -34,6 +37,7 @@ test('a user can update their profile details and INN while email stays read-onl
 
     expect($user->fresh()->name)->toBe('New Name')
         ->and($user->fresh()->email)->toBe('old@example.com')
+        ->and($user->fresh()->phone)->toBe('79990000002')
         ->and($user->fresh()->inn)->toBe('1234567890')
         ->and($seller->fresh()->store_name)->toBe('Old Store');
 });
@@ -59,6 +63,32 @@ test('profile INN validation accepts only 10 or 12 digits', function () {
         ->assertSessionHasNoErrors();
 
     expect($user->fresh()->inn)->toBe('123456789012');
+});
+
+test('profile phone and INN stay unique across accounts', function () {
+    User::factory()->create([
+        'phone' => '79990000001',
+        'inn' => '1234567890',
+    ]);
+    $user = User::factory()->create([
+        'phone' => '79990000002',
+        'inn' => '1234567891',
+    ]);
+    $user->seller()->create(['store_name' => 'Store']);
+
+    $this->actingAs($user)
+        ->patch('/profile', [
+            'name' => $user->name,
+            'phone' => '79990000001',
+        ])
+        ->assertSessionHasErrors('phone');
+
+    $this->actingAs($user)
+        ->patch('/profile', [
+            'name' => $user->name,
+            'inn' => '1234567890',
+        ])
+        ->assertSessionHasErrors('inn');
 });
 
 test('a user can upload and remove a profile avatar', function () {
