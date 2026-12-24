@@ -65,10 +65,13 @@ class StoreContext
             throw new InvalidArgumentException('The account has no store.');
         }
 
+        $hasNonDemoSource = $user->stores()->where('data_source', '!=', 'demo')->exists();
+
         $store = new Seller([
             'user_id' => $user->id,
             'store_name' => __('mypolka.stores.all_stores'),
             'marketplace' => null,
+            'data_source' => $hasNonDemoSource ? 'none' : 'demo',
         ]);
         // Negative ids cannot collide with persisted stores, and keep per-user
         // service caches isolated when a synthetic aggregate scope is reused.

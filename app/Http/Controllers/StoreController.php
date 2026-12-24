@@ -4,8 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreRequest;
 use App\Models\Seller;
+use App\Services\Ozon\OzonApiException;
+use App\Services\Ozon\OzonCatalogSyncService;
+use App\Services\Ozon\OzonConnectionService;
 use App\Services\Stores\StoreContext;
 use App\Services\Stores\StoreLimit;
+use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -49,6 +53,7 @@ class StoreController extends Controller
         StoreRequest $request,
         StoreLimit $limit,
         StoreContext $context,
+        OzonConnectionService $connection,
     ): RedirectResponse {
         $user = $request->user();
 
@@ -60,21 +65,32 @@ class StoreController extends Controller
 
         $data = $request->validated();
         $marketplace = $data['marketplace'];
+        $isOzon = $marketplace === 'ozon';
+        $dataSource = $this->dataSourceFor($marketplace);
 
-        $store = DB::transaction(function () use ($user, $data, $marketplace): Seller {
+        $store = DB::transaction(function () use ($user, $data, $marketplace, $isOzon, $dataSource): Seller {
             return $user->stores()->create([
                 'store_name' => $data['store_name'],
                 'marketplace' => $marketplace,
+                'data_source' => $dataSource,
+                'connection_status' => 'unchecked',
                 'api_key' => $this->requiresApiKey($marketplace) ? ($data['api_key'] ?? null) : null,
                 'client_id' => $this->requiresClientId($marketplace) ? ($data['client_id'] ?? null) : null,
+                'performance_client_id' => $isOzon ? ($data['performance_client_id'] ?? null) : null,
+                'performance_client_secret' => $isOzon ? ($data['performance_client_secret'] ?? null) : null,
             ]);
         });
 
         $context->activate($user, $store);
+        $redirect = redirect()->route('stores.index');
 
-        return redirect()
-            ->route('stores.index')
-            ->with('status', __('mypolka.stores.created'));
+        if ($request->boolean('check') && $dataSource === 'ozon') {
+            $result = $connection->check($store);
+
+            return $redirect->with($result['ok'] ? 'status' : 'error', $result['message']);
+        }
+
+        return $redirect->with('status', __('mypolka.stores.created'));
     }
 
     public function edit(Request $request, Seller $store): View
@@ -88,34 +104,87 @@ class StoreController extends Controller
         ]);
     }
 
-    public function update(StoreRequest $request, Seller $store): RedirectResponse
+    public function update(StoreRequest $request, Seller $store, OzonConnectionService $connection): RedirectResponse
     {
         $this->ensureOwnership($request, $store);
         $data = $request->validated();
         $marketplace = $data['marketplace'];
+        $isOzon = $marketplace === 'ozon';
+        $oldApiKey = $store->api_key;
+        $oldClientId = $store->client_id;
+        $oldPerformanceClientId = $store->performance_client_id;
+        $oldPerformanceSecret = $store->performance_client_secret;
+        $oldDataSource = $store->data_source;
 
-        DB::transaction(function () use ($store, $data, $marketplace): void {
+        $newApiKey = $oldApiKey;
+        if (! $this->requiresApiKey($marketplace)) {
+            $newApiKey = null;
+        } elseif (filled($data['api_key'] ?? null)) {
+            $newApiKey = $data['api_key'];
+        }
+
+        $newClientId = $oldClientId;
+        if (! $this->requiresClientId($marketplace)) {
+            $newClientId = null;
+        } elseif (array_key_exists('client_id', $data)) {
+            $newClientId = filled($data['client_id']) ? $data['client_id'] : null;
+        }
+
+        $newPerformanceClientId = $isOzon ? $oldPerformanceClientId : null;
+        if ($isOzon && array_key_exists('performance_client_id', $data)) {
+            $newPerformanceClientId = filled($data['performance_client_id']) ? $data['performance_client_id'] : null;
+        }
+
+        $newPerformanceSecret = $isOzon ? $oldPerformanceSecret : null;
+        if ($isOzon && filled($data['performance_client_secret'] ?? null)) {
+            $newPerformanceSecret = $data['performance_client_secret'];
+        }
+
+        $newDataSource = $oldDataSource === 'demo' ? 'demo' : $this->dataSourceFor($marketplace);
+        $credentialsChanged = $newApiKey !== $oldApiKey || $newClientId !== $oldClientId;
+
+        DB::transaction(function () use (
+            $store,
+            $data,
+            $marketplace,
+            $newApiKey,
+            $newClientId,
+            $newPerformanceClientId,
+            $newPerformanceSecret,
+            $newDataSource,
+            $credentialsChanged,
+        ): void {
             $store->store_name = $data['store_name'];
             $store->marketplace = $marketplace;
+            $store->data_source = $newDataSource;
+            $store->api_key = $newApiKey;
+            $store->client_id = $newClientId;
+            $store->performance_client_id = $newPerformanceClientId;
+            $store->performance_client_secret = $newPerformanceSecret;
 
-            if (! $this->requiresApiKey($marketplace)) {
-                $store->api_key = null;
-            } elseif (array_key_exists('api_key', $data)) {
-                $store->api_key = $data['api_key'];
-            }
-
-            if (! $this->requiresClientId($marketplace)) {
-                $store->client_id = null;
-            } elseif (array_key_exists('client_id', $data)) {
-                $store->client_id = $data['client_id'];
+            if ($newDataSource !== 'ozon' || $credentialsChanged) {
+                $store->connection_status = 'unchecked';
+                $store->connection_error = null;
+                $store->connection_checked_at = null;
+                $store->ozon_company_name = null;
+                $store->currency_code = null;
+                $store->subscription_type = null;
+                $store->api_key_expires_at = null;
             }
 
             $store->save();
         });
 
-        return redirect()
-            ->route('stores.index')
-            ->with('status', __('mypolka.stores.updated'));
+        $store->refresh();
+        $redirect = redirect()->route('stores.index');
+
+        if ($request->boolean('check') && $newDataSource === 'ozon') {
+            $result = $connection->check($store);
+
+            return $redirect->with($result['ok'] ? 'status' : 'error', $result['message']);
+        }
+
+        return $redirect->with('status', __('mypolka.stores.updated'));
     }
 
     public function destroy(
@@ -143,6 +212,49 @@ class StoreController extends Controller
         return redirect()
             ->route('stores.index')
             ->with('status', __('mypolka.stores.deleted'));
+    }
+
+    public function checkConnection(Request $request, Seller $store, OzonConnectionService $connection): RedirectResponse
+    {
+        $this->ensureOwnership($request, $store);
+
+        if ($store->marketplace !== 'ozon' || $store->data_source !== 'ozon') {
+            return redirect()
+                ->route('stores.index')
+                ->with('error', __('mypolka.stores.connection.unsupported'));
+        }
+
+        $result = $connection->check($store);
+
+        return redirect()
+            ->route('stores.index')
+            ->with($result['ok'] ? 'status' : 'error', $result['message']);
+    }
+
+    public function syncCatalog(Request $request, Seller $store, OzonCatalogSyncService $sync): RedirectResponse
+    {
+        $this->ensureOwnership($request, $store);
+        $redirect = redirect()->route('stores.index');
+
+        if ($store->marketplace !== 'ozon' || $store->data_source !== 'ozon') {
+            return $redirect->with('error', __('mypolka.stores.syncCatalog.unsupported'));
+        }
+
+        if ($store->connection_status !== 'connected') {
+            return $redirect->with('error', __('mypolka.stores.syncCatalog.connectFirst'));
+        }
+
+        try {
+            $result = $sync->sync($store);
+        } catch (OzonApiException $exception) {
+            report($exception);
+
+            return $redirect->with('error', __('mypolka.stores.syncCatalog.failed'));
+        }
+
+        return $redirect->with('status', __('mypolka.stores.syncCatalog.success', [
+            'count' => Format::number($result['products']),
+        ]));
     }
 
     public function activate(Request $request, Seller $store, StoreContext $context): RedirectResponse
@@ -188,5 +300,10 @@ class StoreController extends Controller
     private function requiresClientId(string $marketplace): bool
     {
         return (bool) data_get(config('marketplaces.'.$marketplace), 'connection.client_id', false);
+    }
+
+    private function dataSourceFor(string $marketplace): string
+    {
+        return $marketplace === 'ozon' ? 'ozon' : 'none';
     }
 }

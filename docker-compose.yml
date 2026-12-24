@@ -73,6 +73,37 @@ services:
             - '${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025'
         networks:
             - sail
+    mock-ozon:
+        build:
+            context: './vendor/laravel/sail/runtimes/8.4'
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP}'
+        image: 'sail-8.4/app'
+        working_dir: /app
+        entrypoint: ['python3', 'server.py']
+        volumes:
+            - './mock-ozon:/app'
+            - 'mock-ozon-data:/app/data'
+        environment:
+            MOCK_OZON_HOST: '0.0.0.0'
+            MOCK_OZON_PORT: '8090'
+            MOCK_OZON_DB: '/app/data/ozon.sqlite'
+        ports:
+            - '${FORWARD_MOCK_OZON_PORT:-8090}:8090'
+        networks:
+            - sail
+        healthcheck:
+            test:
+                - CMD
+                - python3
+                - -c
+                - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/__mock/health')"
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 5s
+        restart: unless-stopped
 networks:
     sail:
         driver: bridge
@@ -80,4 +111,6 @@ volumes:
     sail-mysql:
         driver: local
     sail-redis:
+        driver: local
+    mock-ozon-data:
         driver: local

@@ -26,6 +26,8 @@ class StoreRequest extends FormRequest
             ],
             'api_key' => ['sometimes', 'nullable', 'string', 'max:4096'],
             'client_id' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'performance_client_id' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'performance_client_secret' => ['sometimes', 'nullable', 'string', 'max:4096'],
         ];
     }
 
@@ -39,6 +41,8 @@ class StoreRequest extends FormRequest
             'marketplace' => __('mypolka.fields.marketplace'),
             'api_key' => __('mypolka.fields.api_key'),
             'client_id' => __('mypolka.fields.client_id'),
+            'performance_client_id' => __('mypolka.fields.performance_client_id'),
+            'performance_client_secret' => __('mypolka.fields.performance_client_secret'),
         ];
     }
 }

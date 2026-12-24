@@ -139,8 +139,8 @@ class CabinetReportService
                         (string) $listing['marketplace_label'],
                         (string) ($listing['account_name'] ?? ''),
                         number_format((float) $listing['price'], 2, '.', ''),
-                        number_format((float) $listing['cost'], 2, '.', ''),
-                        number_format((float) $listing['margin'], 2, '.', ''),
+                        $listing['cost'] !== null ? number_format((float) $listing['cost'], 2, '.', '') : '',
+                        $listing['margin'] !== null ? number_format((float) $listing['margin'], 2, '.', '') : '',
                         (int) $listing['available'],
                         (string) $listing['category'],
                     ];

@@ -153,6 +153,10 @@ class CabinetAdvertisingService
             return $this->campaigns[$seller->id];
         }
 
+        if (! $seller->usesDemoData()) {
+            return $this->campaigns[$seller->id] = [];
+        }
+
         $accounts = $this->data->accounts($seller);
         $counts = [];
         $shortLabels = [];

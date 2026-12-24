@@ -239,6 +239,13 @@ class CabinetPriceService
             return $this->points[$seller->id][$cacheKey];
         }
 
+        if (! $seller->usesDemoData()) {
+            return $this->points[$seller->id][$cacheKey] = [[
+                'date' => CarbonImmutable::now(),
+                'price' => (float) $listing['price'],
+            ]];
+        }
+
         $today = CarbonImmutable::now()->startOfDay();
         $start = $from->startOfDay();
         $end = $to->startOfDay();

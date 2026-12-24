@@ -16,12 +16,24 @@ class Seller extends Model
         'user_id',
         'store_name',
         'marketplace',
+        'data_source',
+        'connection_status',
+        'connection_error',
+        'connection_checked_at',
+        'ozon_company_name',
+        'currency_code',
+        'subscription_type',
+        'api_key_expires_at',
+        'last_synced_at',
         'api_key',
         'client_id',
+        'performance_client_id',
+        'performance_client_secret',
     ];
 
     protected $hidden = [
         'api_key',
+        'performance_client_secret',
     ];
 
     /** @var list<int>|null */
@@ -35,6 +47,11 @@ class Seller extends Model
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
     }
 
     /**
@@ -77,6 +94,41 @@ class Seller extends Model
     {
         return [
             'api_key' => 'encrypted',
+            'performance_client_secret' => 'encrypted',
+            'connection_checked_at' => 'datetime',
+            'api_key_expires_at' => 'datetime',
+            'last_synced_at' => 'datetime',
         ];
+    }
+
+    public function usesDemoData(): bool
+    {
+        return $this->data_source === 'demo';
+    }
+
+    public function hasApiKey(): bool
+    {
+        return filled($this->getRawOriginal('api_key'));
+    }
+
+    public function hasPerformanceClientSecret(): bool
+    {
+        return filled($this->getRawOriginal('performance_client_secret'));
+    }
+
+    public function connectionStatusLabel(): string
+    {
+        $status = $this->connection_status ?: 'unchecked';
+
+        return __('mypolka.stores.connection.statuses.'.$status);
+    }
+
+    public function connectionStatusColor(): string
+    {
+        return match ($this->connection_status) {
+            'connected' => 'success',
+            'error' => 'error',
+            default => 'gray',
+        };
     }
 }

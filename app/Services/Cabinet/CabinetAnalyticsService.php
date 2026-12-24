@@ -480,7 +480,7 @@ class CabinetAnalyticsService
                 'cost_raw' => $listing['cost'],
                 'margin' => Format::percent($listing['margin'], 1),
                 'margin_raw' => $listing['margin'],
-                'margin_low' => $listing['margin'] < 15,
+                'margin_low' => $listing['margin'] !== null && $listing['margin'] < 15,
                 'stock' => Format::number($listing['available']).' '.__('mypolka.cabinet.units.pcs'),
                 'stock_raw' => $listing['available'],
                 'status' => [

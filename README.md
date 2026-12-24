@@ -40,7 +40,10 @@ primitives, dark/light theme store, and chart setup.
     aggregates analytics and orders and exposes every marketplace filter. The separate `/stores`
     module handles create/edit/switch/delete and exposes a per-account store limit hook for
     future subscription plans. New accounts and stores start empty; demo data is only seeded for
-    the demo account. Store avatars are removed; only the profile avatar remains.
+    the demo account. Ozon stores can validate their Client ID and API key through the “Check
+    connection” action and load their product catalog into the local `products` table. Orders,
+    prices, stock history, finance, reviews and advertising still need their own Ozon sync.
+    Store avatars are removed; only the profile avatar remains.
   - Stage 3 tools: unit economics (store summary, price structure, growth potential, per-product
     margin/DRR and a calculation modal with waterfall, donut and scenarios), product cards
     (completeness, content rating, quality filters and improvement hints) and reports
@@ -259,6 +262,7 @@ colors, and Tailwind dot classes; the same colors are mirrored as CSS variables 
 - Tailwind CSS v4 via `@tailwindcss/vite`
 - ApexCharts (already bundled by TailAdmin)
 - Vite 7
+- Python 3.12 standard library (in the Sail image) for the standalone Ozon mock API container
 
 ## Getting started (Docker / Sail)
 
@@ -318,7 +322,7 @@ and environment are in place.
 - `APP_NAME=myPolka`; the mail sender defaults to `noreply@mypolka.test`.
 - `DB_HOST=mysql` (container service name, not `127.0.0.1`).
 - Ports published to the host by `docker-compose.yml`: app `80`, Vite `5173`, MySQL `3306`,
-  Redis `6379`, Mailpit `1025` and `8025`.
+  Redis `6379`, Mailpit `1025` and `8025`, mock Ozon `8090`.
 - `WWWUSER` / `WWWGROUP` can be adjusted in `.env` if your host user differs.
 - Session and cache use the `file` stores in `.env`; the default `database` stores also work after
   migrations.
@@ -328,11 +332,45 @@ and environment are in place.
 - `STORES_DEFAULT_LIMIT` is an optional fallback for the number of stores per account
   (`null`/unset means unlimited). A future subscription layer can set `users.store_limit` per
   account instead of changing the default.
+- `OZON_SELLER_API_URL` and `OZON_PERFORMANCE_API_URL` default to the local `mock-ozon` service
+  in `.env.example`. Use `https://api-seller.ozon.ru` and `https://api-performance.ozon.ru` for a
+  real Ozon account.
+
+## Ozon mock API (Stage 4 QA)
+
+`docker-compose.yml` includes a standalone `mock-ozon` service for developing the Ozon
+integration without a real seller account. It runs on the existing Sail app image (which includes
+Python 3.12) and uses its own SQLite database in the
+`mock-ozon-data` volume and its own test store with products, FBS/FBO postings, returns,
+finances, reviews and advertising campaigns.
+
+- Inside the Sail network: `http://mock-ozon:8090`
+- From the host: `http://localhost:8090`
+- Seller API credentials: `Client-Id: 1000001`, `Api-Key: mock-ozon-api-key`
+- Performance API credentials and endpoint list: [mock-ozon/README.md](mock-ozon/README.md)
+- Integration specification: [docs/ozon-integration-spec.md](docs/ozon-integration-spec.md)
+- Catalog sync: `./vendor/bin/sail artisan ozon:sync-catalog {store?}` (omit the store id to sync
+  every connected Ozon store)
+- Health check: `GET /__mock/health`
+- Reset test database: `POST /__mock/reset` or `docker compose exec mock-ozon python3 seed.py --reset`
+
+The app’s Ozon connection check (`/v1/roles` and `/v1/seller/info`) and catalog sync
+(`/v3/product/list`, `/v3/product/info/list`, `/v4/product/info/attributes`,
+`/v1/product/info/description`, `/v1/product/rating-by-sku`, category tree) use this mock when the
+Ozon base URLs point to it. The mock does not replace the real Ozon API; it models the methods
+required by the current integration specification and is intended for local development, browser
+QA and parser tests.
 
 ## Tests
 
 ```bash
 ./vendor/bin/sail artisan test
+```
+
+The mock Ozon service has its own Python test suite:
+
+```bash
+python3 -m unittest discover -s mock-ozon/tests -v
 ```
 
 The suite uses Laravel's testing environment with in-memory SQLite (as configured in `phpunit.xml`),
@@ -355,6 +393,13 @@ INN, phone, read-only email and profile-avatar upload/removal.
 ## Project structure (highlights)
 
 ```text
+mock-ozon/
+├── server.py                                 # Ozon-compatible HTTP API
+├── db.py                                     # SQLite schema, seed and test store
+├── seed.py                                   # DB initialize/reset CLI
+├── tests/test_api.py                         # Mock API smoke tests
+└── README.md                                 # Credentials, methods and reset instructions
+
 app/
 ├── Console/Commands/AppendDemoOrders.php     # demo:append-orders for existing stores
 ├── Http/Controllers/Api/OrderController.php  # async orders endpoint
@@ -375,9 +420,10 @@ app/
 ├── Http/Middleware/SetLocale.php
 ├── Http/Middleware/EnsureStoreExists.php      # redirects users without a store to onboarding
 ├── Http/Requests/                            # auth/profile, cabinet filter, and table index requests
-├── Models/                                   # User, Seller (store), Order, OrderItem
+├── Models/                                   # User, Seller (store), Product, Order, OrderItem
 ├── Services/Cabinet/                         # per-store fixtures, analytics, finance, overview, marketing and stage 3 tools
 ├── Services/Media/                           # profile-avatar storage and cleanup
+├── Services/Ozon/                            # Seller API client, connection check and catalog sync
 ├── Services/Stores/                          # active/all-stores context and per-account limit
 ├── Services/DemoDataService.php              # deterministic demo-account workspace generator
 └── Support/
@@ -389,6 +435,7 @@ app/
 config/
 ├── app.php                                   # available_locales
 ├── marketplaces.php                          # labels, brand colors, dot classes
+├── ozon.php                                  # Seller/Performance base URLs and timeouts
 ├── stores.php                                # store limit
 └── page-meta.php
 

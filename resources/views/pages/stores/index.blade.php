@@ -91,6 +91,31 @@
                             <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">
                                 {{ __('mypolka.stores.orders') }}: {{ Format::number($store->orders_count ?? 0) }}
                             </p>
+                            @if ($store->data_source === 'ozon')
+                                <div class="mt-2 flex flex-wrap items-center gap-2">
+                                    <x-ui.badge variant="light" :color="$store->connectionStatusColor()" size="sm">
+                                        {{ $store->connectionStatusLabel() }}
+                                    </x-ui.badge>
+                                    @if ($store->ozon_company_name)
+                                        <span class="truncate text-xs text-gray-500 dark:text-gray-400">
+                                            {{ $store->ozon_company_name }}
+                                        </span>
+                                    @endif
+                                </div>
+                                @if ($store->connection_status === 'error' && $store->connection_error)
+                                    <p class="mt-2 line-clamp-2 text-xs text-error-600 dark:text-error-500">
+                                        {{ $store->connection_error }}
+                                    </p>
+                                @endif
+                                <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                                    @if ($store->last_synced_at)
+                                        {{ __('mypolka.stores.syncCatalog.lastSynced') }}:
+                                        {{ Format::dateTime($store->last_synced_at) }}
+                                    @else
+                                        {{ __('mypolka.stores.syncCatalog.neverSynced') }}
+                                    @endif
+                                </p>
+                            @endif
                         </div>
                     </div>
 
@@ -112,6 +137,24 @@
                         <x-ui.button as="a" :href="route('stores.edit', $store)" variant="outline" size="xs">
                             {{ __('mypolka.stores.settings') }}
                         </x-ui.button>
+
+                        @if ($store->data_source === 'ozon')
+                            <form method="POST" action="{{ route('stores.check', $store) }}">
+                                @csrf
+                                <x-ui.button type="submit" variant="outline" size="xs">
+                                    {{ __('mypolka.stores.connection.check') }}
+                                </x-ui.button>
+                            </form>
+                        @endif
+
+                        @if ($store->data_source === 'ozon' && $store->connection_status === 'connected')
+                            <form method="POST" action="{{ route('stores.sync-catalog', $store) }}">
+                                @csrf
+                                <x-ui.button type="submit" variant="outline" size="xs">
+                                    {{ __('mypolka.stores.syncCatalog.button') }}
+                                </x-ui.button>
+                            </form>
+                        @endif
 
                         @if ($storeCount > 1)
                             <form method="POST" action="{{ route('stores.destroy', $store) }}"

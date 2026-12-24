@@ -21,9 +21,11 @@
 - Product cards
 - Reports (orders, products, finance; CSV and XLSX)
 
-## Next technical tracks
+## Stage 4 — in progress
 
-- Real Wildberries, Ozon and Yandex Market API integration
+- Ozon: connection check and current product catalog sync are implemented
+- Ozon: orders, returns, finance, advertising, reviews, price/stock snapshots and queue/scheduler remain
+- Real Wildberries and Yandex Market API integration
 - Production hardening: backups, monitoring, CI and deployment
 - Tariffs and subscriptions on top of the existing `StoreLimit` hook
 

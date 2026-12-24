@@ -18,16 +18,24 @@ class Format
         return $formatter->format($value);
     }
 
-    public static function currency(int|float $value): string
+    public static function currency(int|float|null $value): string
     {
+        if ($value === null) {
+            return '—';
+        }
+
         $formatter = new NumberFormatter(app()->getLocale(), NumberFormatter::CURRENCY);
         $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, 0);
 
         return $formatter->formatCurrency($value, 'RUB');
     }
 
-    public static function percent(int|float $value, int $decimals = 1, bool $signed = false): string
+    public static function percent(int|float|null $value, int $decimals = 1, bool $signed = false): string
     {
+        if ($value === null) {
+            return '—';
+        }
+
         $formatter = new NumberFormatter(app()->getLocale(), NumberFormatter::PERCENT);
         $formatter->setAttribute(NumberFormatter::MAX_FRACTION_DIGITS, $decimals);
         $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, $decimals);

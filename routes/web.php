@@ -86,6 +86,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/stores/{store}/edit', [StoreController::class, 'edit'])->name('stores.edit');
     Route::patch('/stores/{store}', [StoreController::class, 'update'])->name('stores.update');
     Route::delete('/stores/{store}', [StoreController::class, 'destroy'])->name('stores.destroy');
+    Route::post('/stores/{store}/check', [StoreController::class, 'checkConnection'])->name('stores.check');
+    Route::post('/stores/{store}/sync-catalog', [StoreController::class, 'syncCatalog'])->name('stores.sync-catalog');
     Route::post('/stores/activate-all', [StoreController::class, 'activateAll'])->name('stores.activate-all');
     Route::post('/stores/{store}/activate', [StoreController::class, 'activate'])->name('stores.activate');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

@@ -5,15 +5,18 @@
 
 The seller cabinet now covers stage 1 (overview, orders, products, stocks, finance), stage 2
 (advertising, prices, reviews, alerts), stage 3 (unit economics, product cards, reports) and
-account-level multi-store management. All cabinet data is deterministic per store and read-only;
-review replies and resolved alerts are demo mutations kept in the current browser session.
+account-level multi-store management. Demo-store cabinet data is deterministic per store and
+read-only; Ozon-source stores read their synced catalog from the `products` table. Review replies
+and resolved alerts are demo mutations kept in the current browser session.
 
 ## Roadmap
 
 1. **Stage 1 — closed:** overview, orders, products, stocks, finance.
 2. **Stage 2 — closed:** advertising, prices, reviews, alerts.
 3. **Stage 3 — closed:** unit economics, product cards, reports.
-4. **Next technical tracks:** real marketplace API integration, production hardening, then
+4. **In progress:** Ozon Seller API integration — connection check and current product catalog
+   sync are implemented; orders, finance, advertising, reviews, price/stock snapshots and a
+   queue/scheduler remain. Wildberries/Yandex integration, production hardening, then
    tariffs/subscriptions on top of the `StoreLimit` hook.
 
 Keep this list and the stage sections in `README.md` in sync when the roadmap changes.
@@ -22,8 +25,16 @@ The detailed checklist lives in `ROADMAP.md`.
 ## Repo Map
 
 ```text
+mock-ozon/                            # standalone Ozon-compatible mock API (Python stdlib + SQLite)
+├── server.py                         # Seller API + Performance API routes
+├── db.py                             # schema, deterministic seed, mock store
+├── seed.py                           # initialize/reset CLI
+├── tests/test_api.py                 # mock API smoke tests
+└── README.md                         # credentials, methods, reset
+
 app/
 ├── Console/Commands/AppendDemoOrders.php  # demo:append-orders for existing stores
+├── Console/Commands/SyncOzonCatalog.php  # ozon:sync-catalog
 ├── Helpers/MenuHelper.php              # sidebar items and inline SVG icons
 ├── Http/
 │   ├── Controllers/                    # page controllers (dashboard, orders, products, advertising, stocks, prices, reviews, alerts, finance, unit economics, product cards, reports, stores, profile)
@@ -31,10 +42,11 @@ app/
 │   ├── Middleware/SetLocale.php        # session/cookie locale resolution
 │   ├── Middleware/EnsureStoreExists.php # no-store workspace onboarding guard
 │   └── Requests/                       # CabinetFilterRequest base, per-table, store and review-reply requests
-├── Models/                             # User, Seller, Order, OrderItem
+├── Models/                             # User, Seller, Product, Order, OrderItem
 ├── Services/
 │   ├── Cabinet/                        # fixtures, analytics, overview, finance, advertising, prices, reviews, alerts, counters, unit economics, product cards, reports
 │   ├── Media/AvatarStore.php           # profile-avatar storage and reference-safe deletion
+│   ├── Ozon/                            # Seller API client, connection check and catalog sync
 │   ├── Stores/                         # active/all-stores context and per-account store limit
 │   ├── Orders/OrderPresenter.php       # orders table row presenter
 │   └── DemoDataService.php             # demo-account workspace generator (seeder and commands)
@@ -49,11 +61,12 @@ app/
 config/
 ├── app.php                             # available_locales = ['en', 'ru']
 ├── marketplaces.php                    # labels, brand colors and dot classes
+├── ozon.php                            # Ozon Seller/Performance base URLs and timeouts
 ├── stores.php                          # store limit configuration
 └── page-meta.php                       # route <title>/<meta description> translation keys
 
 database/
-├── migrations/                         # users, sellers (stores), orders, order_items
+├── migrations/                         # users, sellers (stores), products, orders, order_items
 └── seeders/                            # demo seller and demo orders
 
 lang/
@@ -82,6 +95,7 @@ resources/
 
 routes/web.php                          # pages, stores, auth, locale switch, seller APIs
 tests/Feature/                          # Pest feature tests for auth, APIs, pages, exports, localization and brand
+docs/ozon-integration-spec.md           # Stage 4 Ozon integration specification
 ```
 
 ## Application Routes
@@ -141,6 +155,8 @@ Store management is server-rendered rather than JSON:
 
 - `GET /stores`, `GET /stores/create`, `POST /stores`;
 - `GET /stores/{store}/edit`, `PATCH /stores/{store}`;
+- `POST /stores/{store}/check` (Ozon connection check);
+- `POST /stores/{store}/sync-catalog` (Ozon catalog snapshot);
 - `POST /stores/{store}/activate` (session store switch);
 - `POST /stores/activate-all` (aggregate all stores);
 - `DELETE /stores/{store}` (cannot remove the last store).
@@ -159,9 +175,10 @@ Store management is server-rendered rather than JSON:
 
 - One `User` (account/profile) owns many store workspaces. Store rows remain in the existing
   `sellers` table: `sellers.user_id` is no longer unique, and each seller has `store_name`,
-  `marketplace`, `api_key` and `client_id`. The `users` table owns `phone`, `inn`, profile `avatar_path`
-  and `store_limit`. The old `sellers.avatar_path` column is legacy data only: store avatars are
-  no longer editable or displayed.
+  `marketplace`, `data_source`, connection state, `api_key`, `client_id`, and optional Performance
+  credentials. The `users` table owns `phone`, `inn`, profile `avatar_path` and `store_limit`. The
+  old `sellers.avatar_path` column is legacy data only: store avatars are no longer editable or
+  displayed.
 - `User::stores()` is the canonical relationship. `User::seller()` is kept only for legacy
   compatibility and tests; do not use it to resolve the active workspace in new code.
 - `StoreRequest` requires exactly one marketplace for every created/edited store. The store form
@@ -174,9 +191,32 @@ Store management is server-rendered rather than JSON:
   `connection.api_key` / `connection.client_id`; currently Ozon is the only marketplace that
   requires a Client ID (Wildberries and Yandex Market require only an API key). The store form
   renders the required fields with Alpine (`x-model` on marketplace, disabled hidden fields) and
-  `StoreController` clears fields not required by the saved marketplace. They are stored for
-  future marketplace integration and no live API calls are made yet. `StoreController@update`
-  preserves applicable values when a PATCH omits them.
+  `StoreController` clears fields not required by the saved marketplace. The API key input is
+  password-only and is never prefilled after saving; a blank field preserves the saved key.
+  `StoreController@update` preserves applicable values when a PATCH omits them.
+- Each store has an explicit `data_source`: `demo` for seeded Demo Seller stores, `ozon` for new
+  Ozon stores, `none` for new non-Ozon stores or stores not using demo fixtures. Only `demo`
+  stores get generated catalog/accounts/warehouses/advertising fixtures; `ozon` stores read the
+  `products` table and `none` stores show empty states.
+- Ozon connection check is implemented in `App\Services\Ozon\OzonConnectionService` using
+  `OzonClient` and `POST /stores/{store}/check`. It calls `/v1/roles` and `/v1/seller/info`,
+  stores company/currency/subscription/key-expiry, and sets `connection_status` to
+  `connected`/`error`/`unchecked`. It is available only for Ozon-source stores. Seller API base
+  URL and timeout live in `config/ozon.php`; local `.env` points to `http://mock-ozon:8090`.
+- Ozon catalog sync is implemented in `App\Services\Ozon\OzonCatalogSyncService`: product list
+  pagination, info, attributes, descriptions, content rating and category tree are fetched,
+  normalized and upserted into `products`. The sync is idempotent, marks products missing from a
+  later snapshot as `is_present = false` instead of deleting them, and updates
+  `sellers.last_synced_at`. It runs synchronously from `POST /stores/{store}/sync-catalog` and
+  `ozon:sync-catalog`; a queue/schedule wrapper is still a later step. The catalog stores current
+  price/stock from product info; dedicated price/stock endpoints, snapshots, orders, finance,
+  reviews and advertising sync are still pending.
+- `products` is generic by `seller_id + marketplace + external_product_id` and stores the fields
+  the cabinet catalog needs, including content metadata and nullable `cost` (Ozon does not supply
+  cost, so the UI shows `—` rather than a fabricated number). Archived or non-present products
+  are excluded from the Ozon catalog view.
+- `App\Services\Ozon\OzonClient` is the Seller API HTTP client (Client-Id + Api-Key headers,
+  configurable base URL/timeouts). `OzonConnectionService` wraps the two connection-check calls.
 - `App\Services\Stores\StoreContext` supports single-store mode and the “All stores” selection
   (`StoreContext::ALL_STORES`, session value `all`). `StoreContext::aggregate()` builds a
   non-persisted synthetic `Seller` (negative id, aggregate store IDs) for all-stores mode;
@@ -194,12 +234,13 @@ Store management is server-rendered rather than JSON:
   plans should populate the per-account limit instead of editing controllers. `StoreController`
   checks it on every create path.
 - `StoreController` is the account-level CRUD module (`/stores`, `/stores/create`, edit/update/
-  activate/activate-all/delete). Ownership is checked with
+  check/activate/activate-all/delete). Ownership is checked with
   `abort_unless($store->user_id === $request->user()->id, 404)`; there is no implicit global
   scope. Deleting the last store is forbidden and deleting a store cascades its orders/data.
 - New accounts and stores start empty. Demo data is created only for the seeded Demo Seller
-  workspace or by the `demo:append-orders` command. If a store's marketplace changes, orders from
-  other channels remain in the database but are hidden by the store's marketplace scope.
+  workspace or by the `demo:append-orders` command; services now gate fixtures behind
+  `Seller::usesDemoData()`. If a store's marketplace changes, orders from other channels remain
+  in the database but are hidden by the store's marketplace scope.
 - `App\Services\Media\AvatarStore` owns profile avatar upload and safe deletion. Its reference
   check still includes legacy seller avatar rows so shared files cannot be removed accidentally.
 - The profile page manages account identity (`name`, `email`, `phone`, `inn`, profile avatar). Store name
@@ -263,8 +304,9 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 ### Services
 
 - `CabinetDataService` — seller accounts, warehouses, marketplace metadata, listing catalog and
-  goal target. Catalog, accounts and warehouses are scoped to the store marketplace; fixtures are
-  deterministic per seller.
+  goal target. For `demo` stores catalog/accounts/warehouses are deterministic fixtures; for
+  `ozon` stores the catalog reads present, non-archived rows from `products`. The other generated
+  fixture services must not run for non-demo stores.
 - `CabinetAnalyticsService` — comparisons, aggregates, listing sales, channel/account breakdowns,
   ABC, top products, product rows/insights, stock rows/insights.
 - `CabinetFinanceService` — seller ledger derived from orders.
@@ -277,16 +319,19 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 - `OverviewService` — builds the stage 1 overview payload.
 - `CabinetAdvertisingService` — 5 seller accounts × 3 campaign types (search, auto, banners),
   deterministic daily spend/revenue/CTR/CPC/orders, statuses, top campaigns and modal daily series.
-- `CabinetPriceService` — current catalog prices plus deterministic history sampling for the
-  selected period; change/min/max and channel donut.
-- `CabinetReviewService` — two reviews per listing with deterministic ratings, localized text,
-  authors, answers and session replies; summary and rating distribution.
+- `CabinetPriceService` — current catalog prices plus deterministic history sampling for demo
+  stores; real stores get a single current-price point until price snapshots exist.
+- `CabinetReviewService` — two reviews per listing for demo stores with deterministic ratings,
+  localized text, authors, answers and session replies; real stores have no reviews until the
+  Ozon review sync is implemented.
 - `CabinetAlertService` — alerts derived from current stock, ad DRR, unanswered reviews, price
   drops and sync errors; severities, filters, summary and session resolution. Some generated
   alerts are mock-resolved for the demo.
 - `CabinetDemoState` — session-scoped review replies and resolved alerts, keyed by seller ID.
   This is intentionally not in MySQL.
 - `CabinetCounterService` — unanswered reviews and open alerts for the current filter.
+- `OzonClient`, `OzonConnectionService` and `OzonCatalogSyncService` — Seller API transport,
+  credentials/connection check and catalog snapshot.
 - `StoreContext` — active-store resolution, all-stores mode and the synthetic aggregate store
   scope (including the `current()`/`isAll()`/`activateAll()` API).
 - `StoreLimit` — per-account store creation limit for the future subscription layer.
@@ -496,7 +541,11 @@ Important Alpine details:
 - Store coverage includes one-marketplace validation, encrypted API connection fields, the
   no-store-avatar form, All-stores aggregation/orders/overview, header marketplace option
   filtering, marketplace-specific API/Client ID fields, ownership and the last-store guard.
-  `AuthTest` covers email/phone/INN registration uniqueness, phone/email login and no-store
+  `OzonConnectionTest` covers connection success/error/missing credentials, credential secrecy,
+  Performance field encryption and source selection; `OzonCatalogSyncTest` covers catalog mapping,
+  pagination, idempotency, missing-product marking, real product API rows, sync route/command
+  access and no demo fallback; `AuthTest` covers email/phone/INN registration
+  uniqueness, phone/email login and no-store
   onboarding; `CabinetPagesTest` covers the Store settings
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
   `ProfileTest` covers read-only email, phone update and `DemoDataOrderAppendTest` covers
@@ -506,6 +555,10 @@ Important Alpine details:
 - `tests/Pest.php` has `createCabinetOrder()` and `seedMarketingCabinet()` helpers. Use
   `$this->travelTo(...)` for deterministic period/review/price tests.
 - Do not hardcode demo data into tests; build sellers/orders through the factories and helpers.
+- Ozon integration mock: the workspace-root `mock-ozon/` service runs in the `sail` network as
+  `http://mock-ozon:8090` and has its own SQLite store. Run its tests with
+  `python3 -m unittest discover -s mock-ozon/tests -v`; do not use real Ozon credentials in
+  automated tests.
 - Browser QA scripts live in the workspace-root `.preview/qa-stage2/` (outside the app) and use
   the local Playwright install from the reference project. They cover:
   - all four new pages,
@@ -572,6 +625,11 @@ Important Alpine details:
   Support item).
 - Don't make profile email editable or accept it in `ProfileUpdateRequest`; it is fixed at
   registration.
+- Don't render saved API keys or Performance secrets back into the store form. Use password
+  inputs, blank values on edit and blank-preserves-current update semantics.
+- Don't show demo fixtures for stores with `data_source` other than `demo`; add real DB-backed
+  sources for Ozon stores instead of expanding fixture fallbacks. Don't fill missing Ozon cost or
+  margin with fabricated numbers; keep them nullable and render the empty marker.
 - Don't render a second page title through `page-breadcrumb` or add another `<h1>` on a seller
   page. Keep one main heading per page.
 - Don't show Client ID for Wildberries/Yandex Market or show connection fields a marketplace

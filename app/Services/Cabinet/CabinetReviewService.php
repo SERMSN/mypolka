@@ -149,6 +149,10 @@ class CabinetReviewService
             return $this->baseReviews[$seller->id];
         }
 
+        if (! $seller->usesDemoData()) {
+            return $this->baseReviews[$seller->id] = [];
+        }
+
         $now = CarbonImmutable::now();
         $reviews = [];
 

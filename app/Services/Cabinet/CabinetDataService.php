@@ -3,6 +3,7 @@
 namespace App\Services\Cabinet;
 
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\Seller;
 use Illuminate\Support\Collection;
 
@@ -119,6 +120,10 @@ class CabinetDataService
             return $this->accounts[$seller->id];
         }
 
+        if (! $seller->usesDemoData()) {
+            return $this->accounts[$seller->id] = [];
+        }
+
         $accounts = [];
 
         foreach ($this->marketplaceKeys($seller) as $marketplace) {
@@ -147,6 +152,10 @@ class CabinetDataService
     {
         if (isset($this->warehouses[$seller->id])) {
             return $this->warehouses[$seller->id];
+        }
+
+        if (! $seller->usesDemoData()) {
+            return $this->warehouses[$seller->id] = [];
         }
 
         $warehouses = [];
@@ -187,6 +196,14 @@ class CabinetDataService
     {
         if (isset($this->catalogs[$seller->id])) {
             return $this->catalogs[$seller->id];
+        }
+
+        if ($seller->data_source === 'ozon') {
+            return $this->catalogs[$seller->id] = $this->ozonCatalog($seller);
+        }
+
+        if (! $seller->usesDemoData()) {
+            return $this->catalogs[$seller->id] = [];
         }
 
         $recentStart = now()->subDays(29)->startOfDay();
@@ -293,6 +310,86 @@ class CabinetDataService
         uasort($listings, fn (array $a, array $b): int => [$a['name'], $a['marketplace']] <=> [$b['name'], $b['marketplace']]);
 
         return $this->catalogs[$seller->id] = $listings;
+    }
+
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function ozonCatalog(Seller $seller): array
+    {
+        $products = Product::query()
+            ->where('seller_id', $seller->id)
+            ->where('marketplace', 'ozon')
+            ->where('is_present', true)
+            ->where('archived', false)
+            ->orderBy('name')
+            ->get();
+
+        if ($products->isEmpty()) {
+            return [];
+        }
+
+        $marketplace = 'ozon';
+        $marketplaceConfig = config('marketplaces.'.$marketplace);
+        $listings = [];
+
+        foreach ($products as $product) {
+            $sku = (string) ($product->sku ?: $product->offer_id ?: $product->external_product_id);
+
+            if ($sku === '') {
+                continue;
+            }
+
+            $listingId = $marketplace.':'.$sku;
+            $price = $product->price !== null ? (float) $product->price : null;
+            $cost = $product->cost !== null ? (float) $product->cost : null;
+            $margin = $price !== null && $price > 0 && $cost !== null
+                ? round(($price - $cost) / $price * 100, 1)
+                : null;
+            $category = $product->type_name ?: ($product->category_name ?: '—');
+            $categoryKey = $product->category_id ? 'ozon-'.$product->category_id : 'ozon-other';
+
+            $listings[$listingId] = [
+                'id' => $listingId,
+                'sku' => $sku,
+                'name' => $product->name,
+                'initials' => $this->initials((string) $product->name),
+                'category_key' => $categoryKey,
+                'category' => $category,
+                'marketplace' => $marketplace,
+                'marketplace_label' => __($marketplaceConfig['label']),
+                'short_label' => __($marketplaceConfig['short_label'] ?? $marketplaceConfig['label']),
+                'dot_class' => $marketplaceConfig['dot_class'],
+                'color' => $marketplaceConfig['color'],
+                'account_id' => $seller->id,
+                'account_name' => $seller->store_name,
+                'warehouse_id' => null,
+                'warehouse_name' => '',
+                'price' => $price,
+                'cost' => $cost,
+                'margin' => $margin,
+                'available' => (int) $product->stock_available,
+                'in_transit' => (int) $product->in_transit,
+                'has_photo' => (bool) $product->has_photo,
+                'brand' => $product->brand,
+                'photo_count' => (int) $product->photo_count,
+                'video_count' => (int) $product->video_count,
+                'description_length' => (int) $product->description_length,
+                'characteristics_count' => (int) $product->characteristics_count,
+                'has_seo_title' => (bool) $product->has_seo_title,
+                'has_seo_description' => (bool) $product->has_seo_description,
+                'has_barcode' => (bool) $product->has_barcode,
+                'marketplace_score' => $product->content_rating !== null
+                    ? (int) round((float) $product->content_rating)
+                    : 0,
+                'status' => $product->status === 'active' ? 'active' : 'out_of_stock',
+            ];
+        }
+
+        uasort($listings, fn (array $a, array $b): int => $a['name'] <=> $b['name']);
+
+        return $listings;
     }
 
     public function goalTarget(Seller $seller): int
