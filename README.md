@@ -25,7 +25,8 @@ primitives, dark/light theme store, and chart setup.
     signal list, channel, advertising and stock widgets, a monthly goal, ABC analysis, a change
     feed, top products, revenue structure and store accounts. Loading states use skeletons.
   - KPI and summary blocks across the cabinet use the same compact dashboard-style cards with
-    icon tiles, label/value/hint hierarchy and skeletons.
+    icon tiles, label/value/hint hierarchy and skeletons. KPI cards fill a full-width row
+    (4 across; 6 for Products), and channel/quality donut blocks sit below as horizontal cards.
   - Products, stocks and finance pages: each combines an async insights summary (cards + donut)
     with a filterable, sortable and paginated table backed by dedicated JSON endpoints. Local
     filters, search, URL state and skeletons are supported, and the selected local filters are
@@ -55,7 +56,9 @@ primitives, dark/light theme store, and chart setup.
     (orders, products and finance downloads as CSV or XLSX).
   - Changing the shared header filter refreshes every dependent widget and table asynchronously
     through the cabinet JSON APIs without a full page reload.
-- **Orders section** at `/orders` with an async table backed by `GET /api/orders`: all sorting,
+- **Orders section** at `/orders` with four KPI cards (Orders, Revenue, Average order,
+  Cancelled / returned) backed by `GET /api/orders/insights`, and an async table backed by
+  `GET /api/orders`: all sorting,
   status filter, search by order/customer/product, pagination, active-filter chips, skeletons,
   error + retry state, URL state via `history.pushState`, and a footer page-size selector
   (`10`, `30`, `50`, `100`, `500`) matching the other cabinet tables. Marketplace and period come
@@ -103,7 +106,7 @@ See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 | `/forgot-password` | Guest | Request a password reset link |
 | `/reset-password/{token}` | Guest | Choose a new password |
 | `/dashboard` | Auth | Async seller overview with KPI cards, chart, attention signals and widget board |
-| `/orders` | Auth | Full orders section: search, sort, status filter, pagination and page-size |
+| `/orders` | Auth | Full orders section: KPI cards, search, sort, status filter, pagination and page-size |
 | `/products` | Auth | Async product catalog: summaries, channel donut, filters, sorting and pagination |
 | `/advertising` | Auth | Campaign spend, revenue, DRR, top campaigns, filters and campaign-detail modal |
 | `/stocks` | Auth | Async stock page: stock summaries, channel donut, warehouse filter and table |
@@ -143,6 +146,7 @@ See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 | `/api/cabinet/product-cards/insights` | Auth (JSON) | Product card summary and quality donut; `marketplace`, `period` |
 | `/api/cabinet/product-cards/{listing}` | Auth (JSON) | Card checklist, hints and content metadata; `marketplace` |
 | `/api/cabinet/reports/insights` | Auth (JSON) | Report counts and last-export timestamps; `marketplace`, `period` |
+| `/api/orders/insights` | Auth (JSON) | Orders KPI cards: orders, revenue, average order and cancelled/returned; `marketplace`, `period` |
 | `/api/orders` | Auth (JSON) | Seller orders: `search`, `sort`, `dir`, `page`, `per_page`, `status`, `marketplace`, `period` |
 | `/reports/export` | Auth | Download a report: `type`, `format`, `marketplace`, `period` |
 | `/locale/{locale}` | Guest/Auth | Switch UI language (`en` or `ru`) |
@@ -409,7 +413,7 @@ sorting, pagination, validation, stock summary math, finance ledger consistency,
 refunds, demo reply/resolve mutations and localization), the stage 3 tools (unit-economics
 summary/rows/detail, product-card quality filters and review data, report insights, CSV headers
 and a readable XLSX worksheet), the period resolver, the orders
-page/API (search, page sizes, sorting, filters and tenant isolation), multi-store accounts
+page/API (search, page sizes, sorting, filters, KPI cards and tenant isolation), multi-store accounts
 (store CRUD, one-marketplace validation, All stores aggregation, store limits, API connection
 fields and marketplace-specific field visibility, active-store scoping and ownership), demo
 order appending, one-heading page rendering, localization (session/cookie switching and Russian
@@ -453,6 +457,7 @@ app/
 ├── Services/Media/                           # profile-avatar storage and cleanup
 ├── Services/Ozon/                            # clients, connection check, catalog/price/stock sync, dispatcher/runner/scheduler
 ├── Services/Sync/SyncRecorder.php            # sync progress, errors and status persistence
+├── Services/Orders/                          # orders table presenter and KPI summary
 ├── Services/Stores/                          # active/all-stores context and per-account limit
 ├── Services/DemoDataService.php              # deterministic demo-account workspace generator
 └── Support/

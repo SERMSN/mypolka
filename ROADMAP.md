@@ -3,7 +3,7 @@
 ## Stage 1 — closed
 
 - Overview and dashboard widgets
-- Orders
+- Orders (table and KPI cards)
 - Products
 - Stocks
 - Finance

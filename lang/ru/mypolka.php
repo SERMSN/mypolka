@@ -45,6 +45,18 @@ return [
             'wildberries' => 'WB · Коледино',
             'yandex_market' => 'Яндекс Маркет · Подольск',
         ],
+        'orders' => [
+            'cards' => [
+                'orders' => 'Заказы',
+                'orders_hint' => 'все статусы за выбранный период',
+                'revenue' => 'Выручка',
+                'revenue_hint' => 'в обработке, отправленные и доставленные',
+                'average' => 'Средний чек',
+                'average_hint' => 'на учтённый заказ',
+                'cancelled_returned' => 'Отмены и возвраты',
+                'cancelled_returned_hint' => ':percent от заказов',
+            ],
+        ],
         'products' => [
             'title' => 'Товары',
             'subtitle' => 'Каталог, цены, остатки и продажи по маркетплейсам.',

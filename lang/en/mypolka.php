@@ -60,6 +60,18 @@ return [
             'wildberries' => 'WB · Koledino',
             'yandex_market' => 'Yandex Market · Podolsk',
         ],
+        'orders' => [
+            'cards' => [
+                'orders' => 'Orders',
+                'orders_hint' => 'all statuses for the selected period',
+                'revenue' => 'Revenue',
+                'revenue_hint' => 'processing, shipped and delivered',
+                'average' => 'Average order',
+                'average_hint' => 'per billable order',
+                'cancelled_returned' => 'Cancelled / returned',
+                'cancelled_returned_hint' => ':percent of orders',
+            ],
+        ],
         'products' => [
             'title' => 'Products',
             'subtitle' => 'Catalog, prices, stock and sales across marketplaces.',

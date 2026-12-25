@@ -41,6 +41,107 @@ test('guests cannot access the orders API', function () {
     $this->getJson('/api/orders')->assertUnauthorized();
 });
 
+test('guests cannot access the orders insights API', function () {
+    $this->getJson('/api/orders/insights')->assertUnauthorized();
+});
+
+test('the orders insights API returns four KPI cards scoped by period and marketplace', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-06-15 14:30:00', 'UTC'));
+
+    $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Orders Insights Store']);
+
+    makeApiTestOrder($user, [
+        'order_number' => 'OI-1',
+        'status' => 'delivered',
+        'total' => 1000,
+        'ordered_at' => '2026-06-10',
+        'marketplace' => 'ozon',
+    ]);
+    makeApiTestOrder($user, [
+        'order_number' => 'OI-2',
+        'status' => 'processing',
+        'total' => 2000,
+        'ordered_at' => '2026-06-11',
+        'marketplace' => 'ozon',
+    ]);
+    makeApiTestOrder($user, [
+        'order_number' => 'OI-3',
+        'status' => 'cancelled',
+        'total' => 500,
+        'ordered_at' => '2026-06-12',
+        'marketplace' => 'ozon',
+    ]);
+    makeApiTestOrder($user, [
+        'order_number' => 'OI-4',
+        'status' => 'returned',
+        'total' => 300,
+        'ordered_at' => '2026-06-13',
+        'marketplace' => 'wildberries',
+    ]);
+    makeApiTestOrder($user, [
+        'order_number' => 'OI-5',
+        'status' => 'delivered',
+        'total' => 400,
+        'ordered_at' => '2026-05-01',
+        'marketplace' => 'ozon',
+    ]);
+
+    $other = User::factory()->create();
+    makeApiTestOrder($other, [
+        'order_number' => 'OTHER-OI',
+        'status' => 'delivered',
+        'total' => 9999,
+        'ordered_at' => '2026-06-12',
+    ]);
+
+    $response = $this->actingAs($user)
+        ->getJson('/api/orders/insights?period=month')
+        ->assertOk()
+        ->assertJsonCount(4, 'data.cards')
+        ->assertJsonPath('data.cards.0.key', 'orders')
+        ->assertJsonPath('data.cards.0.icon', 'box')
+        ->assertJsonPath('data.cards.0.label', 'Orders')
+        ->assertJsonPath('data.cards.0.value', Format::number(4))
+        ->assertJsonPath('data.cards.0.hint', 'all statuses for the selected period')
+        ->assertJsonPath('data.cards.1.key', 'revenue')
+        ->assertJsonPath('data.cards.1.icon', 'wallet')
+        ->assertJsonPath('data.cards.1.label', 'Revenue')
+        ->assertJsonPath('data.cards.1.value', Format::currency(3000))
+        ->assertJsonPath('data.cards.2.key', 'average')
+        ->assertJsonPath('data.cards.2.icon', 'target')
+        ->assertJsonPath('data.cards.2.value', Format::currency(1500))
+        ->assertJsonPath('data.cards.3.key', 'cancelled_returned')
+        ->assertJsonPath('data.cards.3.icon', 'alert-triangle')
+        ->assertJsonPath('data.cards.3.label', 'Cancelled / returned')
+        ->assertJsonPath('data.cards.3.value', Format::number(2))
+        ->assertJsonPath('data.cards.3.tone', 'red')
+        ->assertJsonPath('data.cards.3.hint', __('mypolka.cabinet.orders.cards.cancelled_returned_hint', [
+            'percent' => Format::percent(50.0),
+        ]))
+        ->assertJsonPath('state.period', 'month')
+        ->assertJsonPath('state.marketplace', null);
+
+    expect($response->json('data.totals.orders'))->toBe(4)
+        ->and($response->json('data.totals.billable_orders'))->toBe(2)
+        ->and($response->json('data.totals.revenue'))->toEqual(3000)
+        ->and($response->json('data.totals.average'))->toEqual(1500)
+        ->and($response->json('data.totals.cancelled_returned'))->toBe(2)
+        ->and($response->json('data.totals.cancelled_returned_share'))->toEqual(50.0);
+
+    $ozon = $this->actingAs($user)
+        ->getJson('/api/orders/insights?period=month&marketplace=ozon')
+        ->assertOk()
+        ->assertJsonPath('data.cards.0.value', Format::number(3))
+        ->assertJsonPath('data.cards.1.value', Format::currency(3000))
+        ->assertJsonPath('data.cards.2.value', Format::currency(1500))
+        ->assertJsonPath('data.cards.3.value', Format::number(1))
+        ->assertJsonPath('data.cards.3.tone', 'red')
+        ->assertJsonPath('state.marketplace', 'ozon');
+
+    expect($ozon->json('data.totals.cancelled_returned_share'))->toEqual(33.3);
+});
+
 test('the orders API returns only the current seller orders with default sorting and pagination', function () {
     $user = User::factory()->create();
     $user->seller()->create(['store_name' => 'Mine Store']);

@@ -12,5 +12,9 @@
         </p>
     </div>
 
-    <x-main.dashboard.seller.orders-table :show-heading="false" />
+    <div class="space-y-6">
+        <x-cabinet.orders-summary />
+
+        <x-main.dashboard.seller.orders-table :show-heading="false" />
+    </div>
 @endsection

@@ -52,7 +52,7 @@ app/
 │   ├── Ozon/                            # Seller/Performance clients, connection checks, catalog/price/stock sync, dispatcher/runner/scheduler
 │   ├── Sync/SyncRecorder.php            # sync progress, error and status persistence
 │   ├── Stores/                         # active/all-stores context and per-account store limit
-│   ├── Orders/OrderPresenter.php       # orders table row presenter
+│   ├── Orders/                         # orders table row presenter and KPI summary
 │   └── DemoDataService.php             # demo-account workspace generator (seeder and commands)
 ├── Support/
 │   ├── Cabinet/                        # CabinetPeriod, CabinetTable, Sparkline, CardCheck/CardQualityStatus/ReportType enums
@@ -109,8 +109,8 @@ docs/ozon-integration-spec.md           # Stage 4 Ozon integration specification
 - `/` — landing page (guests and authenticated users).
 - `/login`, `/register`, `/forgot-password`, `/reset-password/{token}` — auth flow.
 - `/dashboard` — async seller overview: KPI cards, chart, attention signals and widget board.
-- `/orders` — full orders section with search, status filter, sorting, pagination and a
-  footer page-size selector matching the other cabinet tables.
+- `/orders` — full orders section with four KPI cards, search, status filter, sorting, pagination
+  and a footer page-size selector matching the other cabinet tables.
 - `/products` — product catalog with store, units and revenue columns, plus local filters.
 - `/advertising` — campaign summary, top campaigns and campaign table.
 - `/stocks` — stock summary, warehouse filter and table.
@@ -145,6 +145,7 @@ the synthetic all-stores scope when “All stores” is selected.
 | `GET /api/cabinet/product-cards`, `/product-cards/insights` | Product-card quality table and summary; detail: `GET /product-cards/{listing}` |
 | `GET /api/cabinet/reports/insights` | Report counts and last-export timestamps |
 | `GET /api/cabinet/counters` | Open alerts and unanswered reviews for the current filter |
+| `GET /api/orders/insights` | Order KPI cards for the selected period and marketplace |
 | `GET /api/orders` | Orders table |
 
 Page titles/descriptions are keyed in `config/page-meta.php` and rendered through
@@ -361,6 +362,9 @@ fields to a query builder; sortable fields are explicit closures in the API cont
   distribution, table rows and per-card detail. Quality fields live in `CabinetDataService::catalog()`.
 - `CabinetReportService` — report counts, CSV/XLSX export rows for orders, products and finance,
   and last-export timestamps in the cache.
+- `OrderSummaryService` — builds the four Orders KPI cards for the period/marketplace scope:
+  all-status order count, billable revenue, average billable order and cancelled/returned count
+  with its share of orders.
 - `OverviewService` — builds the stage 1 overview payload.
 - `CabinetAdvertisingService` — 5 seller accounts × 3 campaign types (search, auto, banners),
   deterministic daily spend/revenue/CTR/CPC/orders, statuses, top campaigns and modal daily series.
@@ -434,18 +438,24 @@ follow the same deterministic-fixture approach unless the user asks for persiste
 - `resources/js/components/cabinet-table.js` — generic Alpine table state, `AbortController`,
   URL sync, local filters, `popstate`, and `cabinet-filter-changed` handling.
 - `resources/views/components/cabinet/insights.blade.php` + `cabinet-insights.js` — generic
-  summary cards + donut (used by products, stocks, finance and prices).
+  full-width KPI row (4 cards; 6 for Products) with a horizontal channel/quality donut card below
+  (used by products, stocks, finance, prices and product cards).
 - `resources/views/components/cabinet/summary-cards.blade.php` — generic cards used by the
-  page-specific advertising, reviews and alerts summaries.
+  page-specific advertising, reviews, alerts and orders summaries.
+- `resources/views/components/cabinet/orders-summary.blade.php` — Orders KPI cards backed by
+  `/api/orders/insights`.
 - `cabinetSummary` (`resources/js/components/cabinet-summary.js`) — async cards/custom summary
   data; used by `advertising-summary`, `reviews-summary`, `alerts-summary`,
-  `unit-economics-summary` and `reports-summary`.
+  `orders-summary`, `unit-economics-summary` and `reports-summary`.
 - KPI/summary cards use `x-cabinet.kpi-card`, `x-cabinet.kpi-icon` and
   `x-cabinet.kpi-skeleton` in the dashboard style: compact `p-4` cards, `size-9` icon tiles,
   label/value/hint hierarchy. Card payloads include an `icon` name; the icon registry lives in
   `resources/views/components/cabinet/kpi-icon.blade.php` and new SVG icons live in
   `resources/views/components/svg`. `summary-cards`, `insights` and
   `unit-economics-summary` all use the shared card; keep new KPI cards narrow and icon-enabled.
+  Keep the insights KPI cards and donut in separate rows: the donut sits below as a full-width
+  horizontal card (donut left, legend right) so the KPI row does not leave dead space on wide
+  screens.
 - `x-cabinet.sort-th` — sortable table header.
 - Detail modals use `x-ui.dialog` and server-rendered SVG paths from `App\Support\Cabinet\Sparkline`:
   - `advertising-detail-dialog`
@@ -486,9 +496,11 @@ Important Alpine details:
 
 - `/dashboard` is the async overview (stage 1), not the old recent-orders page. Its attention
   widget currently derives stock signals from `CabinetAnalyticsService::stockRows`.
-- `/orders` is the separate full orders table backed by `/api/orders`; it does not render on
-  the overview. Keep `OrderIndexRequest`, `Api\OrderController`, `orders-table.js` and
-  `components/main/dashboard/seller/orders-table.blade.php` in sync when changing orders.
+- `/orders` is the separate full orders page: four KPI cards from `/api/orders/insights` above
+  the async table backed by `/api/orders`; it does not render on the overview. Keep
+  `OrderSummaryService`, `OrderIndexRequest`, `Api\OrderController`, `orders-summary.blade.php`,
+  `orders-table.js` and `components/main/dashboard/seller/orders-table.blade.php` in sync when
+  changing orders.
 - Orders sort/filter whitelists live in `OrderIndexRequest` and `Api\OrderController`; page-size
   constants live on `Order`. Do not duplicate whitelists in JS or Blade.
 - Orders search covers order number, customer name, product name and SKU. The orders table
@@ -592,7 +604,7 @@ Important Alpine details:
   - account/stores: `StoreManagementTest`, `ProfileTest`;
   - pages/localization: `CabinetPagesTest`, `LocalizationTest`, `DashboardTest`;
   - demo data generation: `DemoDataOrderAppendTest`;
-  - orders/auth/brand/landing.
+  - orders (table + KPI cards)/auth/brand/landing.
 - Store coverage includes one-marketplace validation, encrypted API connection fields, the
   no-store-avatar form, All-stores aggregation/orders/overview, header marketplace option
   filtering, marketplace-specific API/Client ID fields, ownership and the last-store guard.
@@ -608,6 +620,8 @@ Important Alpine details:
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
   `ProfileTest` covers read-only email, phone update and `DemoDataOrderAppendTest` covers
   appending orders.
+  `OrderApiTest`/`OrdersPageTest` cover the order table filters, sorting and pagination plus the
+  four Orders KPI cards and their period/marketplace scope.
   Stage 3 tests cover unit-economics summary/rows/detail, card quality filters and modal data,
   report insights, last-export cache, CSV BOM/headers and a readable XLSX worksheet.
 - `tests/Pest.php` has `createCabinetOrder()` and `seedMarketingCabinet()` helpers. Use
@@ -642,7 +656,8 @@ Important Alpine details:
   phone login, removed dashboard demo badge/button, left-aligned breadcrumbs, compact attention
   heading, profile phone and the new registration fields.
 - KPI design QA is in the workspace-root `.preview/qa-kpi/screenshot.mjs`. It uses Chromium
-  headless to capture unit-economics, prices and stocks screenshots for the demo account.
+  headless to capture orders, products, prices, stocks, finance and product-cards screenshots for
+  the demo account.
 - After changing JS/Blade assets run `npm run build` (or ensure the Vite watcher is running) and
   re-check the GUI at `http://localhost`.
 - Keep `resources/views/layouts/app.blade.php`'s inline `Alpine.store('cabinetFilter')` block and
@@ -696,6 +711,8 @@ Important Alpine details:
   current per-warehouse snapshots and keep the warehouse filter in sync.
 - Don't render KPI/summary cards without the shared `x-cabinet.kpi-card`/icon metadata; keep the
   dashboard-style compact cards.
+- Don't place the insights donut beside the KPI cards; keep it below as a full-width horizontal
+  card so the KPI row does not leave dead space.
 - Don't run an Ozon sync synchronously inside a user HTTP request; create a `sync_runs` row and
   dispatch `RunOzonSync`. Don't allow more than one active sync run for a store.
 - Don't conflate Seller and Performance connection state; keep `connection_status` and

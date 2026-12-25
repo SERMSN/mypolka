@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CabinetFilterRequest;
 use App\Http\Requests\OrderIndexRequest;
 use App\Models\Order;
 use App\Services\Orders\OrderPresenter;
+use App\Services\Orders\OrderSummaryService;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Format;
 use Illuminate\Http\JsonResponse;
@@ -19,6 +21,22 @@ class OrderController extends Controller
         'total' => 'total',
         'status' => 'status',
     ];
+
+    public function insights(CabinetFilterRequest $request, OrderSummaryService $summary): JsonResponse
+    {
+        $seller = $request->user()->ensureSeller();
+        $period = $request->period();
+        $marketplace = $request->marketplace();
+
+        return response()->json([
+            'data' => $summary->insights($seller, $period, $marketplace),
+            'meta' => $request->filterMeta(),
+            'state' => [
+                'period' => $period->value,
+                'marketplace' => $marketplace,
+            ],
+        ]);
+    }
 
     public function index(OrderIndexRequest $request, OrderPresenter $presenter): JsonResponse
     {
