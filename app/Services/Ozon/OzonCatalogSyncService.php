@@ -4,6 +4,7 @@ namespace App\Services\Ozon;
 
 use App\Models\Product;
 use App\Models\Seller;
+use App\Services\Sync\SyncRecorder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +22,7 @@ class OzonCatalogSyncService
     /**
      * @return array{products: int, synced_at: string}
      */
-    public function sync(Seller $store): array
+    public function sync(Seller $store, ?SyncRecorder $recorder = null): array
     {
         if ($store->marketplace !== 'ozon' || $store->data_source !== 'ozon') {
             throw new OzonApiException(0, __('mypolka.stores.syncCatalog.unsupported'));
@@ -31,8 +32,8 @@ class OzonCatalogSyncService
             throw new OzonApiException(0, __('mypolka.stores.connection.missingCredentials'));
         }
 
-        $client = new OzonClient($store);
-        $listItems = $this->listProducts($client);
+        $client = new OzonClient($store, null, $recorder);
+        $listItems = $this->listProducts($client, $recorder);
         $productIds = array_values(array_map(
             static fn (array $item): string => (string) ($item['product_id'] ?? ''),
             array_filter($listItems, static fn (array $item): bool => filled($item['product_id'] ?? null)),
@@ -111,7 +112,7 @@ class OzonCatalogSyncService
     /**
      * @return list<array<string, mixed>>
      */
-    private function listProducts(OzonClient $client): array
+    private function listProducts(OzonClient $client, ?SyncRecorder $recorder = null): array
     {
         $items = [];
         $lastId = null;
@@ -133,6 +134,8 @@ class OzonCatalogSyncService
                     $items[$productId] = $item;
                 }
             }
+
+            $recorder?->progress($lastId, count($items));
 
             $pages++;
         } while ($lastId !== '' && $lastId !== $previousLastId && $pageItems !== [] && $pages < 1000);
@@ -474,6 +477,7 @@ class OzonCatalogSyncService
 
     /**
      * @template T
+     *
      * @param  callable(): T  $callback
      * @param  T  $default
      * @return T

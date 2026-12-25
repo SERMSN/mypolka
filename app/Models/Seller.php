@@ -2,11 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Seller extends Model
 {
@@ -29,6 +30,9 @@ class Seller extends Model
         'client_id',
         'performance_client_id',
         'performance_client_secret',
+        'performance_connection_status',
+        'performance_connection_error',
+        'performance_checked_at',
     ];
 
     protected $hidden = [
@@ -52,6 +56,16 @@ class Seller extends Model
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);
+    }
+
+    public function syncRuns(): HasMany
+    {
+        return $this->hasMany(SyncRun::class);
+    }
+
+    public function latestSyncRun(): HasOne
+    {
+        return $this->hasOne(SyncRun::class)->latestOfMany('id');
     }
 
     /**
@@ -98,6 +112,7 @@ class Seller extends Model
             'connection_checked_at' => 'datetime',
             'api_key_expires_at' => 'datetime',
             'last_synced_at' => 'datetime',
+            'performance_checked_at' => 'datetime',
         ];
     }
 
@@ -116,6 +131,11 @@ class Seller extends Model
         return filled($this->getRawOriginal('performance_client_secret'));
     }
 
+    public function hasPerformanceCredentials(): bool
+    {
+        return filled($this->performance_client_id) && $this->hasPerformanceClientSecret();
+    }
+
     public function connectionStatusLabel(): string
     {
         $status = $this->connection_status ?: 'unchecked';
@@ -126,6 +146,30 @@ class Seller extends Model
     public function connectionStatusColor(): string
     {
         return match ($this->connection_status) {
+            'connected' => 'success',
+            'error' => 'error',
+            default => 'gray',
+        };
+    }
+
+    public function performanceConnectionStatusLabel(): string
+    {
+        if (! $this->hasPerformanceCredentials()) {
+            return __('mypolka.stores.performance.notConfigured');
+        }
+
+        $status = $this->performance_connection_status ?: 'unchecked';
+
+        return __('mypolka.stores.performance.statuses.'.$status);
+    }
+
+    public function performanceConnectionStatusColor(): string
+    {
+        if (! $this->hasPerformanceCredentials()) {
+            return 'gray';
+        }
+
+        return match ($this->performance_connection_status) {
             'connected' => 'success',
             'error' => 'error',
             default => 'gray',

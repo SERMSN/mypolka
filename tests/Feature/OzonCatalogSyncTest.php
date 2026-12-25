@@ -1,11 +1,18 @@
 <?php
 
+use App\Jobs\RunOzonSync;
 use App\Models\Product;
+use App\Models\SyncError;
+use App\Models\SyncRun;
 use App\Models\User;
 use App\Services\Ozon\OzonApiException;
 use App\Services\Ozon\OzonCatalogSyncService;
+use App\Services\Ozon\OzonRequestLimiter;
+use App\Services\Ozon\OzonSyncDispatcher;
+use App\Services\Ozon\OzonSyncRunner;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 function catalogProduct(array $overrides = []): array
 {
@@ -48,9 +55,9 @@ function catalogProduct(array $overrides = []): array
     return $product;
 }
 
-function fakeOzonCatalogProducts(array|Closure $products, bool $paginate = false): void
+function fakeOzonCatalogProducts(array|Closure $products, bool $paginate = false, bool $descriptionFails = false): void
 {
-    Http::fake(function (Request $request) use ($products, $paginate) {
+    Http::fake(function (Request $request) use ($products, $paginate, $descriptionFails) {
         $currentProducts = $products instanceof Closure ? $products() : $products;
         $listItems = array_map(static fn (array $product): array => [
             'product_id' => (int) $product['product_id'],
@@ -163,6 +170,10 @@ function fakeOzonCatalogProducts(array|Closure $products, bool $paginate = false
         }
 
         if ($path === '/v1/product/info/description') {
+            if ($descriptionFails) {
+                return Http::response(['message' => 'Description unavailable'], 500);
+            }
+
             $productId = (string) ($request->data()['product_id'] ?? '');
             $offerId = (string) ($request->data()['offer_id'] ?? '');
             $product = collect($currentProducts)->first(
@@ -362,18 +373,25 @@ test('the store sync route requires a connected Ozon store and ownership', funct
         ->assertNotFound();
 });
 
-test('the store sync route syncs a connected Ozon store and reports the count', function () {
-    fakeOzonCatalogProducts([catalogProduct()]);
+test('the store sync route queues a catalog sync instead of syncing in the request', function () {
+    Queue::fake();
     $user = User::factory()->create();
     $store = connectedCatalogStore($user);
 
     $this->actingAs($user)
         ->post(route('stores.sync-catalog', $store))
         ->assertRedirect(route('stores.index'))
-        ->assertSessionHas('status', __('mypolka.stores.syncCatalog.success', ['count' => 1]));
+        ->assertSessionHas('status', __('mypolka.stores.syncCatalog.queued'));
 
-    expect(Product::count())->toBe(1)
-        ->and($store->fresh()->last_synced_at)->not->toBeNull();
+    $run = SyncRun::query()->where('seller_id', $store->id)->first();
+
+    expect(Product::count())->toBe(0)
+        ->and($run)->not->toBeNull()
+        ->and($run->status)->toBe(SyncRun::STATUS_QUEUED)
+        ->and($run->type)->toBe('catalog')
+        ->and($run->mode)->toBe('manual');
+
+    Queue::assertPushed(RunOzonSync::class, fn (RunOzonSync $job): bool => $job->syncRunId === $run->id);
 });
 
 test('catalog sync rejects stores without Ozon credentials', function () {
@@ -384,15 +402,19 @@ test('catalog sync rejects stores without Ozon credentials', function () {
         ->toThrow(OzonApiException::class);
 });
 
-test('the artisan command syncs a connected Ozon store', function () {
-    fakeOzonCatalogProducts([catalogProduct()]);
+test('the artisan command queues a catalog sync', function () {
+    Queue::fake();
     $user = User::factory()->create();
     $store = connectedCatalogStore($user);
 
     $this->artisan('ozon:sync-catalog', ['store' => (string) $store->id])
         ->assertSuccessful();
 
-    expect(Product::count())->toBe(1);
+    expect(Product::count())->toBe(0)
+        ->and(SyncRun::query()->where('seller_id', $store->id)->where('status', SyncRun::STATUS_QUEUED)->exists())
+        ->toBeTrue();
+
+    Queue::assertPushed(RunOzonSync::class);
 });
 
 test('an Ozon source store stays empty without demo catalog or reviews before sync', function () {
@@ -410,4 +432,182 @@ test('an Ozon source store stays empty without demo catalog or reviews before sy
         ->assertJsonCount(0, 'data');
 
     expect(Product::count())->toBe(0);
+});
+
+test('a queued catalog sync job runs and records the sync result', function () {
+    Queue::fake();
+    fakeOzonCatalogProducts([catalogProduct()]);
+    $user = User::factory()->create();
+    $store = connectedCatalogStore($user);
+
+    $run = app(OzonSyncDispatcher::class)->dispatch($store, 'catalog', 'manual');
+
+    expect($run)->not->toBeNull();
+
+    (new RunOzonSync($run->id))->handle(app(OzonSyncRunner::class));
+
+    $run->refresh();
+
+    expect(Product::count())->toBe(1)
+        ->and($run->status)->toBe(SyncRun::STATUS_SUCCESS)
+        ->and($run->records)->toBe(1)
+        ->and($run->started_at)->not->toBeNull()
+        ->and($run->finished_at)->not->toBeNull()
+        ->and($run->error)->toBeNull()
+        ->and($store->fresh()->last_synced_at)->not->toBeNull();
+});
+
+test('a swallowed method error marks the catalog sync as partial', function () {
+    Queue::fake();
+    fakeOzonCatalogProducts([catalogProduct()], descriptionFails: true);
+    $user = User::factory()->create();
+    $store = connectedCatalogStore($user);
+    $run = app(OzonSyncDispatcher::class)->dispatch($store, 'catalog', 'manual');
+
+    (new RunOzonSync($run->id))->handle(app(OzonSyncRunner::class));
+
+    $run->refresh();
+
+    expect($run->status)->toBe(SyncRun::STATUS_PARTIAL)
+        ->and(Product::count())->toBe(1)
+        ->and($run->error)->toContain('Description unavailable')
+        ->and(SyncError::query()
+            ->where('sync_run_id', $run->id)
+            ->where('method', '/v1/product/info/description')
+            ->where('code', '500')
+            ->exists())->toBeTrue();
+});
+
+test('a retryable catalog sync failure releases the job and records the error', function () {
+    Queue::fake();
+    Http::fake([
+        '*/v3/product/list' => Http::response(['message' => 'Server error'], 500),
+    ]);
+    $user = User::factory()->create();
+    $store = connectedCatalogStore($user);
+    $run = app(OzonSyncDispatcher::class)->dispatch($store, 'catalog', 'manual');
+
+    $job = (new RunOzonSync($run->id))->withFakeQueueInteractions();
+    $job->handle(app(OzonSyncRunner::class));
+
+    $run->refresh();
+
+    expect($job->job->releaseDelay)->toBeGreaterThan(0)
+        ->and($run->status)->toBe(SyncRun::STATUS_RUNNING)
+        ->and($run->error)->toContain('Server error')
+        ->and(SyncError::query()
+            ->where('sync_run_id', $run->id)
+            ->where('method', '/v3/product/list')
+            ->where('code', '500')
+            ->exists())->toBeTrue()
+        ->and(Product::count())->toBe(0);
+});
+
+test('a non-retryable catalog sync failure marks the run as failed', function () {
+    Queue::fake();
+    Http::fake([
+        '*/v3/product/list' => Http::response(['message' => 'Bad request'], 400),
+    ]);
+    $user = User::factory()->create();
+    $store = connectedCatalogStore($user);
+    $run = app(OzonSyncDispatcher::class)->dispatch($store, 'catalog', 'manual');
+
+    $job = (new RunOzonSync($run->id))->withFakeQueueInteractions();
+    $job->handle(app(OzonSyncRunner::class));
+
+    $run->refresh();
+
+    expect($job->job->failedWith)->toBeInstanceOf(OzonApiException::class)
+        ->and($run->status)->toBe(SyncRun::STATUS_FAILED)
+        ->and($run->finished_at)->not->toBeNull()
+        ->and($run->error)->toContain('Bad request');
+});
+
+test('a 429 retry-after from Ozon delays the queued retry', function () {
+    Queue::fake();
+    Http::fake([
+        '*/v3/product/list' => Http::response(['message' => 'Rate limited'], 429, ['Retry-After' => '7']),
+    ]);
+    $user = User::factory()->create();
+    $store = connectedCatalogStore($user);
+    $run = app(OzonSyncDispatcher::class)->dispatch($store, 'catalog', 'manual');
+
+    $job = (new RunOzonSync($run->id))->withFakeQueueInteractions();
+    $job->handle(app(OzonSyncRunner::class));
+
+    expect($job->job->releaseDelay)->toBe(7);
+});
+
+test('a store can have only one active sync run', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $store = connectedCatalogStore($user);
+    $dispatcher = app(OzonSyncDispatcher::class);
+
+    $first = $dispatcher->dispatch($store, 'catalog', 'manual');
+    $second = $dispatcher->dispatch($store, 'catalog', 'manual');
+
+    expect($first)->not->toBeNull()
+        ->and($second)->toBeNull()
+        ->and(SyncRun::query()->where('seller_id', $store->id)->count())->toBe(1)
+        ->and(Queue::pushed(RunOzonSync::class))->toHaveCount(1);
+});
+
+test('the Ozon scheduler dispatches initial and incremental catalog syncs', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $store = connectedCatalogStore($user);
+
+    $this->artisan('ozon:sync-dispatch')->assertSuccessful();
+    $first = SyncRun::query()->where('seller_id', $store->id)->first();
+
+    expect($first)->not->toBeNull()
+        ->and($first->mode)->toBe('initial')
+        ->and($first->status)->toBe(SyncRun::STATUS_QUEUED);
+
+    $this->artisan('ozon:sync-dispatch')->assertSuccessful();
+
+    expect(SyncRun::query()->where('seller_id', $store->id)->count())->toBe(1);
+
+    $first->forceFill([
+        'status' => SyncRun::STATUS_SUCCESS,
+        'finished_at' => now(),
+    ])->save();
+    $this->travel(1441)->minutes();
+    $this->artisan('ozon:sync-dispatch')->assertSuccessful();
+    $second = SyncRun::query()->where('seller_id', $store->id)->latest('id')->first();
+
+    expect(SyncRun::query()->where('seller_id', $store->id)->count())->toBe(2)
+        ->and($second->mode)->toBe('incremental');
+});
+
+test('the Ozon sync dispatcher is scheduled every minute', function () {
+    $events = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events());
+
+    expect($events->contains(
+        fn ($event): bool => str_contains((string) $event->command, 'ozon:sync-dispatch'),
+    ))->toBeTrue();
+});
+
+test('the Ozon request limiter enforces the configured per-store limit', function () {
+    config(['ozon.sync.rate_limit' => [
+        'enabled' => true,
+        'global' => ['max_attempts' => 1, 'decay_seconds' => 60],
+        'methods' => [],
+        'max_wait_seconds' => 0,
+    ]]);
+    $user = User::factory()->create();
+    $store = connectedCatalogStore($user);
+    $limiter = app(OzonRequestLimiter::class);
+
+    $limiter->acquire($store, '/v1/roles');
+
+    try {
+        $limiter->acquire($store, '/v1/roles');
+        $this->fail('Expected a rate limit exception.');
+    } catch (OzonApiException $exception) {
+        expect($exception->status)->toBe(429)
+            ->and($exception->retryAfter)->toBeGreaterThan(0)
+            ->and($exception->method)->toBe('/v1/roles');
+    }
 });

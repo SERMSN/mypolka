@@ -14,10 +14,11 @@ and resolved alerts are demo mutations kept in the current browser session.
 1. **Stage 1 — closed:** overview, orders, products, stocks, finance.
 2. **Stage 2 — closed:** advertising, prices, reviews, alerts.
 3. **Stage 3 — closed:** unit economics, product cards, reports.
-4. **In progress:** Ozon Seller API integration — connection check and current product catalog
-   sync are implemented; orders, finance, advertising, reviews, price/stock snapshots and a
-   queue/scheduler remain. Wildberries/Yandex integration, production hardening, then
-   tariffs/subscriptions on top of the `StoreLimit` hook.
+4. **Stage 4.0 — closed:** Ozon connection/Performance check, queue/scheduler, sync runs/errors,
+   retries and rate limiting; catalog sync is implemented. **Stage 4.1 — in progress:** prices
+   and stocks methods/snapshots remain. Orders, finance, advertising, reviews, then
+   Wildberries/Yandex integration, production hardening and tariffs/subscriptions on top of the
+   `StoreLimit` hook remain.
 
 Keep this list and the stage sections in `README.md` in sync when the roadmap changes.
 The detailed checklist lives in `ROADMAP.md`.
@@ -25,7 +26,7 @@ The detailed checklist lives in `ROADMAP.md`.
 ## Repo Map
 
 ```text
-mock-ozon/                            # standalone Ozon-compatible mock API (Python stdlib + SQLite)
+mock-ozon/                            # standalone Ozon-compatible production emulator (Python stdlib + SQLite)
 ├── server.py                         # Seller API + Performance API routes
 ├── db.py                             # schema, deterministic seed, mock store
 ├── seed.py                           # initialize/reset CLI
@@ -35,6 +36,8 @@ mock-ozon/                            # standalone Ozon-compatible mock API (Pyt
 app/
 ├── Console/Commands/AppendDemoOrders.php  # demo:append-orders for existing stores
 ├── Console/Commands/SyncOzonCatalog.php  # ozon:sync-catalog
+├── Console/Commands/OzonSyncDispatch.php  # ozon:sync-dispatch scheduler entry point
+├── Jobs/RunOzonSync.php                   # queued Ozon sync executor
 ├── Helpers/MenuHelper.php              # sidebar items and inline SVG icons
 ├── Http/
 │   ├── Controllers/                    # page controllers (dashboard, orders, products, advertising, stocks, prices, reviews, alerts, finance, unit economics, product cards, reports, stores, profile)
@@ -42,11 +45,12 @@ app/
 │   ├── Middleware/SetLocale.php        # session/cookie locale resolution
 │   ├── Middleware/EnsureStoreExists.php # no-store workspace onboarding guard
 │   └── Requests/                       # CabinetFilterRequest base, per-table, store and review-reply requests
-├── Models/                             # User, Seller, Product, Order, OrderItem
+├── Models/                             # User, Seller, Product, Order, OrderItem, SyncRun, SyncError
 ├── Services/
 │   ├── Cabinet/                        # fixtures, analytics, overview, finance, advertising, prices, reviews, alerts, counters, unit economics, product cards, reports
 │   ├── Media/AvatarStore.php           # profile-avatar storage and reference-safe deletion
-│   ├── Ozon/                            # Seller API client, connection check and catalog sync
+│   ├── Ozon/                            # Seller/Performance clients, connection checks, catalog sync, sync dispatcher/runner/scheduler
+│   ├── Sync/SyncRecorder.php            # sync progress, error and status persistence
 │   ├── Stores/                         # active/all-stores context and per-account store limit
 │   ├── Orders/OrderPresenter.php       # orders table row presenter
 │   └── DemoDataService.php             # demo-account workspace generator (seeder and commands)
@@ -61,12 +65,12 @@ app/
 config/
 ├── app.php                             # available_locales = ['en', 'ru']
 ├── marketplaces.php                    # labels, brand colors and dot classes
-├── ozon.php                            # Ozon Seller/Performance base URLs and timeouts
+├── ozon.php                            # Ozon URLs, timeouts, sync, retry and rate-limit settings
 ├── stores.php                          # store limit configuration
 └── page-meta.php                       # route <title>/<meta description> translation keys
 
 database/
-├── migrations/                         # users, sellers (stores), products, orders, order_items
+├── migrations/                         # users, sellers (stores), products, sync_runs, sync_errors, orders, order_items
 └── seeders/                            # demo seller and demo orders
 
 lang/
@@ -156,7 +160,7 @@ Store management is server-rendered rather than JSON:
 - `GET /stores`, `GET /stores/create`, `POST /stores`;
 - `GET /stores/{store}/edit`, `PATCH /stores/{store}`;
 - `POST /stores/{store}/check` (Ozon connection check);
-- `POST /stores/{store}/sync-catalog` (Ozon catalog snapshot);
+- `POST /stores/{store}/sync-catalog` (queues an Ozon catalog sync);
 - `POST /stores/{store}/activate` (session store switch);
 - `POST /stores/activate-all` (aggregate all stores);
 - `DELETE /stores/{store}` (cannot remove the last store).
@@ -166,6 +170,8 @@ Store management is server-rendered rather than JSON:
 - **Laravel 12** / PHP 8.2+; the local Sail image uses PHP 8.4.
 - **Blade**, **Tailwind CSS v4** (no `tailwind.config.js`), **Alpine.js 3**, **Vite 7**, **ApexCharts**.
 - **MySQL 8**, Redis and Mailpit via Laravel Sail/Docker.
+- **Queue/scheduler:** database queue with Sail `queue` and `scheduler` services;
+  `QUEUE_CONNECTION=database`. The scheduler runs `ozon:sync-dispatch` every minute.
 - **Pest** feature tests use in-memory SQLite; the running application uses MySQL.
 - No React, Vue, Livewire, Filament or Inertia. Do not add Composer/NPM dependencies without approval.
 
@@ -201,22 +207,41 @@ Store management is server-rendered rather than JSON:
 - Ozon connection check is implemented in `App\Services\Ozon\OzonConnectionService` using
   `OzonClient` and `POST /stores/{store}/check`. It calls `/v1/roles` and `/v1/seller/info`,
   stores company/currency/subscription/key-expiry, and sets `connection_status` to
-  `connected`/`error`/`unchecked`. It is available only for Ozon-source stores. Seller API base
-  URL and timeout live in `config/ozon.php`; local `.env` points to `http://mock-ozon:8090`.
+  `connected`/`error`/`unchecked`. When Performance credentials are present it also requests a
+  Performance token and `GET /api/client/campaign` through `OzonPerformanceClient`, storing
+  `performance_connection_status`/`performance_connection_error`/`performance_checked_at`; a
+  Performance failure does not invalidate the Seller connection. The Performance token is cached
+  per store and cleared when Performance credentials or the data source change. The check is
+  available only for Ozon-source stores. Seller API base URL, timeout, retry and rate-limit
+  settings live in `config/ozon.php`; local `.env` points to `http://mock-ozon:8090`.
 - Ozon catalog sync is implemented in `App\Services\Ozon\OzonCatalogSyncService`: product list
   pagination, info, attributes, descriptions, content rating and category tree are fetched,
   normalized and upserted into `products`. The sync is idempotent, marks products missing from a
   later snapshot as `is_present = false` instead of deleting them, and updates
-  `sellers.last_synced_at`. It runs synchronously from `POST /stores/{store}/sync-catalog` and
-  `ozon:sync-catalog`; a queue/schedule wrapper is still a later step. The catalog stores current
+  `sellers.last_synced_at`. It is queued: `POST /stores/{store}/sync-catalog` and
+  `ozon:sync-catalog` create a `sync_runs` row through `OzonSyncDispatcher` and dispatch
+  `RunOzonSync`; the database queue worker executes it through `OzonSyncRunner`. The scheduler
+  runs `ozon:sync-dispatch` every minute and queues due types (catalog daily by default). A
+  per-store cache lock and an active-run check prevent parallel syncs. Retryable failures
+  (`0`/`408`/`429`/`5xx`) are released with exponential backoff or `Retry-After`; non-retryable
+  failures fail the run. Method errors go to `sync_errors`; status, mode, cursor and record count
+  go to `sync_runs`. No sync runs inside a user HTTP request. The catalog stores current
   price/stock from product info; dedicated price/stock endpoints, snapshots, orders, finance,
   reviews and advertising sync are still pending.
 - `products` is generic by `seller_id + marketplace + external_product_id` and stores the fields
   the cabinet catalog needs, including content metadata and nullable `cost` (Ozon does not supply
   cost, so the UI shows `—` rather than a fabricated number). Archived or non-present products
   are excluded from the Ozon catalog view.
-- `App\Services\Ozon\OzonClient` is the Seller API HTTP client (Client-Id + Api-Key headers,
-  configurable base URL/timeouts). `OzonConnectionService` wraps the two connection-check calls.
+- `sync_runs` and `sync_errors` are generic sync state tables (`seller_id`, `marketplace`, type,
+  mode, status, cursor, records, error, timestamps; errors by method/external id/code/message).
+  Statuses are `queued`, `running`, `success`, `partial`, `failed`; modes are `manual`,
+  `initial`, `incremental`, `reconciliation`. One active run per store is enforced by the
+  dispatcher and the job lock.
+- `App\Services\Ozon\OzonClient` and `OzonPerformanceClient` are the Seller and Performance HTTP
+  clients (credentials, timeouts, rate limiting and error recording). `OzonConnectionService`
+  checks Seller/Performance access; `OzonSyncDispatcher`, `OzonSyncRunner` and
+  `OzonSyncScheduler` own queued/scheduled syncs; `App\Services\Sync\SyncRecorder` persists
+  progress, errors and final status.
 - `App\Services\Stores\StoreContext` supports single-store mode and the “All stores” selection
   (`StoreContext::ALL_STORES`, session value `all`). `StoreContext::aggregate()` builds a
   non-persisted synthetic `Seller` (negative id, aggregate store IDs) for all-stores mode;
@@ -330,8 +355,10 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 - `CabinetDemoState` — session-scoped review replies and resolved alerts, keyed by seller ID.
   This is intentionally not in MySQL.
 - `CabinetCounterService` — unanswered reviews and open alerts for the current filter.
-- `OzonClient`, `OzonConnectionService` and `OzonCatalogSyncService` — Seller API transport,
-  credentials/connection check and catalog snapshot.
+- `OzonClient`, `OzonPerformanceClient`, `OzonConnectionService`, `OzonCatalogSyncService`,
+  `OzonSyncDispatcher`, `OzonSyncRunner`, `OzonSyncScheduler`, `OzonRequestLimiter` and
+  `SyncRecorder` — Seller/Performance transport, connection checks, queued/scheduled catalog
+  sync, retries/rate limits and sync state persistence.
 - `StoreContext` — active-store resolution, all-stores mode and the synthetic aggregate store
   scope (including the `current()`/`isAll()`/`activateAll()` API).
 - `StoreLimit` — per-account store creation limit for the future subscription layer.
@@ -541,10 +568,12 @@ Important Alpine details:
 - Store coverage includes one-marketplace validation, encrypted API connection fields, the
   no-store-avatar form, All-stores aggregation/orders/overview, header marketplace option
   filtering, marketplace-specific API/Client ID fields, ownership and the last-store guard.
-  `OzonConnectionTest` covers connection success/error/missing credentials, credential secrecy,
-  Performance field encryption and source selection; `OzonCatalogSyncTest` covers catalog mapping,
-  pagination, idempotency, missing-product marking, real product API rows, sync route/command
-  access and no demo fallback; `AuthTest` covers email/phone/INN registration
+  `OzonConnectionTest` covers Seller/Performance connection success/error, missing credentials,
+  credential secrecy, Performance token/campaign checks, Performance failure isolation and source
+  selection; `OzonCatalogSyncTest` covers catalog mapping, pagination, idempotency,
+  missing-product marking, queued route/command, job success/failure, retry/backoff/Retry-After,
+  duplicate-run protection, scheduler due logic, rate limiting, sync status UI, real product API
+  rows and no demo fallback; `AuthTest` covers email/phone/INN registration
   uniqueness, phone/email login and no-store
   onboarding; `CabinetPagesTest` covers the Store settings
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
@@ -630,6 +659,11 @@ Important Alpine details:
 - Don't show demo fixtures for stores with `data_source` other than `demo`; add real DB-backed
   sources for Ozon stores instead of expanding fixture fallbacks. Don't fill missing Ozon cost or
   margin with fabricated numbers; keep them nullable and render the empty marker.
+- Don't run an Ozon sync synchronously inside a user HTTP request; create a `sync_runs` row and
+  dispatch `RunOzonSync`. Don't allow more than one active sync run for a store.
+- Don't conflate Seller and Performance connection state; keep `connection_status` and
+  `performance_connection_status` separate, and don't fail the Seller check because Performance
+  failed.
 - Don't render a second page title through `page-breadcrumb` or add another `<h1>` on a seller
   page. Keep one main heading per page.
 - Don't show Client ID for Wildberries/Yandex Market or show connection fields a marketplace
@@ -719,3 +753,12 @@ Important Alpine details:
 2. Use `__('mypolka....')` in Blade/PHP.
 3. Keep validation attribute labels in the relevant FormRequest.
 4. Add/adjust a localization test when the key is user-facing.
+
+### Add an Ozon sync type
+
+1. Add the type to `config/ozon.php` under `sync.types` (enabled/frequency).
+2. Implement the read service and map it in `OzonSyncRunner::execute()`.
+3. Add type/mode/status translations if new labels are needed.
+4. Add tests for dispatch, job success/failure/retry, scheduler due, duplicate-run protection and
+   the store UI status.
+5. Update `docs/ozon-integration-spec.md`, `ROADMAP.md`, `README.md` and this file.

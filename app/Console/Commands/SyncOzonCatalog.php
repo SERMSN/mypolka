@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Seller;
 use App\Services\Ozon\OzonApiException;
-use App\Services\Ozon\OzonCatalogSyncService;
+use App\Services\Ozon\OzonSyncDispatcher;
 use Illuminate\Console\Command;
 
 class SyncOzonCatalog extends Command
@@ -12,9 +12,9 @@ class SyncOzonCatalog extends Command
     protected $signature = 'ozon:sync-catalog
         {store? : Seller ID. Omit it to sync all connected Ozon stores.}';
 
-    protected $description = 'Synchronize Ozon product catalogs into the local products table';
+    protected $description = 'Queue Ozon product catalog synchronization';
 
-    public function handle(OzonCatalogSyncService $sync): int
+    public function handle(OzonSyncDispatcher $dispatcher): int
     {
         $storeId = $this->argument('store');
 
@@ -43,19 +43,32 @@ class SyncOzonCatalog extends Command
             return self::FAILURE;
         }
 
-        $failed = false;
+        $queued = 0;
+        $failed = 0;
 
         foreach ($stores as $store) {
             try {
-                $result = $sync->sync($store);
+                $run = $dispatcher->dispatch($store, 'catalog', 'manual');
+
+                if ($run === null) {
+                    $this->warn(sprintf(
+                        '[%d] %s: catalog sync is already in progress.',
+                        $store->id,
+                        $store->store_name,
+                    ));
+
+                    continue;
+                }
+
+                $queued++;
                 $this->info(sprintf(
-                    '[%d] %s: %d products synced.',
+                    '[%d] %s: catalog sync queued (run #%d).',
                     $store->id,
                     $store->store_name,
-                    $result['products'],
+                    $run->id,
                 ));
             } catch (OzonApiException $exception) {
-                $failed = true;
+                $failed++;
                 $this->error(sprintf(
                     '[%d] %s: %s',
                     $store->id,
@@ -65,6 +78,10 @@ class SyncOzonCatalog extends Command
             }
         }
 
-        return $failed ? self::FAILURE : self::SUCCESS;
+        if ($queued === 0 && $failed > 0) {
+            return self::FAILURE;
+        }
+
+        return self::SUCCESS;
     }
 }

@@ -5,11 +5,11 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreRequest;
 use App\Models\Seller;
 use App\Services\Ozon\OzonApiException;
-use App\Services\Ozon\OzonCatalogSyncService;
 use App\Services\Ozon\OzonConnectionService;
+use App\Services\Ozon\OzonPerformanceClient;
+use App\Services\Ozon\OzonSyncDispatcher;
 use App\Services\Stores\StoreContext;
 use App\Services\Stores\StoreLimit;
-use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +20,7 @@ class StoreController extends Controller
     public function index(Request $request, StoreContext $context, StoreLimit $limit): View
     {
         $user = $request->user();
-        $stores = $user->stores()->withCount('orders')->orderBy('id')->get();
+        $stores = $user->stores()->withCount('orders')->with('latestSyncRun')->orderBy('id')->get();
 
         return view('pages.stores.index', [
             'title' => __('mypolka.meta.stores.title'),
@@ -96,6 +96,7 @@ class StoreController extends Controller
     public function edit(Request $request, Seller $store): View
     {
         $this->ensureOwnership($request, $store);
+        $store->loadMissing('latestSyncRun');
 
         return view('pages.stores.form', [
             'title' => __('mypolka.stores.editTitle'),
@@ -142,6 +143,8 @@ class StoreController extends Controller
 
         $newDataSource = $oldDataSource === 'demo' ? 'demo' : $this->dataSourceFor($marketplace);
         $credentialsChanged = $newApiKey !== $oldApiKey || $newClientId !== $oldClientId;
+        $performanceCredentialsChanged = $newPerformanceClientId !== $oldPerformanceClientId
+            || $newPerformanceSecret !== $oldPerformanceSecret;
 
         DB::transaction(function () use (
             $store,
@@ -153,6 +156,7 @@ class StoreController extends Controller
             $newPerformanceSecret,
             $newDataSource,
             $credentialsChanged,
+            $performanceCredentialsChanged,
         ): void {
             $store->store_name = $data['store_name'];
             $store->marketplace = $marketplace;
@@ -172,10 +176,21 @@ class StoreController extends Controller
                 $store->api_key_expires_at = null;
             }
 
+            if ($newDataSource !== 'ozon' || $performanceCredentialsChanged) {
+                $store->performance_connection_status = 'unchecked';
+                $store->performance_connection_error = null;
+                $store->performance_checked_at = null;
+            }
+
             $store->save();
         });
 
         $store->refresh();
+
+        if ($newDataSource !== 'ozon' || $performanceCredentialsChanged) {
+            OzonPerformanceClient::forgetToken($store);
+        }
+
         $redirect = redirect()->route('stores.index');
 
         if ($request->boolean('check') && $newDataSource === 'ozon') {
@@ -231,7 +246,7 @@ class StoreController extends Controller
             ->with($result['ok'] ? 'status' : 'error', $result['message']);
     }
 
-    public function syncCatalog(Request $request, Seller $store, OzonCatalogSyncService $sync): RedirectResponse
+    public function syncCatalog(Request $request, Seller $store, OzonSyncDispatcher $dispatcher): RedirectResponse
     {
         $this->ensureOwnership($request, $store);
         $redirect = redirect()->route('stores.index');
@@ -245,16 +260,18 @@ class StoreController extends Controller
         }
 
         try {
-            $result = $sync->sync($store);
+            $run = $dispatcher->dispatch($store, 'catalog', 'manual');
         } catch (OzonApiException $exception) {
             report($exception);
 
             return $redirect->with('error', __('mypolka.stores.syncCatalog.failed'));
         }
 
-        return $redirect->with('status', __('mypolka.stores.syncCatalog.success', [
-            'count' => Format::number($result['products']),
-        ]));
+        if ($run === null) {
+            return $redirect->with('error', __('mypolka.stores.syncCatalog.alreadyRunning'));
+        }
+
+        return $redirect->with('status', __('mypolka.stores.syncCatalog.queued'));
     }
 
     public function activate(Request $request, Seller $store, StoreContext $context): RedirectResponse

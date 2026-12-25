@@ -1,12 +1,14 @@
 <?php
 
+use App\Models\SyncRun;
 use App\Models\User;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
-function fakeOzonConnection(): void
+function fakeOzonConnection(array $overrides = []): void
 {
-    Http::fake([
+    Http::fake(array_merge([
         '*/v1/roles' => Http::response([
             'expires_at' => '2027-12-31T23:59:59Z',
             'roles' => [
@@ -26,7 +28,17 @@ function fakeOzonConnection(): void
                 'type' => 'PREMIUM_PRO',
             ],
         ]),
-    ]);
+        '*/api/client/token' => Http::response([
+            'access_token' => 'mock-performance-token',
+            'expires_in' => 1800,
+            'token_type' => 'Bearer',
+        ]),
+        '*/api/client/campaign*' => Http::response([
+            'list' => [
+                ['id' => 'campaign-1', 'title' => 'Mock campaign'],
+            ],
+        ]),
+    ], $overrides));
 }
 
 function connectedOzonStore(User $user, array $overrides = []): App\Models\Seller
@@ -146,7 +158,7 @@ test('a new Ozon store receives Ozon data source and Performance credentials', f
     expect(DB::table('sellers')->where('id', $store->id)->value('performance_client_secret'))
         ->not->toBe('performance-secret');
 
-    Http::assertSentCount(2);
+    Http::assertSentCount(4);
 });
 
 test('a new non-Ozon store uses an empty data source and does not send credentials to Ozon', function () {
@@ -206,4 +218,158 @@ test('connection check is only available for Ozon source stores and owners', fun
     $this->actingAs($other)
         ->post(route('stores.check', $ozon))
         ->assertNotFound();
+});
+
+test('an Ozon connection check validates Performance credentials and the token', function () {
+    fakeOzonConnection();
+    $user = User::factory()->create();
+    $store = connectedOzonStore($user, [
+        'performance_client_id' => 'mock-performance@advertising.performance.ozon.ru',
+        'performance_client_secret' => 'mock-performance-secret',
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('stores.check', $store))
+        ->assertRedirect(route('stores.index'))
+        ->assertSessionHas('status', __('mypolka.stores.connection.success'));
+
+    $store->refresh();
+
+    expect($store->connection_status)->toBe('connected')
+        ->and($store->performance_connection_status)->toBe('connected')
+        ->and($store->performance_connection_error)->toBeNull()
+        ->and($store->performance_checked_at)->not->toBeNull();
+
+    Http::assertSentCount(4);
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'http://mock-ozon:8090/api/client/token'
+        && $request->method() === 'POST'
+        && $request->data() === [
+            'client_id' => 'mock-performance@advertising.performance.ozon.ru',
+            'client_secret' => 'mock-performance-secret',
+            'grant_type' => 'client_credentials',
+        ]);
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'http://mock-ozon:8090/api/client/campaign'
+        && $request->hasHeader('Authorization', 'Bearer mock-performance-token'));
+});
+
+test('a Performance API failure is stored separately from the Seller API connection', function () {
+    fakeOzonConnection([
+        '*/api/client/token' => Http::response(['error' => 'invalid_client'], 401),
+    ]);
+    $user = User::factory()->create();
+    $store = connectedOzonStore($user, [
+        'performance_client_id' => 'wrong-client',
+        'performance_client_secret' => 'wrong-secret',
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('stores.check', $store))
+        ->assertRedirect(route('stores.index'))
+        ->assertSessionHas('status', __('mypolka.stores.connection.success'));
+
+    $store->refresh();
+
+    expect($store->connection_status)->toBe('connected')
+        ->and($store->performance_connection_status)->toBe('error')
+        ->and($store->performance_connection_error)->toBe('invalid_client')
+        ->and($store->performance_checked_at)->not->toBeNull();
+
+    Http::assertSentCount(3);
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/api/client/campaign'));
+});
+
+test('the Performance token is cached between connection checks', function () {
+    fakeOzonConnection();
+    $user = User::factory()->create();
+    $store = connectedOzonStore($user, [
+        'performance_client_id' => 'mock-performance@advertising.performance.ozon.ru',
+        'performance_client_secret' => 'mock-performance-secret',
+    ]);
+
+    $this->actingAs($user)->post(route('stores.check', $store))->assertSessionHas('status');
+    $this->actingAs($user)->post(route('stores.check', $store))->assertSessionHas('status');
+
+    Http::assertSentCount(7);
+});
+
+test('a connection check without Performance credentials does not request a Performance token', function () {
+    fakeOzonConnection();
+    $user = User::factory()->create();
+    $store = connectedOzonStore($user);
+
+    $this->actingAs($user)
+        ->post(route('stores.check', $store))
+        ->assertSessionHas('status', __('mypolka.stores.connection.success'));
+
+    $store->refresh();
+
+    expect($store->performance_connection_status)->toBe('unchecked')
+        ->and($store->performance_connection_error)->toBeNull()
+        ->and($store->performance_checked_at)->toBeNull();
+
+    Http::assertSentCount(2);
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/api/client/token'));
+});
+
+test('changing Performance credentials resets their connection state', function () {
+    fakeOzonConnection();
+    $user = User::factory()->create();
+    $store = connectedOzonStore($user, [
+        'performance_client_id' => 'old-client',
+        'performance_client_secret' => 'old-secret',
+    ]);
+
+    $this->actingAs($user)->post(route('stores.check', $store))->assertSessionHas('status');
+    expect($store->fresh()->performance_connection_status)->toBe('connected');
+
+    $this->actingAs($user)
+        ->patch(route('stores.update', $store), [
+            'store_name' => $store->store_name,
+            'marketplace' => 'ozon',
+            'client_id' => $store->client_id,
+            'performance_client_id' => 'new-client',
+            'performance_client_secret' => 'new-secret',
+        ])
+        ->assertRedirect(route('stores.index'));
+
+    $store->refresh();
+
+    expect($store->performance_client_id)->toBe('new-client')
+        ->and($store->performance_connection_status)->toBe('unchecked')
+        ->and($store->performance_connection_error)->toBeNull()
+        ->and($store->performance_checked_at)->toBeNull();
+});
+
+test('the stores page shows the latest sync run and performance status', function () {
+    $user = User::factory()->create();
+    $store = connectedOzonStore($user, [
+        'performance_client_id' => 'client',
+        'performance_client_secret' => 'secret',
+        'performance_connection_status' => 'connected',
+    ]);
+
+    SyncRun::query()->create([
+        'seller_id' => $store->id,
+        'marketplace' => 'ozon',
+        'type' => 'catalog',
+        'mode' => 'manual',
+        'status' => SyncRun::STATUS_FAILED,
+        'records' => 0,
+        'error' => 'Ozon refused the catalog request',
+        'started_at' => now()->subMinute(),
+        'finished_at' => now(),
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('stores.index'))
+        ->assertOk()
+        ->assertSee('Ozon Performance API: Connected')
+        ->assertSee('Failed')
+        ->assertSee('Ozon refused the catalog request');
+
+    $this->actingAs($user)
+        ->get(route('stores.edit', $store))
+        ->assertOk()
+        ->assertSee('Ozon Performance API: Connected')
+        ->assertSee('Ozon refused the catalog request');
 });

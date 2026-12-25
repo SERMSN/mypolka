@@ -40,9 +40,10 @@ primitives, dark/light theme store, and chart setup.
     aggregates analytics and orders and exposes every marketplace filter. The separate `/stores`
     module handles create/edit/switch/delete and exposes a per-account store limit hook for
     future subscription plans. New accounts and stores start empty; demo data is only seeded for
-    the demo account. Ozon stores can validate their Client ID and API key through the “Check
-    connection” action and load their product catalog into the local `products` table. Orders,
-    prices, stock history, finance, reviews and advertising still need their own Ozon sync.
+    the demo account. Ozon stores can validate their Seller and Performance credentials through
+    the “Check connection” action. The product catalog is queued and synchronized into the local
+    `products` table by the queue worker; scheduled sync runs and their errors are tracked.
+    Orders, prices, stock history, finance, reviews and advertising still need their own Ozon sync.
     Store avatars are removed; only the profile avatar remains.
   - Stage 3 tools: unit economics (store summary, price structure, growth potential, per-product
     margin/DRR and a calculation modal with waterfall, donut and scenarios), product cards
@@ -80,8 +81,11 @@ primitives, dark/light theme store, and chart setup.
 1. **Stage 1 — closed:** overview, orders, products, stocks, finance.
 2. **Stage 2 — closed:** advertising, prices, reviews, alerts.
 3. **Stage 3 — closed:** unit economics, product cards, reports.
-4. **Next technical tracks:** real marketplace API integration, production hardening, then
-   tariffs/subscriptions on top of the `StoreLimit` hook.
+4. **Stage 4 — in progress:** Ozon Seller API integration. Stage 4.0 closes the sync foundation
+   (queue/scheduler, sync runs/errors, Performance token check, retries and rate limits) and the
+   product catalog sync. Prices/stock snapshots, orders, finance, advertising and reviews remain;
+   then Wildberries/Yandex integration, production hardening and tariffs/subscriptions on top of
+   the `StoreLimit` hook.
 
 See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 
@@ -257,7 +261,7 @@ colors, and Tailwind dot classes; the same colors are mirrored as CSS variables 
 
 - Laravel 12 (PHP 8.4)
 - MySQL 8.0, Redis, Mailpit
-- Laravel Sail / Docker Compose
+- Laravel Sail / Docker Compose with a database queue worker and scheduler services
 - Blade + Alpine.js (no React/Vue/Livewire)
 - Tailwind CSS v4 via `@tailwindcss/vite`
 - ApexCharts (already bundled by TailAdmin)
@@ -314,8 +318,9 @@ Open [http://localhost](http://localhost). Mailpit is available at
 [http://localhost:8025](http://localhost:8025).
 
 If you use a fresh clone and `vendor/` already exists, `./vendor/bin/sail up -d` is enough to start
-the containers (after `.env` is present). `docker compose up -d` works as well once the Sail binary
-and environment are in place.
+the containers (after `.env` is present). It starts the app, MySQL, Redis, Mailpit, the mock Ozon
+API, the queue worker and the scheduler. The scheduler runs `ozon:sync-dispatch` every minute.
+`docker compose up -d` works as well once the Sail binary and environment are in place.
 
 ## Environment notes
 
@@ -326,6 +331,9 @@ and environment are in place.
 - `WWWUSER` / `WWWGROUP` can be adjusted in `.env` if your host user differs.
 - Session and cache use the `file` stores in `.env`; the default `database` stores also work after
   migrations.
+- `QUEUE_CONNECTION=database` is the default. The `queue` service runs
+  `php artisan queue:work`, the `scheduler` service runs `php artisan schedule:work`, and
+  `DB_QUEUE_RETRY_AFTER` must stay above the worker timeout.
 - Profile avatars are stored on the `public` disk (`storage/app/public/avatars`). Run
   `sail artisan storage:link` once after cloning. Legacy store-avatar files are not editable or
   shown.
@@ -345,21 +353,26 @@ Python 3.12) and uses its own SQLite database in the
 finances, reviews and advertising campaigns.
 
 - Inside the Sail network: `http://mock-ozon:8090`
-- From the host: `http://localhost:8090`
+- From the host: `http://localhost:8090` (or `FORWARD_MOCK_OZON_PORT` when 8090 is occupied)
 - Seller API credentials: `Client-Id: 1000001`, `Api-Key: mock-ozon-api-key`
 - Performance API credentials and endpoint list: [mock-ozon/README.md](mock-ozon/README.md)
 - Integration specification: [docs/ozon-integration-spec.md](docs/ozon-integration-spec.md)
-- Catalog sync: `./vendor/bin/sail artisan ozon:sync-catalog {store?}` (omit the store id to sync
-  every connected Ozon store)
+- Manual catalog sync: `./vendor/bin/sail artisan ozon:sync-catalog {store?}` queues a run for
+  every connected Ozon store (or one store id); the queue worker performs the sync.
+- Scheduled sync: the scheduler runs `ozon:sync-dispatch` every minute and queues due catalog
+  runs (daily by default, configurable with `OZON_SYNC_CATALOG_MINUTES`).
+- Sync runs and method errors are stored in `sync_runs` and `sync_errors`; retries, backoff and
+  per-store rate limits are configured under `OZON_SYNC_*` / `OZON_RATE_LIMIT_*`.
 - Health check: `GET /__mock/health`
 - Reset test database: `POST /__mock/reset` or `docker compose exec mock-ozon python3 seed.py --reset`
 
-The app’s Ozon connection check (`/v1/roles` and `/v1/seller/info`) and catalog sync
+The app’s Ozon connection check (`/v1/roles`, `/v1/seller/info`, and when Performance credentials
+are present the Performance token plus campaign list), the queued catalog sync
 (`/v3/product/list`, `/v3/product/info/list`, `/v4/product/info/attributes`,
-`/v1/product/info/description`, `/v1/product/rating-by-sku`, category tree) use this mock when the
-Ozon base URLs point to it. The mock does not replace the real Ozon API; it models the methods
-required by the current integration specification and is intended for local development, browser
-QA and parser tests.
+`/v1/product/info/description`, `/v1/product/rating-by-sku`, category tree) and the sync
+foundation use this mock when the Ozon base URLs point to it. The mock is treated as the
+production API during Stage 4 development; it models the methods required by the current
+integration specification and is intended for local development, browser QA and parser tests.
 
 ## Tests
 
@@ -372,6 +385,10 @@ The mock Ozon service has its own Python test suite:
 ```bash
 python3 -m unittest discover -s mock-ozon/tests -v
 ```
+
+Ozon feature coverage includes connection checks (Seller + Performance token/campaigns), queued
+catalog dispatch, sync retries/backoff, `Retry-After`, per-store rate limiting, scheduler due
+logic, duplicate-run protection and sync status UI.
 
 The suite uses Laravel's testing environment with in-memory SQLite (as configured in `phpunit.xml`),
 so it does not touch the MySQL database. It covers registration (email/phone/INN uniqueness and
@@ -402,6 +419,8 @@ mock-ozon/
 
 app/
 ├── Console/Commands/AppendDemoOrders.php     # demo:append-orders for existing stores
+├── Console/Commands/OzonSyncDispatch.php     # ozon:sync-dispatch scheduler entry point
+├── Jobs/RunOzonSync.php                      # queued Ozon sync runner
 ├── Http/Controllers/Api/OrderController.php  # async orders endpoint
 ├── Http/Controllers/Api/Cabinet/             # overview, products, stocks, finance, stage 2 and stage 3 JSON APIs
 ├── Http/Controllers/Auth/                    # session auth + password reset controllers
@@ -420,10 +439,11 @@ app/
 ├── Http/Middleware/SetLocale.php
 ├── Http/Middleware/EnsureStoreExists.php      # redirects users without a store to onboarding
 ├── Http/Requests/                            # auth/profile, cabinet filter, and table index requests
-├── Models/                                   # User, Seller (store), Product, Order, OrderItem
+├── Models/                                   # User, Seller (store), Product, Order, OrderItem, SyncRun, SyncError
 ├── Services/Cabinet/                         # per-store fixtures, analytics, finance, overview, marketing and stage 3 tools
 ├── Services/Media/                           # profile-avatar storage and cleanup
-├── Services/Ozon/                            # Seller API client, connection check and catalog sync
+├── Services/Ozon/                            # clients, connection check, catalog sync, dispatcher/runner/scheduler
+├── Services/Sync/SyncRecorder.php            # sync progress, errors and status persistence
 ├── Services/Stores/                          # active/all-stores context and per-account limit
 ├── Services/DemoDataService.php              # deterministic demo-account workspace generator
 └── Support/
@@ -435,7 +455,7 @@ app/
 config/
 ├── app.php                                   # available_locales
 ├── marketplaces.php                          # labels, brand colors, dot classes
-├── ozon.php                                  # Seller/Performance base URLs and timeouts
+├── ozon.php                                  # Seller/Performance URLs, timeouts, sync/retry/rate-limit config
 ├── stores.php                                # store limit
 └── page-meta.php
 

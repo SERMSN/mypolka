@@ -101,10 +101,22 @@
                                             {{ $store->ozon_company_name }}
                                         </span>
                                     @endif
+                                    @if ($store->hasPerformanceCredentials())
+                                        <x-ui.badge variant="light" :color="$store->performanceConnectionStatusColor()" size="sm">
+                                            {{ __('mypolka.stores.performanceTitle') }}: {{ $store->performanceConnectionStatusLabel() }}
+                                        </x-ui.badge>
+                                    @endif
                                 </div>
                                 @if ($store->connection_status === 'error' && $store->connection_error)
                                     <p class="mt-2 line-clamp-2 text-xs text-error-600 dark:text-error-500">
                                         {{ $store->connection_error }}
+                                    </p>
+                                @endif
+                                @if ($store->performance_connection_status === 'error'
+                                    && $store->performance_connection_error
+                                    && $store->hasPerformanceCredentials())
+                                    <p class="mt-1 line-clamp-2 text-xs text-error-600 dark:text-error-500">
+                                        {{ __('mypolka.stores.performanceTitle') }}: {{ $store->performance_connection_error }}
                                     </p>
                                 @endif
                                 <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">
@@ -115,6 +127,30 @@
                                         {{ __('mypolka.stores.syncCatalog.neverSynced') }}
                                     @endif
                                 </p>
+                                @php($syncRun = $store->latestSyncRun)
+                                @if ($syncRun)
+                                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                                        <x-ui.badge variant="light" :color="$syncRun->statusColor()" size="sm">
+                                            {{ $syncRun->statusLabel() }}
+                                        </x-ui.badge>
+                                        <span class="text-xs text-gray-500 dark:text-gray-400">
+                                            {{ $syncRun->typeLabel() }} · {{ $syncRun->modeLabel() }}
+                                            @if ($syncRun->records > 0)
+                                                · {{ __('mypolka.sync.records', ['count' => Format::number($syncRun->records)]) }}
+                                            @endif
+                                        </span>
+                                    </div>
+                                    @if ($syncRun->finished_at)
+                                        <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                                            {{ Format::dateTime($syncRun->finished_at) }}
+                                        </p>
+                                    @endif
+                                    @if ($syncRun->error)
+                                        <p class="mt-1 line-clamp-2 text-xs text-error-600 dark:text-error-500">
+                                            {{ $syncRun->error }}
+                                        </p>
+                                    @endif
+                                @endif
                             @endif
                         </div>
                     </div>

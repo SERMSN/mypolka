@@ -10,7 +10,7 @@ use Throwable;
 class OzonConnectionService
 {
     /**
-     * @return array{ok: bool, message: string}
+     * @return array{ok: bool, message: string, performance_ok?: bool|null}
      */
     public function check(Seller $store): array
     {
@@ -53,7 +53,55 @@ class OzonConnectionService
             'api_key_expires_at' => $expiresAt,
         ])->save();
 
-        return ['ok' => true, 'message' => __('mypolka.stores.connection.success')];
+        $performanceOk = $this->checkPerformance($store);
+
+        return [
+            'ok' => true,
+            'message' => __('mypolka.stores.connection.success'),
+            'performance_ok' => $performanceOk,
+        ];
+    }
+
+    private function checkPerformance(Seller $store): ?bool
+    {
+        if (! $store->hasPerformanceCredentials()) {
+            $store->forceFill([
+                'performance_connection_status' => 'unchecked',
+                'performance_connection_error' => null,
+                'performance_checked_at' => null,
+            ])->save();
+
+            return null;
+        }
+
+        try {
+            (new OzonPerformanceClient($store))->campaigns();
+        } catch (OzonApiException $exception) {
+            $store->forceFill([
+                'performance_connection_status' => 'error',
+                'performance_connection_error' => Str::limit($exception->getMessage(), 1000),
+                'performance_checked_at' => now(),
+            ])->save();
+
+            return false;
+        } catch (Throwable $exception) {
+            report($exception);
+            $store->forceFill([
+                'performance_connection_status' => 'error',
+                'performance_connection_error' => Str::limit(__('mypolka.stores.connection.failed'), 1000),
+                'performance_checked_at' => now(),
+            ])->save();
+
+            return false;
+        }
+
+        $store->forceFill([
+            'performance_connection_status' => 'connected',
+            'performance_connection_error' => null,
+            'performance_checked_at' => now(),
+        ])->save();
+
+        return true;
     }
 
     private function markError(Seller $store, string $message): void

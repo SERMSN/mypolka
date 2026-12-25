@@ -3,7 +3,9 @@
 namespace App\Services\Ozon;
 
 use App\Models\Seller;
+use App\Services\Sync\SyncRecorder;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -12,7 +14,11 @@ use Illuminate\Support\Facades\Http;
  */
 class OzonClient
 {
-    public function __construct(private readonly Seller $store) {}
+    public function __construct(
+        private readonly Seller $store,
+        private readonly ?OzonRequestLimiter $limiter = null,
+        private readonly ?SyncRecorder $recorder = null,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -128,15 +134,23 @@ class OzonClient
     public function post(string $path, array $payload = []): array
     {
         if (blank($this->store->client_id) || blank($this->store->api_key)) {
-            throw new OzonApiException(0, 'Ozon credentials are not configured.');
+            $exception = new OzonApiException(0, __('mypolka.ozon.credentialsMissing'), $path);
+            $this->recordError($exception);
+
+            throw $exception;
         }
 
         $baseUrl = rtrim((string) config('ozon.seller_base_url'), '/');
         if ($baseUrl === '') {
-            throw new OzonApiException(0, 'Ozon Seller API URL is not configured.');
+            $exception = new OzonApiException(0, __('mypolka.ozon.baseUrlMissing'), $path);
+            $this->recordError($exception);
+
+            throw $exception;
         }
 
         try {
+            ($this->limiter ?? app(OzonRequestLimiter::class))->acquire($this->store, $path);
+
             $response = Http::withHeaders([
                 'Client-Id' => (string) $this->store->client_id,
                 'Api-Key' => (string) $this->store->api_key,
@@ -146,8 +160,15 @@ class OzonClient
                 ->timeout((int) config('ozon.timeout', 10))
                 ->connectTimeout((int) config('ozon.connect_timeout', 5))
                 ->post($baseUrl.$path, $payload === [] ? (object) [] : $payload);
+        } catch (OzonApiException $exception) {
+            $this->recordError($exception);
+
+            throw $exception;
         } catch (ConnectionException $exception) {
-            throw new OzonApiException(0, $exception->getMessage());
+            $apiException = new OzonApiException(0, $exception->getMessage(), $path);
+            $this->recordError($apiException);
+
+            throw $apiException;
         }
 
         if ($response->failed()) {
@@ -156,11 +177,36 @@ class OzonClient
                 $message = trim($response->body());
             }
 
-            throw new OzonApiException($response->status(), $message !== '' ? $message : 'Ozon API request failed.');
+            $apiException = new OzonApiException(
+                $response->status(),
+                $message !== '' ? $message : __('mypolka.ozon.requestFailed'),
+                $path,
+                $this->retryAfter($response),
+            );
+            $this->recordError($apiException);
+
+            throw $apiException;
         }
 
         $data = $response->json();
 
         return is_array($data) ? $data : [];
+    }
+
+    private function recordError(OzonApiException $exception): void
+    {
+        $this->recorder?->error(
+            $exception->method ?: 'sync',
+            null,
+            $exception->status,
+            $exception->getMessage(),
+        );
+    }
+
+    private function retryAfter(Response $response): ?int
+    {
+        $value = $response->header('Retry-After');
+
+        return is_numeric($value) ? max(1, (int) $value) : null;
     }
 }
