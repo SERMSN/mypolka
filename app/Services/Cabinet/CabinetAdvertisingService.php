@@ -2,6 +2,8 @@
 
 namespace App\Services\Cabinet;
 
+use App\Models\AdCampaign;
+use App\Models\AdCampaignStat;
 use App\Models\Seller;
 use App\Support\Cabinet\AdStatus;
 use App\Support\Cabinet\AdType;
@@ -52,6 +54,9 @@ class CabinetAdvertisingService
         usort($rows, fn (array $a, array $b): int => $b['aggregate']['spend'] <=> $a['aggregate']['spend']);
 
         $top = array_map(fn (array $row): array => $this->topCampaign($row['campaign'], $row['aggregate']), array_slice($rows, 0, 3));
+        $notice = $seller->data_source === 'ozon' && $campaigns === []
+            ? __('mypolka.cabinet.advertising.notice.empty')
+            : null;
 
         return [
             'cards' => [
@@ -89,6 +94,7 @@ class CabinetAdvertisingService
                 ],
             ],
             'top_campaigns' => $top,
+            'notice' => $notice,
         ];
     }
 
@@ -118,6 +124,8 @@ class CabinetAdvertisingService
 
         [$from, $to] = $period->range();
         $aggregate = $this->aggregate($seller, $campaign, $from, $to);
+        $isOzon = $this->usesOzonCampaign($seller, $campaign);
+        $ozonStats = $isOzon ? $this->ozonDailyStats($campaign, $from, $to) : [];
         $labels = [];
         $spend = [];
         $revenue = [];
@@ -125,7 +133,9 @@ class CabinetAdvertisingService
         $last = $to->startOfDay();
 
         while ($cursor->lte($last)) {
-            $stat = $this->dailyStat($campaign, $cursor);
+            $stat = $isOzon
+                ? ($ozonStats[$cursor->toDateString()] ?? $this->emptyStat())
+                : $this->dailyStat($campaign, $cursor);
             $labels[] = Format::dayMonth($cursor);
             $spend[] = $stat['spend'];
             $revenue[] = $stat['revenue'];
@@ -157,6 +167,10 @@ class CabinetAdvertisingService
             return $this->campaigns[$seller->id];
         }
 
+        if ($seller->data_source === 'ozon') {
+            return $this->campaigns[$seller->id] = $this->ozonCampaigns($seller);
+        }
+
         if (! $seller->usesDemoData()) {
             return $this->campaigns[$seller->id] = [];
         }
@@ -174,7 +188,7 @@ class CabinetAdvertisingService
         $campaigns = [];
 
         foreach ($accounts as $account) {
-            foreach (AdType::cases() as $type) {
+            foreach (AdType::demoCases() as $type) {
                 $id = $account['id'].'-'.$type->value;
                 $seed = (int) crc32('ad-campaign|'.$seller->id.'|'.$id);
                 $accountNumber = (int) substr($account['id'], strrpos($account['id'], '-') + 1);
@@ -227,6 +241,91 @@ class CabinetAdvertisingService
     /**
      * @return list<array<string, mixed>>
      */
+    private function ozonCampaigns(Seller $seller): array
+    {
+        $account = $this->data->accounts($seller)[0] ?? null;
+
+        if (! is_array($account)) {
+            return [];
+        }
+
+        return AdCampaign::query()
+            ->where('seller_id', $seller->id)
+            ->where('marketplace', 'ozon')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (AdCampaign $campaign): array => [
+                'id' => $campaign->external_campaign_id,
+                'db_id' => $campaign->getKey(),
+                'name' => $campaign->name,
+                'account_id' => $account['id'],
+                'account_name' => $account['name'],
+                'marketplace' => 'ozon',
+                'type' => $campaign->type,
+                'status' => $campaign->status,
+                'daily_budget' => $campaign->daily_budget !== null ? (float) $campaign->daily_budget : 0.0,
+                'budget' => $campaign->budget !== null ? (float) $campaign->budget : null,
+                'payment_type' => $campaign->payment_type,
+                'raw_type' => $campaign->raw_type,
+                'raw_status' => $campaign->raw_status,
+                'starts_at' => $campaign->starts_at,
+                'ends_at' => $campaign->ends_at,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $campaign
+     */
+    private function usesOzonCampaign(Seller $seller, array $campaign): bool
+    {
+        return $seller->data_source === 'ozon' && ($campaign['marketplace'] ?? null) === 'ozon';
+    }
+
+    /**
+     * @param  array<string, mixed>  $campaign
+     * @return array<string, array{impressions: int, clicks: int, spend: float, revenue: float, orders: int}>
+     */
+    private function ozonDailyStats(array $campaign, CarbonInterface $start, CarbonInterface $end): array
+    {
+        $stats = [];
+
+        AdCampaignStat::query()
+            ->where('campaign_id', $campaign['db_id'])
+            ->whereDate('date', '>=', $start->toDateString())
+            ->whereDate('date', '<=', $end->toDateString())
+            ->get()
+            ->each(function (AdCampaignStat $stat) use (&$stats): void {
+                $stats[$stat->date->toDateString()] = [
+                    'impressions' => (int) $stat->impressions,
+                    'clicks' => (int) $stat->clicks,
+                    'spend' => (float) $stat->spend,
+                    'revenue' => (float) $stat->revenue,
+                    'orders' => (int) $stat->orders,
+                ];
+            });
+
+        return $stats;
+    }
+
+    /**
+     * @return array{impressions: int, clicks: int, spend: float, revenue: float, orders: int}
+     */
+    private function emptyStat(): array
+    {
+        return [
+            'impressions' => 0,
+            'clicks' => 0,
+            'spend' => 0.0,
+            'revenue' => 0.0,
+            'orders' => 0,
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function filteredCampaigns(Seller $seller, ?string $marketplace): array
     {
         return array_values(array_filter(
@@ -250,6 +349,29 @@ class CabinetAdvertisingService
 
         if (isset($this->aggregates[$cacheKey])) {
             return $this->aggregates[$cacheKey];
+        }
+
+        if ($this->usesOzonCampaign($seller, $campaign)) {
+            $rows = AdCampaignStat::query()
+                ->where('campaign_id', $campaign['db_id'])
+                ->whereDate('date', '>=', $start->toDateString())
+                ->whereDate('date', '<=', $end->toDateString())
+                ->get(['impressions', 'clicks', 'spend', 'orders', 'revenue']);
+            $spend = round((float) $rows->sum('spend'), 2);
+            $revenue = round((float) $rows->sum('revenue'), 2);
+            $clicks = (int) $rows->sum('clicks');
+            $impressions = (int) $rows->sum('impressions');
+
+            return $this->aggregates[$cacheKey] = [
+                'impressions' => $impressions,
+                'clicks' => $clicks,
+                'spend' => $spend,
+                'revenue' => $revenue,
+                'orders' => (int) $rows->sum('orders'),
+                'drr' => $revenue > 0 ? round($spend / $revenue * 100, 1) : 0.0,
+                'ctr' => $impressions > 0 ? round($clicks / $impressions * 100, 1) : 0.0,
+                'cpc' => $clicks > 0 ? round($spend / $clicks, 2) : 0.0,
+            ];
         }
 
         $totals = [
@@ -343,6 +465,13 @@ class CabinetAdvertisingService
             ],
             'daily_budget' => Format::currency($campaign['daily_budget']),
             'daily_budget_raw' => $campaign['daily_budget'],
+            'budget' => isset($campaign['budget']) && $campaign['budget'] !== null
+                ? Format::currency($campaign['budget'])
+                : null,
+            'budget_raw' => $campaign['budget'] ?? null,
+            'payment_type' => $campaign['payment_type'] ?? null,
+            'raw_type' => $campaign['raw_type'] ?? null,
+            'raw_status' => $campaign['raw_status'] ?? null,
             'spend' => Format::currency($aggregate['spend']),
             'spend_raw' => $aggregate['spend'],
             'revenue' => Format::currency($aggregate['revenue']),

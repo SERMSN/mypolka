@@ -272,6 +272,9 @@ class CabinetUnitEconomicsService
     {
         $catalog = $this->data->catalog($seller);
         $metrics = [];
+        $actualAds = $this->analytics->usesActualAdvertising($seller, $marketplace)
+            ? $this->analytics->adSpend($seller, $from, $to, $marketplace)
+            : null;
 
         foreach ($this->data->orders($seller) as $order) {
             if ($order->ordered_at->lt($from) || $order->ordered_at->gt($to)) {
@@ -310,9 +313,25 @@ class CabinetUnitEconomicsService
                 $metric['commission'] += $lineRevenue * $commissionRate;
                 $metric['logistics'] += $logisticsCost * $share;
                 $metric['storage'] += $lineRevenue * $this->analytics->storageRate();
-                $metric['ads'] += $lineRevenue * $this->analytics->adsRate();
+                if ($actualAds === null) {
+                    $metric['ads'] += $lineRevenue * $this->analytics->adsRate();
+                }
                 $metric['tax'] += $lineRevenue * $this->analytics->taxRate();
                 $metrics[$listingId] = $metric;
+            }
+        }
+
+        if ($actualAds !== null) {
+            $totalRevenue = array_sum(array_map(
+                static fn (array $metric): float => (float) $metric['revenue'],
+                $metrics,
+            ));
+
+            if ($totalRevenue > 0) {
+                foreach ($metrics as &$metric) {
+                    $metric['ads'] = $actualAds * $metric['revenue'] / $totalRevenue;
+                }
+                unset($metric);
             }
         }
 

@@ -39,6 +39,14 @@ return [
                 'lookback_days' => (int) env('OZON_SYNC_FINANCE_LOOKBACK_DAYS', 30),
                 'types_ttl_minutes' => (int) env('OZON_SYNC_FINANCE_TYPES_TTL_MINUTES', 1440),
             ],
+            'advertising' => [
+                'enabled' => true,
+                'frequency_minutes' => (int) env('OZON_SYNC_ADVERTISING_MINUTES', 60),
+                'lookback_days' => (int) env('OZON_SYNC_ADVERTISING_LOOKBACK_DAYS', 365),
+                'max_report_days' => (int) env('OZON_PERFORMANCE_REPORT_MAX_DAYS', 62),
+                'poll_interval_seconds' => (int) env('OZON_PERFORMANCE_REPORT_POLL_SECONDS', 2),
+                'max_polls' => (int) env('OZON_PERFORMANCE_REPORT_MAX_POLLS', 30),
+            ],
         ],
         'retry' => [
             'max_attempts' => (int) env('OZON_SYNC_MAX_ATTEMPTS', 3),

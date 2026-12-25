@@ -44,9 +44,15 @@
 - Accrual finance and balance sync into `finance_accruals`, `finance_accrual_types` and `finance_balances`
 - Orders, Finance, Dashboard and Unit Economics read real Ozon postings; Finance uses actual accrual rows
 
+### Stage 4.3 — closed
+
+- Ozon Performance token, campaign list and asynchronous statistics reports
+- Report windows split by 62 days, daily grouping, CSV/ZIP parsing into `ad_campaigns`/`ad_campaign_stats`
+- Campaign type/status/budget/payment mapping; Advertising page uses real Ozon campaigns and metrics
+- Actual Ozon ad spend in Dashboard and Unit Economics (allocated by product revenue)
+
 ### Remaining Ozon stages
 
-- Ozon advertising (Stage 4.3)
 - Ozon reviews and product cards (Stage 4.4)
 - Ozon history, real alerts and operations (Stage 4.5)
 - Real Wildberries and Yandex Market API integration

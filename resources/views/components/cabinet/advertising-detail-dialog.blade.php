@@ -70,6 +70,15 @@
                         <dd class="mt-1 font-semibold text-gray-700 tabular-nums dark:text-gray-300"
                             x-text="campaign.daily_budget"></dd>
                     </div>
+                    <div x-show="campaign.budget">
+                        <dt class="text-xs text-gray-400 dark:text-gray-500">{{ __('mypolka.cabinet.advertising.modal.budget_total') }}</dt>
+                        <dd class="mt-1 font-semibold text-gray-700 tabular-nums dark:text-gray-300"
+                            x-text="campaign.budget"></dd>
+                    </div>
+                    <div x-show="campaign.payment_type">
+                        <dt class="text-xs text-gray-400 dark:text-gray-500">{{ __('mypolka.cabinet.advertising.modal.payment_type') }}</dt>
+                        <dd class="mt-1 font-semibold text-gray-700 dark:text-gray-300" x-text="campaign.payment_type"></dd>
+                    </div>
                     <div>
                         <dt class="text-xs text-gray-400 dark:text-gray-500">{{ __('mypolka.fields.type') }}</dt>
                         <dd class="mt-1 font-semibold text-gray-700 dark:text-gray-300" x-text="campaign.type.label"></dd>

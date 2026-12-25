@@ -197,7 +197,7 @@ test('the advertising API validates its local filters and pagination', function 
         ->assertUnprocessable()
         ->assertJsonValidationErrors($field);
 })->with([
-    'unknown status' => [['status' => 'archived'], 'status'],
+    'unknown status' => [['status' => 'deleted'], 'status'],
     'unknown type' => [['type' => 'video'], 'type'],
     'unknown sort' => [['sort' => 'profit'], 'sort'],
     'unknown direction' => [['dir' => 'sideways'], 'dir'],

@@ -410,11 +410,18 @@ return [
             'statuses' => [
                 'active' => 'Active',
                 'paused' => 'Paused',
+                'inactive' => 'Inactive',
+                'stopped' => 'Stopped',
+                'archived' => 'Archived',
             ],
             'types' => [
                 'search' => 'Search',
                 'auto' => 'Auto',
                 'banner' => 'Banners',
+                'sku' => 'Product campaign',
+                'search_promo' => 'Search promo',
+                'video_banner' => 'Video banner',
+                'other' => 'Other',
             ],
             'cards' => [
                 'spend' => 'Ad spend',
@@ -431,6 +438,9 @@ return [
                 'subtitle' => 'Largest campaigns in the selected period',
                 'empty' => 'No campaigns match the selected filter',
             ],
+            'notice' => [
+                'empty' => 'No Ozon advertising data yet. Add Performance API credentials and wait for the advertising sync, or check the sync errors.',
+            ],
             'filters' => [
                 'all_statuses' => 'All statuses',
                 'all_types' => 'All types',
@@ -442,6 +452,8 @@ return [
                 'title' => 'Campaign details',
                 'subtitle' => 'Daily dynamics for the selected period.',
                 'budget' => 'Daily budget',
+                'budget_total' => 'Campaign budget',
+                'payment_type' => 'Payment',
                 'spend_chart' => 'Spend by day',
                 'revenue_chart' => 'Ad revenue by day',
                 'no_data' => 'No statistics for the selected period.',
@@ -1144,6 +1156,9 @@ return [
         'requestFailed' => 'Ozon API request failed.',
         'rateLimited' => 'Ozon API rate limit exceeded for :method.',
         'performanceTokenMissing' => 'Ozon Performance API did not return an access token.',
+        'reportUuidMissing' => 'Ozon Performance API did not return a report identifier.',
+        'reportFailed' => 'Ozon Performance report could not be prepared.',
+        'reportTimeout' => 'Ozon Performance report is still not ready.',
     ],
     'user_menu' => [
         'editProfile' => 'Edit profile',

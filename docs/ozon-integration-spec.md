@@ -1,7 +1,7 @@
 # Техническое задание: интеграция Ozon Seller API в myPolka
 
-- **Статус:** Stage 4.2 реализован, Stage 4.3 запланирован
-- **Версия:** 0.3
+- **Статус:** Stage 4.3 реализован, Stage 4.4 запланирован
+- **Версия:** 0.4
 - **Дата:** 25.12.2026
 - **Этап:** Stage 4 — реальные данные маркетплейсов
 - **Связанные документы:** [README.md](../README.md), [ROADMAP.md](../ROADMAP.md), [AGENTS.md](../AGENTS.md)
@@ -393,8 +393,9 @@
   Finance для Ozon-магазинов строятся на фактических начислениях; типы Ozon сопоставляются с
   `FinanceType`, включая `acquiring` и `other`. Orders/Dashboard/Unit Economics используют
   реальные отправления и выручку. Остаётся перенести распределение фактических начислений
-  (комиссия/логистика/хранение/возвраты/прочие) в блоки юнит-экономики и COGS из `net_price`;
-  реклама и налоговая часть — по мере Stage 4.3/настроек магазина.
+  (комиссия/логистика/хранение/возвраты/прочие) в блоки юнит-экономики и COGS из `net_price`.
+  Реклама уже берётся по фактическому расходу Performance (Stage 4.3); налоговая часть — из
+  настроек магазина.
 - Использовать accrual-методы:
   - `/v1/finance/accrual/types`;
   - `/v1/finance/accrual/by-day`;
@@ -417,6 +418,17 @@
 
 ### 8.8 Реклама
 
+- **Реализовано:** Performance token, `GET /api/client/campaign` с пагинацией,
+  `POST /api/client/statistics`, polling `GET /api/client/statistics/{UUID}` и
+  `GET /api/client/statistics/report`. Отчёты запрашиваются окнами не более 62 дней с
+  `groupBy: DATE`; CSV и ZIP (несколько кампаний) парсятся в `ad_campaign_stats`. Кампании
+  сохраняются в `ad_campaigns` с внешним ID, названием, типом (`SKU`, `SEARCH_PROMO`,
+  `BANNER`, `VIDEO_BANNER`), `paymentType`, состоянием Ozon, бюджетом/дневным бюджетом
+  (миллионные доли рубля → рубли), датами и сырым payload. `AdType`/`AdStatus` расширены,
+  Advertising использует реальные кампании и статистику, а Dashboard/Unit Economics — фактический
+  расход рекламы (распределённый по выручке товаров). Без Performance-ключей раздел остаётся
+  пустым с предупреждением и не подставляет демо-данные. Окна отчётов и даты статистики
+  формируются по Москве.
 - Требуются отдельные Performance-credentials.
 - Получать кампании через `GET /api/client/campaign`.
 - Получать статистику через асинхронный сценарий:
@@ -884,6 +896,10 @@ Ozon предоставляет официальную песочницу Seller
 
 ### Stage 4.3 — Реклама
 
+- **Закрыто:** Performance token/campaign/statistics, асинхронные отчёты с разбиением на окна
+  до 62 дней, разбор CSV/ZIP, `ad_campaigns`/`ad_campaign_stats`, реальная страница Advertising,
+  фактический расход рекламы в Dashboard/Unit Economics, тип синхронизации `advertising` и
+  приёмочные тесты против mock-ozon.
 - Performance token/campaign/statistics.
 - Асинхронные отчёты, CSV/ZIP.
 - Обновление Advertising и рекламной части Unit Economics.

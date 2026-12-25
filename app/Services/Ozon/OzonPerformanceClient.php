@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Minimal Ozon Performance API client used to validate advertising access.
+ * Ozon Performance API client: token, campaigns and asynchronous statistics reports.
  */
 class OzonPerformanceClient
 {
@@ -60,11 +60,96 @@ class OzonPerformanceClient
      */
     public function campaigns(): array
     {
-        $response = $this->request('GET', '/api/client/campaign', [], $this->token(), true);
+        $campaigns = [];
+        $page = 1;
+        $pageSize = 100;
 
-        $campaigns = $response['list'] ?? [];
+        do {
+            $query = $page === 1 ? [] : ['page' => $page, 'pageSize' => $pageSize];
+            $response = $this->request('GET', '/api/client/campaign', $query, $this->token(), true);
+            $list = is_array($response['list'] ?? null) ? array_values($response['list']) : [];
 
-        return is_array($campaigns) ? array_values($campaigns) : [];
+            $campaigns = array_merge($campaigns, $list);
+
+            if (count($list) < $pageSize) {
+                break;
+            }
+
+            $page++;
+        } while ($page <= 100);
+
+        return $campaigns;
+    }
+
+    /**
+     * @param  list<string>  $campaigns
+     */
+    public function submitStatistics(
+        array $campaigns,
+        string $dateFrom,
+        string $dateTo,
+        string $groupBy = 'DATE',
+    ): string {
+        $response = $this->request('POST', '/api/client/statistics', [
+            'campaigns' => array_values(array_map('strval', $campaigns)),
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+            'groupBy' => $groupBy,
+        ], $this->token(), true);
+
+        $uuid = data_get($response, 'UUID') ?? data_get($response, 'uuid');
+
+        if (! is_string($uuid) || $uuid === '') {
+            $exception = new OzonApiException(0, __('mypolka.ozon.reportUuidMissing'), '/api/client/statistics');
+            $this->recordError($exception);
+
+            throw $exception;
+        }
+
+        return $uuid;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function statisticsStatus(string $uuid): array
+    {
+        return $this->request(
+            'GET',
+            '/api/client/statistics/'.rawurlencode($uuid),
+            [],
+            $this->token(),
+            true,
+        );
+    }
+
+    /**
+     * @return array{body: string, content_type: string}
+     */
+    public function statisticsReport(string $link): array
+    {
+        $path = $link;
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            $baseUrl = rtrim((string) config('ozon.performance_base_url'), '/');
+
+            if ($baseUrl !== '' && str_starts_with($path, $baseUrl)) {
+                $path = substr($path, strlen($baseUrl));
+            } else {
+                $parts = parse_url($path);
+                $path = (string) ($parts['path'] ?? '');
+                if (isset($parts['query'])) {
+                    $path .= '?'.$parts['query'];
+                }
+            }
+        }
+
+        $response = $this->send('GET', $path, [], $this->token(), true);
+
+        return [
+            'body' => $response->body(),
+            'content_type' => (string) $response->header('Content-Type'),
+        ];
     }
 
     public static function forgetToken(Seller $store): void
@@ -88,6 +173,22 @@ class OzonPerformanceClient
         ?string $token = null,
         bool $retryUnauthorized = false,
     ): array {
+        $response = $this->send($method, $path, $payload, $token, $retryUnauthorized);
+        $data = $response->json();
+
+        return is_array($data) ? $data : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function send(
+        string $method,
+        string $path,
+        array $payload = [],
+        ?string $token = null,
+        bool $retryUnauthorized = false,
+    ): Response {
         if (blank($this->store->performance_client_id) || blank($this->store->performance_client_secret)) {
             $exception = new OzonApiException(0, __('mypolka.stores.connection.missingCredentials'), $path);
             $this->recordError($exception);
@@ -116,7 +217,7 @@ class OzonPerformanceClient
             }
 
             $response = strtoupper($method) === 'GET'
-                ? $request->get($baseUrl.$path, $payload)
+                ? $request->get($baseUrl.$path, $payload === [] ? null : $payload)
                 : $request->post($baseUrl.$path, $payload === [] ? (object) [] : $payload);
         } catch (OzonApiException $exception) {
             $this->recordError($exception);
@@ -133,7 +234,7 @@ class OzonPerformanceClient
             if ($response->status() === 401 && $token !== null && $retryUnauthorized) {
                 self::forgetToken($this->store);
 
-                return $this->request($method, $path, $payload, $this->token(true), false);
+                return $this->send($method, $path, $payload, $this->token(true), false);
             }
 
             $message = $response->json('error') ?? $response->json('message');
@@ -152,9 +253,7 @@ class OzonPerformanceClient
             throw $apiException;
         }
 
-        $data = $response->json();
-
-        return is_array($data) ? $data : [];
+        return $response;
     }
 
     private function recordError(OzonApiException $exception): void

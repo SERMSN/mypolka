@@ -2,6 +2,7 @@
 
 namespace App\Services\Cabinet;
 
+use App\Models\AdCampaignStat;
 use App\Models\Order;
 use App\Models\ProductStockSnapshot;
 use App\Models\Seller;
@@ -48,6 +49,59 @@ class CabinetAnalyticsService
     public function taxRate(): float
     {
         return self::TAX_RATE;
+    }
+
+    public function usesActualAdvertising(Seller $seller, ?string $marketplace = null): bool
+    {
+        return $seller->data_source === 'ozon'
+            && ($marketplace === null || $marketplace === 'ozon');
+    }
+
+    public function adSpend(
+        Seller $seller,
+        CarbonInterface $start,
+        CarbonInterface $end,
+        ?string $marketplace = null,
+    ): float {
+        if (! $this->usesActualAdvertising($seller, $marketplace)) {
+            return 0.0;
+        }
+
+        return round((float) AdCampaignStat::query()
+            ->where('seller_id', $seller->id)
+            ->where('marketplace', 'ozon')
+            ->whereDate('date', '>=', $start->toDateString())
+            ->whereDate('date', '<=', $end->toDateString())
+            ->sum('spend'), 2);
+    }
+
+    /**
+     * @return array<string, float>
+     */
+    public function dailyAdSpend(
+        Seller $seller,
+        CarbonInterface $start,
+        CarbonInterface $end,
+        ?string $marketplace = null,
+    ): array {
+        if (! $this->usesActualAdvertising($seller, $marketplace)) {
+            return [];
+        }
+
+        $daily = [];
+
+        AdCampaignStat::query()
+            ->where('seller_id', $seller->id)
+            ->where('marketplace', 'ozon')
+            ->whereDate('date', '>=', $start->toDateString())
+            ->whereDate('date', '<=', $end->toDateString())
+            ->get(['date', 'spend'])
+            ->each(function (AdCampaignStat $stat) use (&$daily): void {
+                $date = $stat->date->toDateString();
+                $daily[$date] = ($daily[$date] ?? 0.0) + (float) $stat->spend;
+            });
+
+        return $daily;
     }
 
     /**
@@ -118,8 +172,20 @@ class CabinetAnalyticsService
             $daily[$date] = $bucket;
         }
 
+        $useActualAds = $this->usesActualAdvertising($seller, $marketplace);
+        $dailyAds = $useActualAds ? $this->dailyAdSpend($seller, $start, $end, $marketplace) : [];
+
+        if ($useActualAds) {
+            foreach (array_keys($dailyAds) as $date) {
+                $daily[$date] ??= $this->emptyBucket();
+            }
+        }
+
         foreach ($daily as $date => $bucket) {
-            $daily[$date] = $this->finalizeBucket($bucket);
+            $daily[$date] = $this->finalizeBucket(
+                $bucket,
+                $useActualAds ? ($dailyAds[$date] ?? 0.0) : null,
+            );
         }
 
         $totals = [
@@ -1004,10 +1070,12 @@ class CabinetAnalyticsService
      * @param  array<string, float|int>  $bucket
      * @return array<string, float|int>
      */
-    private function finalizeBucket(array $bucket): array
+    private function finalizeBucket(array $bucket, ?float $ads = null): array
     {
         $bucket['storage'] = round($bucket['revenue'] * self::STORAGE_RATE, 2);
-        $bucket['ads'] = round($bucket['revenue'] * self::ADS_RATE, 2);
+        $bucket['ads'] = $ads !== null
+            ? round($ads, 2)
+            : round($bucket['revenue'] * self::ADS_RATE, 2);
         $bucket['tax'] = round($bucket['revenue'] * self::TAX_RATE, 2);
         $bucket['net_profit'] = round(
             $bucket['revenue'] - $bucket['cogs'] - $bucket['commission'] - $bucket['logistics'] - $bucket['storage'] - $bucket['ads'] - $bucket['tax'],

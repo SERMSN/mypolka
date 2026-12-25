@@ -34,6 +34,10 @@ class OzonSyncScheduler
                     continue;
                 }
 
+                if ($type === 'advertising' && ! $store->hasPerformanceCredentials()) {
+                    continue;
+                }
+
                 $frequency = max(1, (int) ($settings['frequency_minutes'] ?? 1440));
                 $last = SyncRun::query()
                     ->where('seller_id', $store->getKey())

@@ -395,11 +395,18 @@ return [
             'statuses' => [
                 'active' => 'Активна',
                 'paused' => 'Пауза',
+                'inactive' => 'Неактивна',
+                'stopped' => 'Остановлена',
+                'archived' => 'Архив',
             ],
             'types' => [
                 'search' => 'Поиск',
                 'auto' => 'Авто',
                 'banner' => 'Баннеры',
+                'sku' => 'Товарная кампания',
+                'search_promo' => 'Поисковая промо-кампания',
+                'video_banner' => 'Видеобаннер',
+                'other' => 'Прочее',
             ],
             'cards' => [
                 'spend' => 'Расход',
@@ -416,6 +423,9 @@ return [
                 'subtitle' => 'Крупнейшие кампании за выбранный период',
                 'empty' => 'Нет кампаний по выбранному фильтру',
             ],
+            'notice' => [
+                'empty' => 'Данных рекламы Ozon пока нет. Добавьте Performance-ключи и дождитесь синхронизации рекламы или проверьте ошибки синхронизации.',
+            ],
             'filters' => [
                 'all_statuses' => 'Все статусы',
                 'all_types' => 'Все типы',
@@ -427,6 +437,8 @@ return [
                 'title' => 'Детали кампании',
                 'subtitle' => 'Дневная динамика за выбранный период.',
                 'budget' => 'Дневной бюджет',
+                'budget_total' => 'Бюджет кампании',
+                'payment_type' => 'Оплата',
                 'spend_chart' => 'Расход по дням',
                 'revenue_chart' => 'Выручка с рекламы по дням',
                 'no_data' => 'Нет статистики за выбранный период.',
@@ -1304,5 +1316,8 @@ return [
         'requestFailed' => 'Запрос к API Ozon завершился ошибкой.',
         'rateLimited' => 'Превышен лимит запросов к API Ozon для :method.',
         'performanceTokenMissing' => 'Ozon Performance API не вернул access token.',
+        'reportUuidMissing' => 'Ozon Performance API не вернул идентификатор отчёта.',
+        'reportFailed' => 'Ozon Performance не смог подготовить отчёт.',
+        'reportTimeout' => 'Отчёт Ozon Performance так и не стал готов.',
     ],
 ];

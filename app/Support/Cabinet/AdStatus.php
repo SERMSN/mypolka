@@ -6,6 +6,9 @@ enum AdStatus: string
 {
     case Active = 'active';
     case Paused = 'paused';
+    case Inactive = 'inactive';
+    case Stopped = 'stopped';
+    case Archived = 'archived';
 
     /**
      * @return list<string>
@@ -15,6 +18,18 @@ enum AdStatus: string
         return array_map(static fn (self $status): string => $status->value, self::cases());
     }
 
+    public static function fromOzonStatus(string $status): self
+    {
+        return match (strtoupper(trim($status))) {
+            'CAMPAIGN_STATE_RUNNING' => self::Active,
+            'CAMPAIGN_STATE_PAUSED' => self::Paused,
+            'CAMPAIGN_STATE_STOPPED' => self::Stopped,
+            'CAMPAIGN_STATE_ARCHIVED' => self::Archived,
+            'CAMPAIGN_STATE_INACTIVE' => self::Inactive,
+            default => self::Inactive,
+        };
+    }
+
     public function label(): string
     {
         return __('mypolka.cabinet.advertising.statuses.'.$this->value);
@@ -22,6 +37,11 @@ enum AdStatus: string
 
     public function badgeColor(): string
     {
-        return $this === self::Active ? 'success' : 'gray';
+        return match ($this) {
+            self::Active => 'success',
+            self::Inactive => 'warning',
+            self::Stopped => 'error',
+            self::Paused, self::Archived => 'gray',
+        };
     }
 }
