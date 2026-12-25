@@ -15,10 +15,10 @@ and resolved alerts are demo mutations kept in the current browser session.
 2. **Stage 2 — closed:** advertising, prices, reviews, alerts.
 3. **Stage 3 — closed:** unit economics, product cards, reports.
 4. **Stage 4.0 — closed:** Ozon connection/Performance check, queue/scheduler, sync runs/errors,
-   retries and rate limiting; catalog sync is implemented. **Stage 4.1 — in progress:** prices
-   and stocks methods/snapshots remain. Orders, finance, advertising, reviews, then
-   Wildberries/Yandex integration, production hardening and tariffs/subscriptions on top of the
-   `StoreLimit` hook remain.
+   retries and rate limiting. **Stage 4.1 — closed:** catalog, prices, stocks, price/stock
+   snapshots, real Prices/Stocks pages. **Stage 4.2 — in progress:** Ozon orders, returns and
+   finance; then advertising, reviews, Wildberries/Yandex integration, production hardening and
+   tariffs/subscriptions on top of the `StoreLimit` hook.
 
 Keep this list and the stage sections in `README.md` in sync when the roadmap changes.
 The detailed checklist lives in `ROADMAP.md`.
@@ -45,11 +45,11 @@ app/
 │   ├── Middleware/SetLocale.php        # session/cookie locale resolution
 │   ├── Middleware/EnsureStoreExists.php # no-store workspace onboarding guard
 │   └── Requests/                       # CabinetFilterRequest base, per-table, store and review-reply requests
-├── Models/                             # User, Seller, Product, Order, OrderItem, SyncRun, SyncError
+├── Models/                             # User, Seller, Product, ProductPriceSnapshot, ProductStockSnapshot, Order, OrderItem, SyncRun, SyncError
 ├── Services/
 │   ├── Cabinet/                        # fixtures, analytics, overview, finance, advertising, prices, reviews, alerts, counters, unit economics, product cards, reports
 │   ├── Media/AvatarStore.php           # profile-avatar storage and reference-safe deletion
-│   ├── Ozon/                            # Seller/Performance clients, connection checks, catalog sync, sync dispatcher/runner/scheduler
+│   ├── Ozon/                            # Seller/Performance clients, connection checks, catalog/price/stock sync, dispatcher/runner/scheduler
 │   ├── Sync/SyncRecorder.php            # sync progress, error and status persistence
 │   ├── Stores/                         # active/all-stores context and per-account store limit
 │   ├── Orders/OrderPresenter.php       # orders table row presenter
@@ -70,7 +70,7 @@ config/
 └── page-meta.php                       # route <title>/<meta description> translation keys
 
 database/
-├── migrations/                         # users, sellers (stores), products, sync_runs, sync_errors, orders, order_items
+├── migrations/                         # users, sellers (stores), products, price/stock snapshots, sync_runs, sync_errors, orders, order_items
 └── seeders/                            # demo seller and demo orders
 
 lang/
@@ -226,12 +226,29 @@ Store management is server-rendered rather than JSON:
   (`0`/`408`/`429`/`5xx`) are released with exponential backoff or `Retry-After`; non-retryable
   failures fail the run. Method errors go to `sync_errors`; status, mode, cursor and record count
   go to `sync_runs`. No sync runs inside a user HTTP request. The catalog stores current
-  price/stock from product info; dedicated price/stock endpoints, snapshots, orders, finance,
-  reviews and advertising sync are still pending.
+  price/stock from product info; dedicated price/stock endpoints and snapshots are implemented
+  by `OzonPriceSyncService`/`OzonStockSyncService`; orders, finance, reviews and advertising sync
+  are still pending.
 - `products` is generic by `seller_id + marketplace + external_product_id` and stores the fields
   the cabinet catalog needs, including content metadata and nullable `cost` (Ozon does not supply
   cost, so the UI shows `—` rather than a fabricated number). Archived or non-present products
   are excluded from the Ozon catalog view.
+- `OzonPriceSyncService` calls `/v5/product/info/prices` with cursor pagination, updates
+  `products` current price fields (`price`, `old_price`, `min_price`, `net_price`, `currency`),
+  `price_indexes`, `commissions`, `acquiring` and `price_synced_at`, and stores one
+  `product_price_snapshots` row per product per day. `CabinetPriceService` uses snapshots for
+  Ozon history and falls back to the current catalog price before the first snapshot.
+- `OzonStockSyncService` calls `/v4/product/info/stocks` for product totals,
+  `/v2/product/info/stocks-by-warehouse/fbs`, `/v1/product/info/stocks-by-warehouse/fbo` and
+  `/v1/analytics/stocks` for FBO enrichment. It updates `products` stock fields, status,
+  `in_transit` and `stock_synced_at`, and writes `product_stock_snapshots` per product + warehouse
+  + scheme + day with `is_current`. `CabinetDataService::warehouses()` and
+  `CabinetAnalyticsService::stockRows()` use current Ozon snapshots for the warehouse filter and
+  multi-warehouse rows. Optional FBS/FBO/analytics failures are recorded and do not stop the
+  remaining blocks; product totals remain authoritative.
+- `product_price_snapshots` and `product_stock_snapshots` hold history. `is_current` marks the
+  latest stock snapshot set per store. Price history starts at the first snapshot; stock
+  `in_transit` is populated from FBO analytics only, while FBS rows keep 0.
 - `sync_runs` and `sync_errors` are generic sync state tables (`seller_id`, `marketplace`, type,
   mode, status, cursor, records, error, timestamps; errors by method/external id/code/message).
   Statuses are `queued`, `running`, `success`, `partial`, `failed`; modes are `manual`,
@@ -330,10 +347,13 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 
 - `CabinetDataService` — seller accounts, warehouses, marketplace metadata, listing catalog and
   goal target. For `demo` stores catalog/accounts/warehouses are deterministic fixtures; for
-  `ozon` stores the catalog reads present, non-archived rows from `products`. The other generated
-  fixture services must not run for non-demo stores.
+  `ozon` stores the catalog reads present, non-archived rows from `products` and warehouses read
+  current `product_stock_snapshots`. The other generated fixture services must not run for
+  non-demo stores.
 - `CabinetAnalyticsService` — comparisons, aggregates, listing sales, channel/account breakdowns,
-  ABC, top products, product rows/insights, stock rows/insights.
+  ABC, top products, product rows/insights, stock rows/insights. For Ozon stores `stockRows()`
+  reads current `product_stock_snapshots` per warehouse and falls back to catalog rows before
+  the first stock sync.
 - `CabinetFinanceService` — seller ledger derived from orders.
 - `CabinetUnitEconomicsService` — store summary (5 KPI cards, price structure, growth potential),
   per-listing rows and product detail (waterfall bars, donut structure and price/DRR scenarios).
@@ -345,7 +365,8 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 - `CabinetAdvertisingService` — 5 seller accounts × 3 campaign types (search, auto, banners),
   deterministic daily spend/revenue/CTR/CPC/orders, statuses, top campaigns and modal daily series.
 - `CabinetPriceService` — current catalog prices plus deterministic history sampling for demo
-  stores; real stores get a single current-price point until price snapshots exist.
+  stores; Ozon stores use `product_price_snapshots` and fall back to the current catalog price
+  before the first snapshot.
 - `CabinetReviewService` — two reviews per listing for demo stores with deterministic ratings,
   localized text, authors, answers and session replies; real stores have no reviews until the
   Ozon review sync is implemented.
@@ -356,9 +377,10 @@ fields to a query builder; sortable fields are explicit closures in the API cont
   This is intentionally not in MySQL.
 - `CabinetCounterService` — unanswered reviews and open alerts for the current filter.
 - `OzonClient`, `OzonPerformanceClient`, `OzonConnectionService`, `OzonCatalogSyncService`,
-  `OzonSyncDispatcher`, `OzonSyncRunner`, `OzonSyncScheduler`, `OzonRequestLimiter` and
-  `SyncRecorder` — Seller/Performance transport, connection checks, queued/scheduled catalog
-  sync, retries/rate limits and sync state persistence.
+  `OzonPriceSyncService`, `OzonStockSyncService`, `OzonSyncDispatcher`, `OzonSyncRunner`,
+  `OzonSyncScheduler`, `OzonRequestLimiter` and `SyncRecorder` — Seller/Performance transport,
+  connection checks, queued/scheduled catalog/price/stock sync, retries/rate limits and sync
+  state persistence.
 - `StoreContext` — active-store resolution, all-stores mode and the synthetic aggregate store
   scope (including the `current()`/`isAll()`/`activateAll()` API).
 - `StoreLimit` — per-account store creation limit for the future subscription layer.
@@ -418,6 +440,12 @@ follow the same deterministic-fixture approach unless the user asks for persiste
 - `cabinetSummary` (`resources/js/components/cabinet-summary.js`) — async cards/custom summary
   data; used by `advertising-summary`, `reviews-summary`, `alerts-summary`,
   `unit-economics-summary` and `reports-summary`.
+- KPI/summary cards use `x-cabinet.kpi-card`, `x-cabinet.kpi-icon` and
+  `x-cabinet.kpi-skeleton` in the dashboard style: compact `p-4` cards, `size-9` icon tiles,
+  label/value/hint hierarchy. Card payloads include an `icon` name; the icon registry lives in
+  `resources/views/components/cabinet/kpi-icon.blade.php` and new SVG icons live in
+  `resources/views/components/svg`. `summary-cards`, `insights` and
+  `unit-economics-summary` all use the shared card; keep new KPI cards narrow and icon-enabled.
 - `x-cabinet.sort-th` — sortable table header.
 - Detail modals use `x-ui.dialog` and server-rendered SVG paths from `App\Support\Cabinet\Sparkline`:
   - `advertising-detail-dialog`
@@ -573,7 +601,8 @@ Important Alpine details:
   selection; `OzonCatalogSyncTest` covers catalog mapping, pagination, idempotency,
   missing-product marking, queued route/command, job success/failure, retry/backoff/Retry-After,
   duplicate-run protection, scheduler due logic, rate limiting, sync status UI, real product API
-  rows and no demo fallback; `AuthTest` covers email/phone/INN registration
+  rows and no demo fallback; `OzonPriceStockSyncTest` covers price/stock sync, snapshots,
+  Ozon Prices/Stocks APIs, price history and scheduler types; `AuthTest` covers email/phone/INN registration
   uniqueness, phone/email login and no-store
   onboarding; `CabinetPagesTest` covers the Store settings
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
@@ -612,6 +641,8 @@ Important Alpine details:
 - Onboarding/corrections QA is in the workspace-root `.preview/qa-corrections/qa.cjs`. It verifies
   phone login, removed dashboard demo badge/button, left-aligned breadcrumbs, compact attention
   heading, profile phone and the new registration fields.
+- KPI design QA is in the workspace-root `.preview/qa-kpi/screenshot.mjs`. It uses Chromium
+  headless to capture unit-economics, prices and stocks screenshots for the demo account.
 - After changing JS/Blade assets run `npm run build` (or ensure the Vite watcher is running) and
   re-check the GUI at `http://localhost`.
 - Keep `resources/views/layouts/app.blade.php`'s inline `Alpine.store('cabinetFilter')` block and
@@ -659,6 +690,12 @@ Important Alpine details:
 - Don't show demo fixtures for stores with `data_source` other than `demo`; add real DB-backed
   sources for Ozon stores instead of expanding fixture fallbacks. Don't fill missing Ozon cost or
   margin with fabricated numbers; keep them nullable and render the empty marker.
+- Don't build Ozon price history from demo fixtures or a single synthetic point when
+  `product_price_snapshots` exist; use the snapshot tables and the current catalog fallback.
+- Don't build Ozon stock rows from catalog aggregates when `product_stock_snapshots` exist; use
+  current per-warehouse snapshots and keep the warehouse filter in sync.
+- Don't render KPI/summary cards without the shared `x-cabinet.kpi-card`/icon metadata; keep the
+  dashboard-style compact cards.
 - Don't run an Ozon sync synchronously inside a user HTTP request; create a `sync_runs` row and
   dispatch `RunOzonSync`. Don't allow more than one active sync run for a store.
 - Don't conflate Seller and Performance connection state; keep `connection_status` and

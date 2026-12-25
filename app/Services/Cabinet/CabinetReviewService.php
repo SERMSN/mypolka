@@ -67,6 +67,7 @@ class CabinetReviewService
             'cards' => [
                 [
                     'key' => 'total',
+                    'icon' => 'message-circle',
                     'label' => __('mypolka.cabinet.reviews.cards.total'),
                     'value' => Format::number($total),
                     'hint' => __('mypolka.cabinet.reviews.cards.total_hint'),
@@ -74,6 +75,7 @@ class CabinetReviewService
                 ],
                 [
                     'key' => 'unanswered',
+                    'icon' => 'chat',
                     'label' => __('mypolka.cabinet.reviews.cards.unanswered'),
                     'value' => Format::number($unanswered),
                     'hint' => __('mypolka.cabinet.reviews.cards.unanswered_hint'),
@@ -81,6 +83,7 @@ class CabinetReviewService
                 ],
                 [
                     'key' => 'average',
+                    'icon' => 'star',
                     'label' => __('mypolka.cabinet.reviews.cards.average'),
                     'value' => Format::number($average, 1),
                     'hint' => __('mypolka.cabinet.reviews.cards.average_hint'),
@@ -88,6 +91,7 @@ class CabinetReviewService
                 ],
                 [
                     'key' => 'negative',
+                    'icon' => 'alert-triangle',
                     'label' => __('mypolka.cabinet.reviews.cards.negative'),
                     'value' => Format::number($negative),
                     'hint' => __('mypolka.cabinet.reviews.cards.negative_hint'),

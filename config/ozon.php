@@ -15,6 +15,14 @@ return [
                 'enabled' => true,
                 'frequency_minutes' => (int) env('OZON_SYNC_CATALOG_MINUTES', 1440),
             ],
+            'prices' => [
+                'enabled' => true,
+                'frequency_minutes' => (int) env('OZON_SYNC_PRICES_MINUTES', 60),
+            ],
+            'stocks' => [
+                'enabled' => true,
+                'frequency_minutes' => (int) env('OZON_SYNC_STOCKS_MINUTES', 60),
+            ],
         ],
         'retry' => [
             'max_attempts' => (int) env('OZON_SYNC_MAX_ATTEMPTS', 3),

@@ -1,8 +1,8 @@
 # Техническое задание: интеграция Ozon Seller API в myPolka
 
-- **Статус:** черновик
-- **Версия:** 0.1
-- **Дата:** 21.12.2026
+- **Статус:** Stage 4.1 реализован, Stage 4.2 запланирован
+- **Версия:** 0.2
+- **Дата:** 25.12.2026
 - **Этап:** Stage 4 — реальные данные маркетплейсов
 - **Связанные документы:** [README.md](../README.md), [ROADMAP.md](../ROADMAP.md), [AGENTS.md](../AGENTS.md)
 - **Источники:** [Ozon Seller API](https://docs.ozon.ru/api/seller/), [Ozon Performance API](https://docs.ozon.ru/api/performance/), [снимок OpenAPI-схемы от 18.10.2026](https://github.com/MissiaL/ozon-api), [методы управления отзывами](https://dev.ozon.ru/start/367-Metody-upravleniia-otzyvami-v-Seller-API)
@@ -297,6 +297,9 @@
 
 ### 8.3 Цены
 
+- **Реализовано:** `/v5/product/info/prices` с пагинацией, обновление текущих цен в
+  `products` и ежедневные снимки `product_price_snapshots`; Prices использует снимки для
+  истории и падает обратно на текущую цену до первого снимка.
 - Текущая цена, `old_price`, `net_price`, комиссии и ценовые индексы берутся из `/v5/product/info/prices`.
 - Если `net_price` не заполнен, себестоимость и маржа должны отображаться как «нет данных», а не как 0 или случайное значение.
 - Ценовая история не приходит из Ozon. Каждый успешный синк должен сохранять снимок текущей цены.
@@ -307,6 +310,9 @@
 
 ### 8.4 Остатки
 
+- **Реализовано:** общие остатки, FBS/FBO по складам и FBO-аналитика; обновление остатков
+  товара и снимки `product_stock_snapshots` с `is_current`; Stocks фильтрует склады и строит
+  строки из текущих снимков Ozon.
 - Общие остатки по товару берутся из `/v4/product/info/stocks`.
 - Остатки FBS/rFBS по складам — из `/v2/product/info/stocks-by-warehouse/fbs`.
 - Остатки FBO по складам — из `/v1/product/info/stocks-by-warehouse/fbo`.
@@ -839,7 +845,7 @@ Ozon предоставляет официальную песочницу Seller
 
 ### Stage 4.1 — Каталог, цены, остатки
 
-- **Частично реализовано:** каталог, характеристики, описания, контент-рейтинг и категории синхронизируются через очередь в `products`, страница Products читает реальные товары Ozon. Текущие цена и остаток берутся из `product/info/list`; отдельные методы цен/остатков и снимки ещё не подключены.
+- **Закрыто:** каталог, характеристики, описания, контент-рейтинг и категории синхронизируются через очередь в `products`; цены `/v5/product/info/prices` и `product_price_snapshots`; остатки `/v4/product/info/stocks`, `/v2/product/info/stocks-by-warehouse/fbs`, `/v1/product/info/stocks-by-warehouse/fbo`, `/v1/analytics/stocks` и `product_stock_snapshots`; Products/Prices/Stocks читают реальные данные Ozon; KPI-карточки приведены к стилю дашборда.
 - Товары, характеристики, описания, контент-рейтинг.
 - Цены и снимки цен.
 - Остатки и снимки остатков.

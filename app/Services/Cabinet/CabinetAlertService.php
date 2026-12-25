@@ -39,6 +39,7 @@ class CabinetAlertService
             'cards' => [
                 [
                     'key' => 'critical',
+                    'icon' => 'alert-triangle',
                     'label' => __('mypolka.cabinet.alerts.cards.critical'),
                     'value' => Format::number($critical),
                     'hint' => __('mypolka.cabinet.alerts.cards.critical_hint'),
@@ -46,6 +47,7 @@ class CabinetAlertService
                 ],
                 [
                     'key' => 'warning',
+                    'icon' => 'alert-triangle',
                     'label' => __('mypolka.cabinet.alerts.cards.warning'),
                     'value' => Format::number($warning),
                     'hint' => __('mypolka.cabinet.alerts.cards.warning_hint'),
@@ -53,6 +55,7 @@ class CabinetAlertService
                 ],
                 [
                     'key' => 'open',
+                    'icon' => 'bell',
                     'label' => __('mypolka.cabinet.alerts.cards.open'),
                     'value' => Format::number(count($open)),
                     'hint' => __('mypolka.cabinet.alerts.cards.open_hint'),
@@ -60,6 +63,7 @@ class CabinetAlertService
                 ],
                 [
                     'key' => 'resolved',
+                    'icon' => 'check-circle',
                     'label' => __('mypolka.cabinet.alerts.cards.resolved'),
                     'value' => Format::number($resolved),
                     'hint' => __('mypolka.cabinet.alerts.cards.resolved_hint'),

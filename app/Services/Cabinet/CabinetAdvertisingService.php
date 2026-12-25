@@ -57,6 +57,7 @@ class CabinetAdvertisingService
             'cards' => [
                 [
                     'key' => 'spend',
+                    'icon' => 'megaphone',
                     'label' => __('mypolka.cabinet.advertising.cards.spend'),
                     'value' => Format::currency($totalSpend),
                     'hint' => __('mypolka.cabinet.advertising.cards.spend_hint'),
@@ -64,6 +65,7 @@ class CabinetAdvertisingService
                 ],
                 [
                     'key' => 'revenue',
+                    'icon' => 'bar-chart',
                     'label' => __('mypolka.cabinet.advertising.cards.revenue'),
                     'value' => Format::currency($totalRevenue),
                     'hint' => __('mypolka.cabinet.advertising.cards.revenue_hint'),
@@ -71,6 +73,7 @@ class CabinetAdvertisingService
                 ],
                 [
                     'key' => 'drr',
+                    'icon' => 'percent',
                     'label' => __('mypolka.cabinet.advertising.cards.drr'),
                     'value' => Format::percent($totalDrr),
                     'hint' => __('mypolka.cabinet.advertising.cards.drr_hint'),
@@ -78,6 +81,7 @@ class CabinetAdvertisingService
                 ],
                 [
                     'key' => 'active_campaigns',
+                    'icon' => 'target',
                     'label' => __('mypolka.cabinet.advertising.cards.active_campaigns'),
                     'value' => Format::number($active),
                     'hint' => __('mypolka.cabinet.advertising.cards.active_campaigns_hint'),

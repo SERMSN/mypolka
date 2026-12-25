@@ -58,6 +58,7 @@ class CabinetUnitEconomicsService
         $cards = [
             [
                 'key' => 'revenue',
+                'icon' => 'bar-chart',
                 'label' => __('mypolka.cabinet.unit_economics.cards.revenue'),
                 'value' => Format::currency($revenue),
                 'hint' => __('mypolka.cabinet.unit_economics.cards.revenue_hint'),
@@ -65,6 +66,7 @@ class CabinetUnitEconomicsService
             ],
             [
                 'key' => 'expenses',
+                'icon' => 'receipt',
                 'label' => __('mypolka.cabinet.unit_economics.cards.expenses'),
                 'value' => Format::currency($expenses),
                 'hint' => __('mypolka.cabinet.unit_economics.cards.expenses_hint'),
@@ -72,6 +74,7 @@ class CabinetUnitEconomicsService
             ],
             [
                 'key' => 'profit',
+                'icon' => 'trending-up',
                 'label' => __('mypolka.cabinet.unit_economics.cards.profit'),
                 'value' => Format::currency($profit),
                 'hint' => __('mypolka.cabinet.unit_economics.cards.profit_hint'),
@@ -79,6 +82,7 @@ class CabinetUnitEconomicsService
             ],
             [
                 'key' => 'margin',
+                'icon' => 'percent',
                 'label' => __('mypolka.cabinet.unit_economics.cards.margin'),
                 'value' => Format::percent($margin, 1),
                 'hint' => __('mypolka.cabinet.unit_economics.cards.margin_hint'),
@@ -86,6 +90,7 @@ class CabinetUnitEconomicsService
             ],
             [
                 'key' => 'drr',
+                'icon' => 'percent',
                 'label' => __('mypolka.cabinet.unit_economics.cards.drr'),
                 'value' => Format::percent($drr, 1),
                 'hint' => __('mypolka.cabinet.unit_economics.cards.drr_hint'),

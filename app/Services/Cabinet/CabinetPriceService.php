@@ -2,6 +2,7 @@
 
 namespace App\Services\Cabinet;
 
+use App\Models\ProductPriceSnapshot;
 use App\Models\Seller;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Cabinet\Sparkline;
@@ -68,6 +69,7 @@ class CabinetPriceService
             'cards' => [
                 [
                     'key' => 'average',
+                    'icon' => 'tag',
                     'label' => __('mypolka.cabinet.prices.cards.average'),
                     'value' => Format::currency($average),
                     'hint' => __('mypolka.cabinet.prices.cards.average_hint', [
@@ -77,6 +79,7 @@ class CabinetPriceService
                 ],
                 [
                     'key' => 'min',
+                    'icon' => 'arrow-down',
                     'label' => __('mypolka.cabinet.prices.cards.min'),
                     'value' => Format::currency($min),
                     'hint' => __('mypolka.cabinet.prices.cards.min_hint'),
@@ -84,6 +87,7 @@ class CabinetPriceService
                 ],
                 [
                     'key' => 'max',
+                    'icon' => 'arrow-up',
                     'label' => __('mypolka.cabinet.prices.cards.max'),
                     'value' => Format::currency($max),
                     'hint' => __('mypolka.cabinet.prices.cards.max_hint'),
@@ -91,6 +95,7 @@ class CabinetPriceService
                 ],
                 [
                     'key' => 'channels',
+                    'icon' => 'users',
                     'label' => __('mypolka.cabinet.prices.cards.channels'),
                     'value' => Format::number(count($channels)),
                     'hint' => __('mypolka.cabinet.prices.cards.channels_hint'),
@@ -240,6 +245,26 @@ class CabinetPriceService
         }
 
         if (! $seller->usesDemoData()) {
+            $snapshots = ProductPriceSnapshot::query()
+                ->where('seller_id', $seller->id)
+                ->where('marketplace', $listing['marketplace'])
+                ->where('sku', $listing['sku'])
+                ->whereBetween('snapshot_date', [
+                    CarbonImmutable::parse($from)->startOfDay(),
+                    CarbonImmutable::parse($to)->endOfDay(),
+                ])
+                ->orderBy('snapshot_date')
+                ->get();
+
+            if ($snapshots->isNotEmpty()) {
+                return $this->points[$seller->id][$cacheKey] = $snapshots
+                    ->map(fn (ProductPriceSnapshot $snapshot): array => [
+                        'date' => CarbonImmutable::parse($snapshot->snapshot_date->toDateString()),
+                        'price' => (float) $snapshot->price,
+                    ])
+                    ->all();
+            }
+
             return $this->points[$seller->id][$cacheKey] = [[
                 'date' => CarbonImmutable::now(),
                 'price' => (float) $listing['price'],

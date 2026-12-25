@@ -3,6 +3,7 @@
 namespace App\Services\Cabinet;
 
 use App\Models\Order;
+use App\Models\ProductStockSnapshot;
 use App\Models\Seller;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Cabinet\ProductStatus;
@@ -525,6 +526,7 @@ class CabinetAnalyticsService
         $cards = [
             [
                 'key' => 'sku',
+                'icon' => 'box',
                 'label' => __('mypolka.cabinet.products.cards.sku'),
                 'value' => Format::number(count($listings)),
                 'hint' => __('mypolka.cabinet.products.cards.sku_hint'),
@@ -532,6 +534,7 @@ class CabinetAnalyticsService
             ],
             [
                 'key' => 'no_photo',
+                'icon' => 'camera',
                 'label' => __('mypolka.cabinet.products.cards.no_photo'),
                 'value' => Format::number($withoutPhoto),
                 'hint' => __('mypolka.cabinet.products.cards.no_photo_hint'),
@@ -547,6 +550,7 @@ class CabinetAnalyticsService
             $config = config('marketplaces.'.$key);
             $cards[] = [
                 'key' => 'channel_'.$key,
+                'icon' => 'users',
                 'label' => __($config['short_label'] ?? $config['label']),
                 'value' => Format::number($channels[$key] ?? 0),
                 'hint' => __('mypolka.cabinet.products.cards.channel_hint'),
@@ -556,6 +560,7 @@ class CabinetAnalyticsService
 
         $cards[] = [
             'key' => 'with_sales',
+            'icon' => 'trending-up',
             'label' => __('mypolka.cabinet.products.cards.with_sales'),
             'value' => Format::number($withSales),
             'hint' => __('mypolka.cabinet.products.cards.with_sales_hint'),
@@ -610,6 +615,15 @@ class CabinetAnalyticsService
         [$from, $to] = $period->range();
         $sales = $this->listingSales($seller, $from, $to, $marketplace);
         $daysInPeriod = max(1, (int) $from->diffInDays($to->startOfDay()) + 1);
+
+        if ($seller->data_source === 'ozon') {
+            $ozonRows = $this->ozonStockRows($seller, $marketplace, $sales, $daysInPeriod);
+
+            if ($ozonRows !== []) {
+                return $ozonRows;
+            }
+        }
+
         $rows = [];
 
         foreach ($this->data->catalog($seller) as $listingId => $listing) {
@@ -656,6 +670,76 @@ class CabinetAnalyticsService
     }
 
     /**
+     * @param  array<string, array{units: int, revenue: float}>  $sales
+     * @return list<array<string, mixed>>
+     */
+    private function ozonStockRows(Seller $seller, ?string $marketplace, array $sales, int $daysInPeriod): array
+    {
+        $snapshots = ProductStockSnapshot::query()
+            ->where('seller_id', $seller->id)
+            ->where('marketplace', 'ozon')
+            ->current()
+            ->when($marketplace !== null && $marketplace !== 'ozon', fn ($query) => $query->whereRaw('1 = 0'))
+            ->orderBy('warehouse_name')
+            ->orderBy('sku')
+            ->get();
+
+        if ($snapshots->isEmpty()) {
+            return [];
+        }
+
+        $catalog = $this->data->catalog($seller);
+        $marketplaceData = $this->data->marketplace('ozon');
+        $rows = [];
+
+        foreach ($snapshots as $snapshot) {
+            $sku = (string) ($snapshot->sku ?: ($snapshot->offer_id ?: $snapshot->external_product_id));
+            $listingId = 'ozon:'.$sku;
+            $listing = $catalog[$listingId] ?? null;
+
+            if ($listing === null) {
+                continue;
+            }
+
+            $units = (int) ($sales[$listingId]['units'] ?? 0);
+            $days = $this->daysOfStock(['available' => (int) $snapshot->available], $units, $daysInPeriod);
+            $tone = $this->daysTone($days);
+
+            $rows[] = [
+                'id' => $listingId.':'.$snapshot->warehouse_id.':'.$snapshot->scheme,
+                'name' => $listing['name'],
+                'sku' => $sku,
+                'initials' => $listing['initials'],
+                'marketplace' => [
+                    'key' => 'ozon',
+                    'label' => $marketplaceData['label'],
+                    'short_label' => $marketplaceData['short_label'],
+                    'dot_class' => $marketplaceData['dot_class'],
+                ],
+                'store' => $seller->store_name,
+                'store_id' => $seller->id,
+                'warehouse' => [
+                    'id' => (string) $snapshot->warehouse_id,
+                    'name' => $snapshot->warehouse_name ?: __('mypolka.cabinet.warehouses.ozon'),
+                ],
+                'available' => Format::number((int) $snapshot->available).' '.__('mypolka.cabinet.units.pcs'),
+                'available_raw' => (int) $snapshot->available,
+                'avg_daily_sales' => Format::number($units / $daysInPeriod, 1),
+                'avg_daily_sales_raw' => $units / $daysInPeriod,
+                'days_of_stock' => $days !== null ? Format::number($days, 1) : null,
+                'days_of_stock_raw' => $days,
+                'days_badge_class' => $tone === 'gray'
+                    ? BadgeVariants::classes('light', 'gray', 'sm')
+                    : BadgeVariants::classes('light', $tone, 'sm'),
+                'in_transit' => Format::number((int) $snapshot->in_transit).' '.__('mypolka.cabinet.units.pcs'),
+                'in_transit_raw' => (int) $snapshot->in_transit,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
      * @return array{cards: list<array<string, mixed>>, donut: array<string, mixed>}
      */
     public function stockInsights(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
@@ -676,6 +760,7 @@ class CabinetAnalyticsService
         $cards = [
             [
                 'key' => 'available',
+                'icon' => 'layers',
                 'label' => __('mypolka.cabinet.stocks.cards.available'),
                 'value' => Format::number($available).' '.__('mypolka.cabinet.units.pcs'),
                 'hint' => __('mypolka.cabinet.stocks.cards.available_hint'),
@@ -683,6 +768,7 @@ class CabinetAnalyticsService
             ],
             [
                 'key' => 'in_transit',
+                'icon' => 'truck',
                 'label' => __('mypolka.cabinet.stocks.cards.in_transit'),
                 'value' => Format::number($transit).' '.__('mypolka.cabinet.units.pcs'),
                 'hint' => __('mypolka.cabinet.stocks.cards.in_transit_hint'),
@@ -690,6 +776,7 @@ class CabinetAnalyticsService
             ],
             [
                 'key' => 'deficit',
+                'icon' => 'alert-triangle',
                 'label' => __('mypolka.cabinet.stocks.cards.deficit'),
                 'value' => Format::number($deficit),
                 'hint' => __('mypolka.cabinet.stocks.cards.deficit_hint'),
@@ -697,6 +784,7 @@ class CabinetAnalyticsService
             ],
             [
                 'key' => 'average_days',
+                'icon' => 'time',
                 'label' => __('mypolka.cabinet.stocks.cards.average_days'),
                 'value' => Format::number($averageDays).' '.__('mypolka.cabinet.units.days'),
                 'hint' => __('mypolka.cabinet.stocks.cards.average_days_hint'),

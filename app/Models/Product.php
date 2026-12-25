@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
@@ -26,6 +27,9 @@ class Product extends Model
         'old_price',
         'min_price',
         'net_price',
+        'price_indexes',
+        'commissions',
+        'acquiring',
         'cost',
         'currency',
         'stock_available',
@@ -52,6 +56,8 @@ class Product extends Model
         'status',
         'raw_status',
         'synced_at',
+        'price_synced_at',
+        'stock_synced_at',
     ];
 
     protected $hidden = [
@@ -61,6 +67,16 @@ class Product extends Model
     public function seller(): BelongsTo
     {
         return $this->belongsTo(Seller::class);
+    }
+
+    public function priceSnapshots(): HasMany
+    {
+        return $this->hasMany(ProductPriceSnapshot::class);
+    }
+
+    public function stockSnapshots(): HasMany
+    {
+        return $this->hasMany(ProductStockSnapshot::class);
     }
 
     /**
@@ -73,6 +89,9 @@ class Product extends Model
             'old_price' => 'decimal:2',
             'min_price' => 'decimal:2',
             'net_price' => 'decimal:2',
+            'price_indexes' => 'array',
+            'commissions' => 'array',
+            'acquiring' => 'decimal:2',
             'cost' => 'decimal:2',
             'content_rating' => 'decimal:2',
             'stock_available' => 'integer',
@@ -95,6 +114,8 @@ class Product extends Model
             'archived' => 'boolean',
             'is_present' => 'boolean',
             'synced_at' => 'datetime',
+            'price_synced_at' => 'datetime',
+            'stock_synced_at' => 'datetime',
         ];
     }
 }

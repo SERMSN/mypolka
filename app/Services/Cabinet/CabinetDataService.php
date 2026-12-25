@@ -4,6 +4,7 @@ namespace App\Services\Cabinet;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductStockSnapshot;
 use App\Models\Seller;
 use Illuminate\Support\Collection;
 
@@ -152,6 +153,25 @@ class CabinetDataService
     {
         if (isset($this->warehouses[$seller->id])) {
             return $this->warehouses[$seller->id];
+        }
+
+        if ($seller->data_source === 'ozon') {
+            return $this->warehouses[$seller->id] = ProductStockSnapshot::query()
+                ->where('seller_id', $seller->id)
+                ->where('marketplace', 'ozon')
+                ->current()
+                ->select('warehouse_id', 'warehouse_name')
+                ->distinct()
+                ->orderBy('warehouse_name')
+                ->get()
+                ->mapWithKeys(fn (ProductStockSnapshot $row): array => [
+                    (string) $row->warehouse_id => [
+                        'id' => (string) $row->warehouse_id,
+                        'marketplace' => 'ozon',
+                        'name' => $row->warehouse_name ?: __('mypolka.cabinet.warehouses.ozon'),
+                    ],
+                ])
+                ->all();
         }
 
         if (! $seller->usesDemoData()) {
@@ -311,7 +331,6 @@ class CabinetDataService
 
         return $this->catalogs[$seller->id] = $listings;
     }
-
 
     /**
      * @return array<string, array<string, mixed>>

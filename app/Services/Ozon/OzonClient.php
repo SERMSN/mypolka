@@ -128,6 +128,102 @@ class OzonClient
     }
 
     /**
+     * @param  array<string, mixed>  $filter
+     * @return array{items: list<array<string, mixed>>, cursor: string}
+     */
+    public function productPrices(array $filter = [], int $limit = 1000, ?string $cursor = null): array
+    {
+        $response = $this->post('/v5/product/info/prices', [
+            'filter' => $filter === [] ? (object) [] : $filter,
+            'cursor' => $cursor ?? '',
+            'limit' => $limit,
+        ]);
+
+        return [
+            'items' => is_array($response['items'] ?? null) ? $response['items'] : [],
+            'cursor' => isset($response['cursor']) ? (string) $response['cursor'] : '',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filter
+     * @return array{items: list<array<string, mixed>>, cursor: string}
+     */
+    public function productStocks(array $filter = [], int $limit = 1000, ?string $cursor = null): array
+    {
+        $response = $this->post('/v4/product/info/stocks', [
+            'filter' => $filter === [] ? (object) [] : $filter,
+            'cursor' => $cursor ?? '',
+            'limit' => $limit,
+        ]);
+
+        return [
+            'items' => is_array($response['items'] ?? null) ? $response['items'] : [],
+            'cursor' => isset($response['cursor']) ? (string) $response['cursor'] : '',
+        ];
+    }
+
+    /**
+     * @param  list<string>  $offerIds
+     * @param  list<string>  $skus
+     * @return array{products: list<array<string, mixed>>, cursor: string, has_next: bool}
+     */
+    public function productStocksByWarehouse(
+        string $scheme,
+        array $offerIds = [],
+        array $skus = [],
+        int $limit = 1000,
+        ?string $cursor = null,
+    ): array {
+        $path = strtolower($scheme) === 'fbo'
+            ? '/v1/product/info/stocks-by-warehouse/fbo'
+            : '/v2/product/info/stocks-by-warehouse/fbs';
+
+        $payload = [
+            'limit' => $limit,
+            'cursor' => $cursor ?? '',
+        ];
+
+        if ($offerIds !== []) {
+            $payload['offer_id'] = array_values($offerIds);
+        }
+
+        if ($skus !== []) {
+            $payload['sku'] = array_values($skus);
+        }
+
+        $response = $this->post($path, $payload);
+
+        return [
+            'products' => is_array($response['products'] ?? null) ? $response['products'] : [],
+            'cursor' => isset($response['cursor']) ? (string) $response['cursor'] : '',
+            'has_next' => (bool) ($response['has_next'] ?? false),
+        ];
+    }
+
+    /**
+     * @param  list<string>  $skus
+     * @param  list<string>  $warehouseIds
+     * @return list<array<string, mixed>>
+     */
+    public function analyticsStocks(array $skus = [], array $warehouseIds = []): array
+    {
+        $payload = [];
+
+        if ($skus !== []) {
+            $payload['skus'] = array_values($skus);
+        }
+
+        if ($warehouseIds !== []) {
+            $payload['warehouse_ids'] = array_values($warehouseIds);
+        }
+
+        $response = $this->post('/v1/analytics/stocks', $payload);
+
+        return is_array($response['items'] ?? null) ? $response['items'] : [];
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */

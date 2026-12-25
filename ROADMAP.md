@@ -30,11 +30,12 @@
 - Database queue worker and scheduler, `sync_runs`/`sync_errors`, progress and error state in the store UI
 - Retry/backoff, `Retry-After`, per-store rate limiting and duplicate-run protection
 
-### Stage 4.1 — in progress
+### Stage 4.1 — closed
 
-- Ozon catalog sync into `products` is implemented
-- Prices and stocks methods, snapshots and history remain
-- Prices and Stocks pages still need their dedicated Ozon data
+- Ozon catalog sync into `products`
+- Current prices and daily price snapshots (`/v5/product/info/prices`)
+- Stock totals, FBS/FBO warehouse stock and FBO analytics, with current stock snapshots
+- Multi-warehouse Stocks page, real price history on Prices and updated KPI cards
 
 ### Remaining Ozon stages
 

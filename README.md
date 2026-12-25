@@ -24,6 +24,8 @@ primitives, dark/light theme store, and chart setup.
     a revenue / net profit chart with metric tabs and a previous-period overlay, an attention
     signal list, channel, advertising and stock widgets, a monthly goal, ABC analysis, a change
     feed, top products, revenue structure and store accounts. Loading states use skeletons.
+  - KPI and summary blocks across the cabinet use the same compact dashboard-style cards with
+    icon tiles, label/value/hint hierarchy and skeletons.
   - Products, stocks and finance pages: each combines an async insights summary (cards + donut)
     with a filterable, sortable and paginated table backed by dedicated JSON endpoints. Local
     filters, search, URL state and skeletons are supported, and the selected local filters are
@@ -43,7 +45,9 @@ primitives, dark/light theme store, and chart setup.
     the demo account. Ozon stores can validate their Seller and Performance credentials through
     the “Check connection” action. The product catalog is queued and synchronized into the local
     `products` table by the queue worker; scheduled sync runs and their errors are tracked.
-    Orders, prices, stock history, finance, reviews and advertising still need their own Ozon sync.
+    Prices and stocks are synchronized into daily price/stock snapshots; the Prices and Stocks
+    pages use the real per-warehouse data. Orders, finance, reviews and advertising still need
+    their own Ozon sync.
     Store avatars are removed; only the profile avatar remains.
   - Stage 3 tools: unit economics (store summary, price structure, growth potential, per-product
     margin/DRR and a calculation modal with waterfall, donut and scenarios), product cards
@@ -82,10 +86,10 @@ primitives, dark/light theme store, and chart setup.
 2. **Stage 2 — closed:** advertising, prices, reviews, alerts.
 3. **Stage 3 — closed:** unit economics, product cards, reports.
 4. **Stage 4 — in progress:** Ozon Seller API integration. Stage 4.0 closes the sync foundation
-   (queue/scheduler, sync runs/errors, Performance token check, retries and rate limits) and the
-   product catalog sync. Prices/stock snapshots, orders, finance, advertising and reviews remain;
-   then Wildberries/Yandex integration, production hardening and tariffs/subscriptions on top of
-   the `StoreLimit` hook.
+   (queue/scheduler, sync runs/errors, Performance token check, retries and rate limits), Stage
+   4.1 adds catalog, prices, stocks and their snapshots. Orders, finance, advertising and reviews
+   remain; then Wildberries/Yandex integration, production hardening and tariffs/subscriptions on
+   top of the `StoreLimit` hook.
 
 See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 
@@ -360,7 +364,8 @@ finances, reviews and advertising campaigns.
 - Manual catalog sync: `./vendor/bin/sail artisan ozon:sync-catalog {store?}` queues a run for
   every connected Ozon store (or one store id); the queue worker performs the sync.
 - Scheduled sync: the scheduler runs `ozon:sync-dispatch` every minute and queues due catalog
-  runs (daily by default, configurable with `OZON_SYNC_CATALOG_MINUTES`).
+  runs (daily by default, `OZON_SYNC_CATALOG_MINUTES`), prices and stocks (hourly by default,
+  `OZON_SYNC_PRICES_MINUTES` / `OZON_SYNC_STOCKS_MINUTES`).
 - Sync runs and method errors are stored in `sync_runs` and `sync_errors`; retries, backoff and
   per-store rate limits are configured under `OZON_SYNC_*` / `OZON_RATE_LIMIT_*`.
 - Health check: `GET /__mock/health`
@@ -369,10 +374,13 @@ finances, reviews and advertising campaigns.
 The app’s Ozon connection check (`/v1/roles`, `/v1/seller/info`, and when Performance credentials
 are present the Performance token plus campaign list), the queued catalog sync
 (`/v3/product/list`, `/v3/product/info/list`, `/v4/product/info/attributes`,
-`/v1/product/info/description`, `/v1/product/rating-by-sku`, category tree) and the sync
-foundation use this mock when the Ozon base URLs point to it. The mock is treated as the
-production API during Stage 4 development; it models the methods required by the current
-integration specification and is intended for local development, browser QA and parser tests.
+`/v1/product/info/description`, `/v1/product/rating-by-sku`, category tree), the price/stock sync
+(`/v5/product/info/prices`, `/v4/product/info/stocks`,
+`/v2/product/info/stocks-by-warehouse/fbs`, `/v1/product/info/stocks-by-warehouse/fbo`,
+`/v1/analytics/stocks`) and the sync foundation use this mock when the Ozon base URLs point to it.
+The mock is treated as the production API during Stage 4 development; it models the methods
+required by the current integration specification and is intended for local development, browser
+QA and parser tests.
 
 ## Tests
 
@@ -387,8 +395,9 @@ python3 -m unittest discover -s mock-ozon/tests -v
 ```
 
 Ozon feature coverage includes connection checks (Seller + Performance token/campaigns), queued
-catalog dispatch, sync retries/backoff, `Retry-After`, per-store rate limiting, scheduler due
-logic, duplicate-run protection and sync status UI.
+catalog dispatch, price/stock sync and snapshots, Ozon Prices/Stocks API rows, history, sync
+retries/backoff, `Retry-After`, per-store rate limiting, scheduler due logic, duplicate-run
+protection and sync status UI.
 
 The suite uses Laravel's testing environment with in-memory SQLite (as configured in `phpunit.xml`),
 so it does not touch the MySQL database. It covers registration (email/phone/INN uniqueness and
@@ -439,10 +448,10 @@ app/
 ├── Http/Middleware/SetLocale.php
 ├── Http/Middleware/EnsureStoreExists.php      # redirects users without a store to onboarding
 ├── Http/Requests/                            # auth/profile, cabinet filter, and table index requests
-├── Models/                                   # User, Seller (store), Product, Order, OrderItem, SyncRun, SyncError
+├── Models/                                   # User, Seller (store), Product, price/stock snapshots, Order, OrderItem, SyncRun, SyncError
 ├── Services/Cabinet/                         # per-store fixtures, analytics, finance, overview, marketing and stage 3 tools
 ├── Services/Media/                           # profile-avatar storage and cleanup
-├── Services/Ozon/                            # clients, connection check, catalog sync, dispatcher/runner/scheduler
+├── Services/Ozon/                            # clients, connection check, catalog/price/stock sync, dispatcher/runner/scheduler
 ├── Services/Sync/SyncRecorder.php            # sync progress, errors and status persistence
 ├── Services/Stores/                          # active/all-stores context and per-account limit
 ├── Services/DemoDataService.php              # deterministic demo-account workspace generator

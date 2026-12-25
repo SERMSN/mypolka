@@ -245,6 +245,8 @@ test('the unit economics page renders summary, table and detail modal', function
         ->assertSee('Breakdown')
         ->assertSee('What makes up profit')
         ->assertSee('No products with sales for the selected period')
+        ->assertSee('size-9 shrink-0 items-center justify-center rounded-lg', false)
+        ->assertSee("card.icon === 'percent'", false)
         ->assertSee('href="/unit-economics"', false);
 });
 

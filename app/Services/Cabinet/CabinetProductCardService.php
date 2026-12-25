@@ -42,6 +42,7 @@ class CabinetProductCardService
         $cards = [
             [
                 'key' => 'cards',
+                'icon' => 'product-cards',
                 'label' => __('mypolka.cabinet.product_cards.cards.cards'),
                 'value' => Format::number($total),
                 'hint' => __('mypolka.cabinet.product_cards.cards.cards_hint'),
@@ -49,6 +50,7 @@ class CabinetProductCardService
             ],
             [
                 'key' => 'rating',
+                'icon' => 'star',
                 'label' => __('mypolka.cabinet.product_cards.cards.rating'),
                 'value' => Format::percent($averageRating, 0),
                 'hint' => __('mypolka.cabinet.product_cards.cards.rating_hint'),
@@ -56,6 +58,7 @@ class CabinetProductCardService
             ],
             [
                 'key' => 'attention',
+                'icon' => 'alert-triangle',
                 'label' => __('mypolka.cabinet.product_cards.cards.attention'),
                 'value' => Format::number($badCards),
                 'hint' => __('mypolka.cabinet.product_cards.cards.attention_hint'),
@@ -63,6 +66,7 @@ class CabinetProductCardService
             ],
             [
                 'key' => 'media',
+                'icon' => 'camera',
                 'label' => __('mypolka.cabinet.product_cards.cards.media'),
                 'value' => Format::number($noPhoto).' / '.Format::number($noBrand),
                 'hint' => __('mypolka.cabinet.product_cards.cards.media_hint'),

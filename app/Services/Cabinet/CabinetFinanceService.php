@@ -58,6 +58,7 @@ class CabinetFinanceService
         $cards = [
             [
                 'key' => 'inflow',
+                'icon' => 'wallet',
                 'label' => __('mypolka.cabinet.finance.cards.inflow'),
                 'value' => Format::currency($inflow),
                 'hint' => __('mypolka.cabinet.finance.cards.inflow_hint'),
@@ -65,6 +66,7 @@ class CabinetFinanceService
             ],
             [
                 'key' => 'outflow',
+                'icon' => 'receipt',
                 'label' => __('mypolka.cabinet.finance.cards.outflow'),
                 'value' => Format::currency($outflow),
                 'hint' => __('mypolka.cabinet.finance.cards.outflow_hint'),
@@ -72,6 +74,7 @@ class CabinetFinanceService
             ],
             [
                 'key' => 'payouts',
+                'icon' => 'coins',
                 'label' => __('mypolka.cabinet.finance.cards.payouts'),
                 'value' => Format::currency($payouts),
                 'hint' => __('mypolka.cabinet.finance.cards.payouts_hint'),
@@ -79,6 +82,7 @@ class CabinetFinanceService
             ],
             [
                 'key' => 'operations',
+                'icon' => 'list',
                 'label' => __('mypolka.cabinet.finance.cards.operations'),
                 'value' => Format::number(count($transactions)),
                 'hint' => __('mypolka.cabinet.finance.cards.operations_hint'),
