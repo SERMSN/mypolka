@@ -6,9 +6,10 @@
 The seller cabinet now covers stage 1 (overview, orders, products, stocks, finance), stage 2
 (advertising, prices, reviews, alerts), stage 3 (unit economics, product cards, reports) and
 account-level multi-store management. Demo-store cabinet data is deterministic per store and
-read-only; Ozon-source stores read their synced catalog, postings, finance and advertising from
-local tables.
-Review replies and resolved alerts are demo mutations kept in the current browser session.
+read-only; Ozon-source stores read their synced catalog, postings, finance, advertising and
+reviews from local tables.
+Demo review replies and resolved alerts are kept in the current browser session; Ozon replies
+are persisted locally after Ozon accepts them.
 
 ## Roadmap
 
@@ -20,7 +21,8 @@ Review replies and resolved alerts are demo mutations kept in the current browse
    snapshots, real Prices/Stocks pages. **Stage 4.2 — closed:** FBS/FBO postings, returns,
    accrual finance and balance, real Orders/Finance/Dashboard/Unit Economics data. **Stage 4.3 —**
    closed: Performance campaigns/statistics, real Advertising and actual ad spend. **Stage 4.4 —**
-   reviews and product cards next; then Wildberries/Yandex integration, production hardening and
+   closed: reviews/comments/replies and real Ozon product-card quality. **Stage 4.5 —** history,
+   real alerts and operations next; then Wildberries/Yandex integration, production hardening and
    tariffs/subscriptions on top of the `StoreLimit` hook.
 
 Keep this list and the stage sections in `README.md` in sync when the roadmap changes.
@@ -48,11 +50,11 @@ app/
 │   ├── Middleware/SetLocale.php        # session/cookie locale resolution
 │   ├── Middleware/EnsureStoreExists.php # no-store workspace onboarding guard
 │   └── Requests/                       # CabinetFilterRequest base, per-table, store and review-reply requests
-├── Models/                             # User, Seller, Product, snapshots, Order, OrderItem, MarketplaceReturn, FinanceAccrual, FinanceBalance, FinanceAccrualType, AdCampaign, AdCampaignStat, SyncRun, SyncError
+├── Models/                             # User, Seller, Product, snapshots, Order, OrderItem, MarketplaceReturn, FinanceAccrual, FinanceBalance, FinanceAccrualType, AdCampaign, AdCampaignStat, MarketplaceReview, MarketplaceReviewComment, SyncRun, SyncError
 ├── Services/
 │   ├── Cabinet/                        # fixtures, analytics, overview, finance, advertising, prices, reviews, alerts, counters, unit economics, product cards, reports
 │   ├── Media/AvatarStore.php           # profile-avatar storage and reference-safe deletion
-│   ├── Ozon/                            # Seller/Performance clients, connection checks, catalog/price/stock/order/return/finance/advertising sync, dispatcher/runner/scheduler
+│   ├── Ozon/                            # Seller/Performance clients, connection checks, catalog/price/stock/order/return/finance/advertising/reviews sync, dispatcher/runner/scheduler
 │   ├── Sync/SyncRecorder.php            # sync progress, error and status persistence
 │   ├── Stores/                         # active/all-stores context and per-account store limit
 │   ├── Orders/                         # orders table row presenter and KPI summary
@@ -73,7 +75,7 @@ config/
 └── page-meta.php                       # route <title>/<meta description> translation keys
 
 database/
-├── migrations/                         # users, sellers (stores), products, snapshots, orders/items, returns, finance accruals/balances/types, ad campaigns/stats, sync_runs, sync_errors
+├── migrations/                         # users, sellers (stores), products, snapshots, orders/items, returns, finance accruals/balances/types, ad campaigns/stats, reviews/comments, sync_runs, sync_errors
 └── seeders/                            # demo seller and demo orders
 
 lang/
@@ -179,7 +181,7 @@ Store management is server-rendered rather than JSON:
 - **Queue/scheduler:** database queue with Sail `queue` and `scheduler` services;
   `QUEUE_CONNECTION=database`. The scheduler runs `ozon:sync-dispatch` every minute; configured
   Ozon types are catalog daily, prices/stocks hourly, orders every 15 minutes, returns every 30
-  minutes, finance hourly and advertising hourly.
+  minutes, finance hourly, advertising hourly and reviews hourly.
 - **Pest** feature tests use in-memory SQLite; the running application uses MySQL.
 - No React, Vue, Livewire, Filament or Inertia. Do not add Composer/NPM dependencies without approval.
 
@@ -235,7 +237,7 @@ Store management is server-rendered rather than JSON:
   failures fail the run. Method errors go to `sync_errors`; status, mode, cursor and record count
   go to `sync_runs`. No sync runs inside a user HTTP request. The catalog stores current
   price/stock from product info; dedicated price/stock endpoints and snapshots are implemented
-  by `OzonPriceSyncService`/`OzonStockSyncService`; reviews sync is still pending.
+  by `OzonPriceSyncService`/`OzonStockSyncService`.
 - `products` is generic by `seller_id + marketplace + external_product_id` and stores the fields
   the cabinet catalog needs, including content metadata and nullable `cost` (Ozon does not supply
   cost, so the UI shows `—` rather than a fabricated number). Archived or non-present products
@@ -306,8 +308,29 @@ Store management is server-rendered rather than JSON:
   demo `ADS_RATE` to Ozon stores. `CabinetUnitEconomicsService` uses the same actual ad spend for
   the summary and allocates it across product rows by revenue share. Missing advertising data for
   an Ozon store means zero ad spend, not a fabricated estimate.
+- `OzonReviewSyncService` loads `/v2/review/list` with `published_from`/`published_to` filters and
+  `last_id` cursor pagination, upserts `marketplace_reviews`, maps product names from catalog SKUs
+  and fetches `/v1/review/comment/list` per review when `comments_amount > 0`. Comments are stored
+  in `marketplace_review_comments`; `answered`/`answer_text`/`answer_published_at` are derived from
+  the latest published owner comment. Initial lookback is 365 days, incremental overlap 3 days by
+  default; after a subscription-restricted run the next run does a full refresh. Reviews use a
+  403 guard: `reviews_unavailable` is set on the store and the sync run still completes without a
+  `SyncError`; successful runs clear it and set `reviews_synced_at`.
+- `CabinetReviewService` uses fixtures for `demo` stores, but for Ozon stores reads
+  `marketplace_reviews`/`marketplace_review_comments`. The author is `Ozon customer`, the product
+  name comes from the catalog (SKU fallback), and the review table exposes Ozon status/media
+  counts. Real replies call `/v1/review/comment/create` with `mark_review_as_processed`, then
+  persist the owner comment and update the review to `answered`/`PROCESSED`; API failures return
+  translated JSON errors. Ozon stores never read session demo replies; `reviews_unavailable` adds
+  a yellow notice to the Reviews summary.
+- `CabinetProductCardService` keeps the demo checklist for demo stores, but for real Ozon stores
+  uses `title`, `brand`, `photo`, `description`, `characteristics`, `has_video`,
+  `content_rating` and `barcode` checks (8 checks) and omits SEO/cost. Ozon cards expose
+  `supports_seo=false`, `supports_content_rating=true`, raw content rating and media presence;
+  missing `content_rating` renders as missing/`—`, not a random value. Demo cards keep their
+  existing 9-check SEO/cost checklist.
 - Ozon sync type defaults: catalog daily, prices/stocks hourly, orders every 15 minutes, returns
-  every 30 minutes, finance hourly and advertising hourly. Initial/incremental windows and
+  every 30 minutes, finance hourly, advertising hourly and reviews hourly. Initial/incremental windows and
   frequencies are configured under `ozon.sync.types.*` with `OZON_SYNC_*_MINUTES` /
   `OZON_SYNC_*_LOOKBACK_DAYS`; the scheduler dispatches one due type per store per minute.
 - `sync_runs` and `sync_errors` are generic sync state tables (`seller_id`, `marketplace`, type,
@@ -426,8 +449,10 @@ fields to a query builder; sortable fields are explicit closures in the API cont
   `ad_campaign_stats` spend by product revenue, while commission/logistics/storage/tax
   allocation still uses the existing rate-based layer. Finance uses actual `finance_accruals`;
   wiring actual accrual fees into unit economics is a follow-up.
-- `CabinetProductCardService` — deterministic completeness checklist, content rating, quality
-  distribution, table rows and per-card detail. Quality fields live in `CabinetDataService::catalog()`.
+- `CabinetProductCardService` — completeness checklist, content rating, quality distribution,
+  table rows and per-card detail. Demo stores use the 9-check checklist with SEO/cost; real Ozon
+  stores use the 8-check real-data checklist (title, brand, photo, description, characteristics,
+  video presence, content rating, barcode). Quality fields live in `CabinetDataService::catalog()`.
 - `CabinetReportService` — report counts, CSV/XLSX export rows for orders, products and finance,
   and last-export timestamps in the cache.
 - `OrderSummaryService` — builds the four Orders KPI cards for the period/marketplace scope:
@@ -441,8 +466,9 @@ fields to a query builder; sortable fields are explicit closures in the API cont
   stores; Ozon stores use `product_price_snapshots` and fall back to the current catalog price
   before the first snapshot.
 - `CabinetReviewService` — two reviews per listing for demo stores with deterministic ratings,
-  localized text, authors, answers and session replies; real stores have no reviews until the
-  Ozon review sync is implemented.
+  localized text, authors, answers and session replies. Ozon stores read synced
+  `marketplace_reviews`/comments, reply through Ozon API, and use `reviews_unavailable` for the
+  subscription-restricted state; demo session replies are never used for Ozon stores.
 - `CabinetAlertService` — alerts derived from current stock, ad DRR, unanswered reviews, price
   drops and sync errors; severities, filters, summary and session resolution. Some generated
   alerts are mock-resolved for the demo.
@@ -452,10 +478,10 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 - `OzonClient`, `OzonPerformanceClient`, `OzonConnectionService`, `OzonCatalogSyncService`,
   `OzonPriceSyncService`, `OzonStockSyncService`, `OzonOrderSyncService`,
   `OzonReturnSyncService`, `OzonFinanceSyncService`, `OzonAdvertisingSyncService`,
-  `OzonPerformanceReportParser`, `OzonSyncDispatcher`, `OzonSyncRunner`, `OzonSyncScheduler`,
-  `OzonRequestLimiter` and `SyncRecorder` — Seller/Performance transport, connection checks,
-  queued/scheduled catalog/price/stock/order/return/finance/advertising sync, CSV/ZIP report
-  parsing, retries/rate limits and sync state persistence.
+  `OzonPerformanceReportParser`, `OzonReviewSyncService`, `OzonSyncDispatcher`, `OzonSyncRunner`,
+  `OzonSyncScheduler`, `OzonRequestLimiter` and `SyncRecorder` — Seller/Performance transport,
+  connection checks, queued/scheduled catalog/price/stock/order/return/finance/advertising/reviews
+  sync, CSV/ZIP report parsing, retries/rate limits and sync state persistence.
 - `StoreContext` — active-store resolution, all-stores mode and the synthetic aggregate store
   scope (including the `current()`/`isAll()`/`activateAll()` API).
 - `StoreLimit` — per-account store creation limit for the future subscription layer.
@@ -478,7 +504,8 @@ follow the same deterministic-fixture approach unless the user asks for persiste
 - Prices filters: search and sorting only; the shared period changes change/min/max/history.
   Current-price summary and channel donut reflect the current snapshot.
 - Reviews filters: search, rating, answer status (`answered`, `unanswered`), sorting, pagination.
-  Replying to a review stores the answer in the seller session and updates the row/status.
+  Demo replies are session-scoped; Ozon replies call `/v1/review/comment/create` and persist the
+  owner comment plus the answered/PROCESSED local state.
 - Alerts filters: search, severity (`info`, `warning`, `critical`), type (`stock_low`, `ad_drr`,
   `review_unanswered`, `price_drop`, `sync_error`), status (`open`, `resolved`), sorting,
   pagination. Resolve stores an override in the seller session.
@@ -497,6 +524,9 @@ follow the same deterministic-fixture approach unless the user asks for persiste
   (`brand`, `photo_count`, `description_length`, `characteristics_count`, `video_count`,
   SEO flags, barcode and `marketplace_score`). Completeness is 65% checklist + 35% marketplace
   score. Quality status thresholds are `>=80` good, `>=55` average, otherwise bad.
+  For Ozon stores the checklist instead uses real catalog data, `has_video`, `content_rating` and
+  barcode (8 checks, no SEO/cost); the modal hides SEO, shows the Ozon content rating and treats a
+  missing rating as missing/`—`.
 - Reports are download cards for `orders`, `products` and `finance` with CSV (`;`, BOM) and
   XLSX (`App\Support\Export\XlsxWriter`, no external package) exports. Products export the
   current catalog regardless of period; orders and finance use the selected period and marketplace.
@@ -698,6 +728,10 @@ Important Alpine details:
   campaign mapping, CSV/ZIP report parsing,
   62-day report chunking, actual ad spend in Advertising/Dashboard/Unit Economics, idempotency,
   a scheduler guard for missing Performance credentials and localized Advertising labels;
+  `OzonReviewSyncTest` covers review/comment pagination, product-name mapping, answered state,
+  Ozon reply persistence, subscription 403 handling, scheduler dispatch and error responses;
+  `OzonProductCardsTest` covers the Ozon real-data checklist, content rating/media presence,
+  missing-check filters and the `supports_seo`/content-rating detail flags;
   `AuthTest` covers email/phone/INN registration uniqueness, phone/email login and no-store
   onboarding; `CabinetPagesTest` covers the Store settings
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
@@ -745,6 +779,9 @@ Important Alpine details:
   Ozon store and captures real Orders/Finance screenshots.
 - Stage 4.3 QA is in the workspace-root `.preview/qa-kpi/stage43.mjs`. It activates a temporary
   Ozon store and captures real Advertising, campaign-modal and Unit Economics screenshots.
+- Stage 4.4 QA is in the workspace-root `.preview/qa-kpi/stage44.mjs`. It activates a temporary
+  Ozon store and captures real Reviews, reply-modal, Product Cards and product-card modal
+  screenshots.
 - After changing JS/Blade assets run `npm run build` (or ensure the Vite watcher is running) and
   re-check the GUI at `http://localhost`.
 - Keep `resources/views/layouts/app.blade.php`'s inline `Alpine.store('cabinetFilter')` block and
@@ -767,8 +804,8 @@ Important Alpine details:
   storage files. They are ignored intentionally.
 - Don't create a `tailwind.config.js`, and don't inline CSS when Tailwind tokens/utilities exist.
 - Don't edit vendor code or the upstream TailAdmin template directly for app features.
-- Don't put private demo-mutation state in MySQL. Review replies and resolved alerts belong to
-  `CabinetDemoState` and the current seller session.
+- Don't put private demo-mutation state in MySQL. Demo review replies and resolved alerts belong
+  to `CabinetDemoState` and the current seller session; Ozon replies belong to the review tables.
 - Don't assume one store per user or use `$user->seller` for the active workspace. Use
   `ensureSeller()`, `activeStore()` or `StoreContext`; use `$user->stores()` for the collection.
 - Don't manage store name/marketplace from the profile page. Those settings belong to the Stores
@@ -814,6 +851,12 @@ Important Alpine details:
 - Don't request a Performance statistics report longer than 62 days; split into chunks and merge.
 - Don't assume a multi-campaign Performance report is a CSV; Ozon returns a ZIP of per-campaign
   CSVs. Parse both and convert budgets from millionths of a ruble.
+- Don't use demo/session reviews or replies for an Ozon store; read `marketplace_reviews` and
+  `marketplace_review_comments`, send replies to Ozon, and persist the server state.
+- Don't treat a missing reviews subscription (403) as a `SyncError` or fail the store sync; mark
+  `reviews_unavailable` and show the notice.
+- Don't use SEO/cost checks or `video_count` for Ozon product cards; use `has_video`,
+  `content_rating` and the 8-check Ozon checklist. Never fabricate a missing content rating.
 - Don't run an Ozon sync synchronously inside a user HTTP request; create a `sync_runs` row and
   dispatch `RunOzonSync`. Don't allow more than one active sync run for a store.
 - Don't conflate Seller and Performance connection state; keep `connection_status` and

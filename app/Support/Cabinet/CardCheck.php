@@ -11,6 +11,7 @@ enum CardCheck: string
     case Characteristics = 'characteristics';
     case Video = 'video';
     case Seo = 'seo';
+    case Content = 'content';
     case Barcode = 'barcode';
     case Cost = 'cost';
 

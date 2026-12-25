@@ -21,6 +21,15 @@
     </div>
 
     <div x-show="!error" class="space-y-6">
+        <div x-show="!loading && data.unavailable" x-cloak>
+            <x-ui.alert variant="warning" class="p-4">
+                <x-svg.alert class="size-5" />
+                <x-ui.alert.description>
+                    {{ __('mypolka.cabinet.reviews.availability.unavailable') }}
+                </x-ui.alert.description>
+            </x-ui.alert>
+        </div>
+
         <x-cabinet.summary-cards />
 
         <section class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 dark:border-gray-800 dark:bg-white/3">

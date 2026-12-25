@@ -162,10 +162,15 @@
                                         <dt class="text-gray-400 dark:text-gray-500">{{ __('mypolka.cabinet.product_cards.modal.characteristics') }}</dt>
                                         <dd class="mt-1 font-medium text-gray-700 tabular-nums dark:text-gray-200" x-text="card.content.characteristics_count"></dd>
                                     </div>
-                                    <div>
+                                    <div x-show="card.content.supports_seo">
                                         <dt class="text-gray-400 dark:text-gray-500">{{ __('mypolka.cabinet.product_cards.modal.seo') }}</dt>
                                         <dd class="mt-1 font-medium text-gray-700 dark:text-gray-200"
                                             x-text="(card.content.has_seo_title ? '✓' : '—') + ' / ' + (card.content.has_seo_description ? '✓' : '—')"></dd>
+                                    </div>
+                                    <div x-show="card.content.supports_content_rating">
+                                        <dt class="text-gray-400 dark:text-gray-500">{{ __('mypolka.cabinet.product_cards.modal.content_rating_ozon') }}</dt>
+                                        <dd class="mt-1 font-medium text-gray-700 dark:text-gray-200"
+                                            x-text="card.content.content_rating_formatted"></dd>
                                     </div>
                                     <div>
                                         <dt class="text-gray-400 dark:text-gray-500">{{ __('mypolka.cabinet.product_cards.modal.barcode') }}</dt>

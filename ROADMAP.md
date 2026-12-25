@@ -51,9 +51,16 @@
 - Campaign type/status/budget/payment mapping; Advertising page uses real Ozon campaigns and metrics
 - Actual Ozon ad spend in Dashboard and Unit Economics (allocated by product revenue)
 
+### Stage 4.4 — closed
+
+- Ozon review list, comments and seller replies (`/v2/review/list`, `/v1/review/comment/list`, `/v1/review/comment/create`)
+- Reviews and comments stored in `marketplace_reviews`/`marketplace_review_comments`; answered state from published owner comments
+- Subscription-restricted reviews marked unavailable without failing the whole store sync
+- Reviews page uses real Ozon reviews and comments; replies are sent to Ozon and persisted locally
+- Ozon product cards use real catalog, attributes, content rating and media flags; checks adapted to Ozon data (no SEO/cost checks)
+
 ### Remaining Ozon stages
 
-- Ozon reviews and product cards (Stage 4.4)
 - Ozon history, real alerts and operations (Stage 4.5)
 - Real Wildberries and Yandex Market API integration
 - Production hardening: backups, monitoring, CI and deployment

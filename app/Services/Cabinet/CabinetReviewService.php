@@ -2,11 +2,16 @@
 
 namespace App\Services\Cabinet;
 
+use App\Models\MarketplaceReview;
+use App\Models\MarketplaceReviewComment;
 use App\Models\Seller;
+use App\Services\Ozon\OzonApiException;
+use App\Services\Ozon\OzonClient;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Format;
 use App\Support\Ui\BadgeVariants;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 /**
  * Per-seller review fixtures plus session-scoped demo replies.
@@ -100,6 +105,7 @@ class CabinetReviewService
             ],
             'distribution' => $distribution,
             'total' => $total,
+            'unavailable' => $seller->data_source === 'ozon' && (bool) $seller->reviews_unavailable,
         ];
     }
 
@@ -109,7 +115,7 @@ class CabinetReviewService
     public function rows(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
     {
         [$from, $to] = $period->range();
-        $replies = $this->state->reviewReplies($seller);
+        $replies = $seller->data_source === 'ozon' ? [] : $this->state->reviewReplies($seller);
 
         return array_values(array_map(
             fn (array $review): array => $this->present($review, $replies[$review['id']] ?? null),
@@ -123,6 +129,10 @@ class CabinetReviewService
 
     public function reply(Seller $seller, string $reviewId, string $answer): bool
     {
+        if ($seller->data_source === 'ozon') {
+            return $this->replyOzon($seller, $reviewId, $answer);
+        }
+
         $exists = collect($this->baseReviews($seller))->contains('id', $reviewId);
 
         if (! $exists) {
@@ -151,6 +161,10 @@ class CabinetReviewService
     {
         if (isset($this->baseReviews[$seller->id])) {
             return $this->baseReviews[$seller->id];
+        }
+
+        if ($seller->data_source === 'ozon') {
+            return $this->baseReviews[$seller->id] = $this->ozonReviews($seller);
         }
 
         if (! $seller->usesDemoData()) {
@@ -211,6 +225,119 @@ class CabinetReviewService
     }
 
     /**
+     * @return list<array<string, mixed>>
+     */
+    private function ozonReviews(Seller $seller): array
+    {
+        $account = $this->data->accounts($seller)[0] ?? null;
+        $storeName = is_array($account)
+            ? (string) ($account['name'] ?? '')
+            : $seller->store_name;
+
+        return MarketplaceReview::query()
+            ->where('seller_id', $seller->id)
+            ->where('marketplace', 'ozon')
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function (MarketplaceReview $review) use ($storeName): array {
+                $sku = (string) ($review->sku ?? '');
+                $name = $review->product_name
+                    ?: __('mypolka.cabinet.reviews.unknownProduct', ['sku' => $sku !== '' ? $sku : '—']);
+
+                return [
+                    'id' => $review->external_review_id,
+                    'listing_id' => 'ozon:'.$sku,
+                    'name' => $name,
+                    'sku' => $sku,
+                    'initials' => $this->initials($name),
+                    'store' => $storeName,
+                    'marketplace' => 'ozon',
+                    'rating' => (int) $review->rating,
+                    'text' => (string) ($review->text ?? ''),
+                    'author' => __('mypolka.cabinet.reviews.ozonCustomer'),
+                    'published_at' => $review->published_at ?? CarbonImmutable::now(),
+                    'answered' => (bool) $review->answered,
+                    'answer' => $review->answer_text,
+                    'answered_at' => $review->answer_published_at,
+                    'photos_amount' => (int) $review->photos_amount,
+                    'videos_amount' => (int) $review->videos_amount,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    private function replyOzon(Seller $seller, string $reviewId, string $answer): bool
+    {
+        $review = MarketplaceReview::query()
+            ->where('seller_id', $seller->id)
+            ->where('marketplace', 'ozon')
+            ->where('external_review_id', $reviewId)
+            ->first();
+
+        if ($review === null) {
+            return false;
+        }
+
+        $text = trim($answer);
+        $client = new OzonClient($seller);
+
+        try {
+            $response = $client->createReviewComment($reviewId, $text);
+        } catch (OzonApiException $exception) {
+            if ($exception->status === 403) {
+                $seller->forceFill(['reviews_unavailable' => true])->save();
+            }
+
+            throw $exception;
+        }
+
+        $commentId = (string) ($response['comment_id'] ?? '');
+        if ($commentId === '') {
+            $commentId = 'local-'.Str::uuid();
+        }
+
+        $now = CarbonImmutable::now();
+
+        MarketplaceReviewComment::query()->updateOrCreate(
+            [
+                'seller_id' => $seller->id,
+                'marketplace' => 'ozon',
+                'external_comment_id' => $commentId,
+            ],
+            [
+                'review_id' => $review->getKey(),
+                'is_owner' => true,
+                'is_published' => true,
+                'is_official' => false,
+                'is_rejected' => false,
+                'text' => $text,
+                'published_at' => $now,
+                'raw_payload' => [
+                    'id' => $commentId,
+                    'is_owner' => true,
+                    'is_published' => true,
+                    'text' => $text,
+                    'published_at' => $now->toIso8601String(),
+                ],
+                'synced_at' => $now,
+            ],
+        );
+
+        $review->forceFill([
+            'answered' => true,
+            'answer_text' => $text,
+            'answer_published_at' => $now,
+            'status' => 'PROCESSED',
+            'comments_amount' => $review->comments()->count(),
+            'synced_at' => $now,
+        ])->save();
+
+        return true;
+    }
+
+    /**
      * @param  array<string, mixed>  $review
      * @param  array{answer: string, answered_at: string}|null  $reply
      * @return array<string, mixed>
@@ -258,7 +385,18 @@ class CabinetReviewService
             'published_formatted' => Format::dateTime($review['published_at']),
             'answered_at' => $answeredAt?->toDateTimeString(),
             'answered_at_formatted' => $answeredAt !== null ? Format::dateTime($answeredAt) : null,
+            'photos' => (int) ($review['photos_amount'] ?? 0),
+            'videos' => (int) ($review['videos_amount'] ?? 0),
         ];
+    }
+
+    private function initials(string $name): string
+    {
+        $parts = preg_split('/\s+/u', trim($name)) ?: [];
+
+        return mb_strtoupper(
+            mb_substr($parts[0] ?? '', 0, 1).mb_substr($parts[1] ?? '', 0, 1),
+        );
     }
 
     private function choice(string|array $options, int $seed): string

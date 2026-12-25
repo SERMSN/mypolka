@@ -406,6 +406,7 @@ class CabinetDataService
                 'brand' => $product->brand,
                 'photo_count' => (int) $product->photo_count,
                 'video_count' => (int) $product->video_count,
+                'has_video' => (bool) $product->has_video,
                 'description_length' => (int) $product->description_length,
                 'characteristics_count' => (int) $product->characteristics_count,
                 'has_seo_title' => (bool) $product->has_seo_title,
@@ -414,6 +415,9 @@ class CabinetDataService
                 'marketplace_score' => $product->content_rating !== null
                     ? (int) round((float) $product->content_rating)
                     : 0,
+                'content_rating' => $product->content_rating !== null
+                    ? (float) $product->content_rating
+                    : null,
                 'status' => $product->status === 'active' ? 'active' : 'out_of_stock',
             ];
         }

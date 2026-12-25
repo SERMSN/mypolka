@@ -87,6 +87,7 @@ class OzonSyncRunner
             'returns' => (int) (app(OzonReturnSyncService::class)->sync($seller, $recorder)['records'] ?? 0),
             'finance' => (int) (app(OzonFinanceSyncService::class)->sync($seller, $recorder)['records'] ?? 0),
             'advertising' => (int) (app(OzonAdvertisingSyncService::class)->sync($seller, $recorder)['records'] ?? 0),
+            'reviews' => (int) (app(OzonReviewSyncService::class)->sync($seller, $recorder)['records'] ?? 0),
             default => throw new OzonApiException(
                 0,
                 __('mypolka.sync.unsupportedType', ['type' => $run->type]),

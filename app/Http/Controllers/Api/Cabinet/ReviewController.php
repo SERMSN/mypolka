@@ -8,6 +8,7 @@ use App\Http\Requests\ReviewIndexRequest;
 use App\Http\Requests\ReviewReplyRequest;
 use App\Services\Cabinet\CabinetCounterService;
 use App\Services\Cabinet\CabinetReviewService;
+use App\Services\Ozon\OzonApiException;
 use App\Support\Cabinet\CabinetTable;
 use Illuminate\Http\JsonResponse;
 
@@ -110,7 +111,17 @@ class ReviewController extends Controller
         $period = $request->period();
         $marketplace = $request->marketplace();
 
-        if (! $service->reply($seller, $review, $answer)) {
+        try {
+            $replied = $service->reply($seller, $review, $answer);
+        } catch (OzonApiException $exception) {
+            return response()->json([
+                'message' => $exception->status === 403
+                    ? __('mypolka.cabinet.reviews.availability.unavailable')
+                    : __('mypolka.cabinet.reviews.reply.failed'),
+            ], 422);
+        }
+
+        if (! $replied) {
             abort(404);
         }
 

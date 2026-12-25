@@ -25,7 +25,7 @@ class CabinetProductCardService
         $noBrand = 0;
 
         foreach ($this->listings($seller, $marketplace) as $listing) {
-            $item = $this->quality($listing);
+            $item = $this->quality($listing, $seller->data_source === 'ozon');
             $quality[] = $item;
             $noPhoto += $listing['photo_count'] > 0 ? 0 : 1;
             $noBrand += filled($listing['brand']) ? 0 : 1;
@@ -158,7 +158,7 @@ class CabinetProductCardService
         $rows = [];
 
         foreach ($this->listings($seller, $marketplace) as $listing) {
-            $quality = $this->quality($listing);
+            $quality = $this->quality($listing, $seller->data_source === 'ozon');
             $status = CardQualityStatus::from($quality['status']);
             $issues = count($quality['missing_keys']);
 
@@ -210,7 +210,8 @@ class CabinetProductCardService
             return null;
         }
 
-        $quality = $this->quality($listing);
+        $ozonStore = $seller->data_source === 'ozon';
+        $quality = $this->quality($listing, $ozonStore);
         $status = CardQualityStatus::from($quality['status']);
 
         return [
@@ -246,10 +247,18 @@ class CabinetProductCardService
                 'brand' => $listing['brand'] ?: '—',
                 'photo_count' => $listing['photo_count'],
                 'video_count' => $listing['video_count'],
+                'has_video' => (bool) ($listing['has_video'] ?? ((int) $listing['video_count'] > 0)),
                 'description_length' => $listing['description_length'],
                 'characteristics_count' => $listing['characteristics_count'],
                 'has_seo_title' => $listing['has_seo_title'],
                 'has_seo_description' => $listing['has_seo_description'],
+                'supports_seo' => ! $ozonStore,
+                'supports_content_rating' => $ozonStore,
+                'content_rating' => $listing['content_rating'] ?? null,
+                'content_rating_formatted' => ($listing['content_rating'] ?? null) !== null
+                    && (float) $listing['content_rating'] > 0
+                    ? Format::number((float) $listing['content_rating'], 1).' / 100'
+                    : '—',
                 'has_barcode' => $listing['has_barcode'],
                 'marketplace_score' => $listing['marketplace_score'],
                 'price' => Format::currency($listing['price']),
@@ -263,19 +272,32 @@ class CabinetProductCardService
      * @param  array<string, mixed>  $listing
      * @return array{percent: int, rating: int, score: int, status: string, checks: list<array<string, mixed>>, missing_keys: list<string>, hints: list<string>}
      */
-    public function quality(array $listing): array
+    public function quality(array $listing, bool $ozonStore = false): array
     {
-        $checks = [
-            $this->check(CardCheck::Title, mb_strlen((string) $listing['name']) >= 15),
-            $this->check(CardCheck::Brand, filled($listing['brand'])),
-            $this->check(CardCheck::Photo, (int) $listing['photo_count'] > 0),
-            $this->check(CardCheck::Description, (int) $listing['description_length'] >= 150),
-            $this->check(CardCheck::Characteristics, (int) $listing['characteristics_count'] >= 3),
-            $this->check(CardCheck::Video, (int) $listing['video_count'] > 0),
-            $this->check(CardCheck::Seo, (bool) $listing['has_seo_title'] && (bool) $listing['has_seo_description']),
-            $this->check(CardCheck::Barcode, (bool) $listing['has_barcode']),
-            $this->check(CardCheck::Cost, (float) $listing['cost'] > 0),
-        ];
+        if ($ozonStore) {
+            $checks = [
+                $this->check(CardCheck::Title, mb_strlen((string) $listing['name']) >= 15),
+                $this->check(CardCheck::Brand, filled($listing['brand'])),
+                $this->check(CardCheck::Photo, (int) $listing['photo_count'] > 0),
+                $this->check(CardCheck::Description, (int) $listing['description_length'] >= 150),
+                $this->check(CardCheck::Characteristics, (int) $listing['characteristics_count'] >= 3),
+                $this->check(CardCheck::Video, (bool) ($listing['has_video'] ?? false)),
+                $this->check(CardCheck::Content, (float) ($listing['content_rating'] ?? 0) > 0),
+                $this->check(CardCheck::Barcode, (bool) $listing['has_barcode']),
+            ];
+        } else {
+            $checks = [
+                $this->check(CardCheck::Title, mb_strlen((string) $listing['name']) >= 15),
+                $this->check(CardCheck::Brand, filled($listing['brand'])),
+                $this->check(CardCheck::Photo, (int) $listing['photo_count'] > 0),
+                $this->check(CardCheck::Description, (int) $listing['description_length'] >= 150),
+                $this->check(CardCheck::Characteristics, (int) $listing['characteristics_count'] >= 3),
+                $this->check(CardCheck::Video, (int) $listing['video_count'] > 0),
+                $this->check(CardCheck::Seo, (bool) $listing['has_seo_title'] && (bool) $listing['has_seo_description']),
+                $this->check(CardCheck::Barcode, (bool) $listing['has_barcode']),
+                $this->check(CardCheck::Cost, (float) $listing['cost'] > 0),
+            ];
+        }
 
         $missing = array_values(array_filter($checks, static fn (array $check): bool => ! $check['ok']));
         $filled = count($checks) - count($missing);

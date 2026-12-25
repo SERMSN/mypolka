@@ -47,6 +47,12 @@ return [
                 'poll_interval_seconds' => (int) env('OZON_PERFORMANCE_REPORT_POLL_SECONDS', 2),
                 'max_polls' => (int) env('OZON_PERFORMANCE_REPORT_MAX_POLLS', 30),
             ],
+            'reviews' => [
+                'enabled' => true,
+                'frequency_minutes' => (int) env('OZON_SYNC_REVIEWS_MINUTES', 60),
+                'lookback_days' => (int) env('OZON_SYNC_REVIEWS_LOOKBACK_DAYS', 365),
+                'incremental_days' => (int) env('OZON_SYNC_REVIEWS_INCREMENTAL_DAYS', 3),
+            ],
         ],
         'retry' => [
             'max_attempts' => (int) env('OZON_SYNC_MAX_ATTEMPTS', 3),

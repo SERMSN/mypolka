@@ -18,6 +18,7 @@ class OzonClient
         private readonly Seller $store,
         private readonly ?OzonRequestLimiter $limiter = null,
         private readonly ?SyncRecorder $recorder = null,
+        private readonly bool $recordErrors = true,
     ) {}
 
     /**
@@ -317,6 +318,73 @@ class OzonClient
     }
 
     /**
+     * @param  array<string, mixed>  $filters
+     * @return array{reviews: list<array<string, mixed>>, has_next: bool, last_id: string}
+     */
+    public function reviews(
+        array $filters = [],
+        int $limit = 100,
+        ?string $lastId = null,
+        string $sortDir = 'DESC',
+    ): array {
+        $response = $this->post('/v2/review/list', [
+            'filters' => $filters === [] ? (object) [] : $filters,
+            'limit' => $limit,
+            'last_id' => $lastId ?? '',
+            'sort_dir' => $sortDir,
+        ]);
+
+        return [
+            'reviews' => is_array($response['reviews'] ?? null) ? $response['reviews'] : [],
+            'has_next' => (bool) ($response['has_next'] ?? false),
+            'last_id' => isset($response['last_id']) ? (string) $response['last_id'] : '',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{comments: list<array<string, mixed>>, offset: int}
+     */
+    public function reviewComments(
+        ?string $reviewId = null,
+        array $filters = [],
+        int $limit = 100,
+        int $offset = 0,
+        string $sortDir = 'ASC',
+    ): array {
+        $payload = [
+            'filter' => $filters === [] ? (object) [] : $filters,
+            'limit' => $limit,
+            'offset' => $offset,
+            'sort_dir' => $sortDir,
+        ];
+
+        if ($reviewId !== null && $reviewId !== '') {
+            $payload['review_id'] = $reviewId;
+        }
+
+        $response = $this->post('/v1/review/comment/list', $payload);
+        $comments = is_array($response['comments'] ?? null) ? $response['comments'] : [];
+
+        return [
+            'comments' => $comments,
+            'offset' => isset($response['offset']) ? (int) $response['offset'] : $offset + count($comments),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function createReviewComment(string $reviewId, string $text): array
+    {
+        return $this->post('/v1/review/comment/create', [
+            'review_id' => $reviewId,
+            'text' => $text,
+            'mark_review_as_processed' => true,
+        ]);
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
@@ -384,6 +452,10 @@ class OzonClient
 
     private function recordError(OzonApiException $exception): void
     {
+        if (! $this->recordErrors) {
+            return;
+        }
+
         $this->recorder?->error(
             $exception->method ?: 'sync',
             null,

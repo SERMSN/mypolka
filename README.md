@@ -53,7 +53,8 @@ primitives, dark/light theme store, and chart setup.
     are synchronized as well, so Orders, Finance, Dashboard and Unit Economics use real Ozon
     postings; Finance uses the accrual rows. Performance campaigns and daily statistics are
     synchronized too, so Advertising and the advertising part of Dashboard/Unit Economics use
-    actual Ozon ad spend. Reviews still need their own Ozon sync.
+    actual Ozon ad spend. Reviews, comments and seller replies are synchronized as well, and
+    Ozon product cards are scored from real catalog, attributes, media flags and content rating.
     Store avatars are removed; only the profile avatar remains.
   - Stage 3 tools: unit economics (store summary, price structure, growth potential, per-product
     margin/DRR and a calculation modal with waterfall, donut and scenarios), product cards
@@ -97,8 +98,9 @@ primitives, dark/light theme store, and chart setup.
    (queue/scheduler, sync runs/errors, Performance token check, retries and rate limits), Stage
    4.1 adds catalog, prices, stocks and their snapshots, and Stage 4.2 adds FBS/FBO postings,
    returns and accrual finance/balance, and Stage 4.3 adds Performance campaigns/statistics and
-   advertising analytics. Reviews remain; then Wildberries/Yandex integration, production
-   hardening and tariffs/subscriptions on top of the `StoreLimit` hook.
+   advertising analytics, and Stage 4.4 adds reviews/comments/replies and real Ozon product-card
+   quality. Ozon history/operations (Stage 4.5) remain; then Wildberries/Yandex integration,
+   production hardening and tariffs/subscriptions on top of the `StoreLimit` hook.
 
 See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 
@@ -379,7 +381,8 @@ finances, reviews and advertising campaigns.
   `OZON_SYNC_ORDERS_MINUTES`), returns (every 30 minutes, `OZON_SYNC_RETURNS_MINUTES`) and finance
   (hourly, `OZON_SYNC_FINANCE_MINUTES`). Lookback windows are configured with
   `OZON_SYNC_*_LOOKBACK_DAYS`. Advertising runs hourly (`OZON_SYNC_ADVERTISING_MINUTES`), requests
-  reports in at most 62-day windows and polls them with `OZON_PERFORMANCE_REPORT_*`.
+  reports in at most 62-day windows and polls them with `OZON_PERFORMANCE_REPORT_*`. Reviews run
+  hourly (`OZON_SYNC_REVIEWS_MINUTES`) and refresh comments/answers on the same schedule.
 - Sync runs and method errors are stored in `sync_runs` and `sync_errors`; retries, backoff and
   per-store rate limits are configured under `OZON_SYNC_*` / `OZON_RATE_LIMIT_*`.
 - Health check: `GET /__mock/health`
@@ -393,8 +396,9 @@ are present the Performance token plus campaign list), the queued catalog sync
 `/v2/product/info/stocks-by-warehouse/fbs`, `/v1/product/info/stocks-by-warehouse/fbo`,
 `/v1/analytics/stocks`), postings (`/v4/posting/fbs/list`, `/v3/posting/fbo/list`), returns
 (`/v1/returns/list`), accrual finance (`/v1/finance/accrual/types`, `/by-day`, `/postings`,
-`/v1/finance/balance`), Performance token/campaign/statistics/report endpoints and the sync
-foundation use this mock when the Ozon base URLs point to it.
+`/v1/finance/balance`), reviews (`/v2/review/list`, `/v1/review/comment/list`,
+`/v1/review/comment/create`), Performance token/campaign/statistics/report endpoints and the
+sync foundation use this mock when the Ozon base URLs point to it.
 The mock is treated as the production API during Stage 4 development; it models the methods
 required by the current integration specification and is intended for local development, browser
 QA and parser tests.
@@ -415,6 +419,7 @@ Ozon feature coverage includes connection checks (Seller + Performance token/cam
 catalog dispatch, price/stock sync and snapshots, Ozon Prices/Stocks API rows, history, sync
 retries/backoff, `Retry-After`, per-store rate limiting, orders/returns/finance sync and accrual
 ledger rows, Performance campaign/statistics sync and CSV/ZIP reports, scheduler due logic,
+reviews/comments/replies and subscription-unavailable handling, Ozon product-card quality rules,
 duplicate-run protection and sync status UI.
 
 The suite uses Laravel's testing environment with in-memory SQLite (as configured in `phpunit.xml`),
@@ -466,10 +471,10 @@ app/
 ├── Http/Middleware/SetLocale.php
 ├── Http/Middleware/EnsureStoreExists.php      # redirects users without a store to onboarding
 ├── Http/Requests/                            # auth/profile, cabinet filter, and table index requests
-├── Models/                                   # User, Seller (store), Product, snapshots, Order, OrderItem, MarketplaceReturn, FinanceAccrual, FinanceBalance, FinanceAccrualType, AdCampaign, AdCampaignStat, SyncRun, SyncError
+├── Models/                                   # User, Seller (store), Product, snapshots, Order, OrderItem, MarketplaceReturn, FinanceAccrual, FinanceBalance, FinanceAccrualType, AdCampaign, AdCampaignStat, MarketplaceReview, MarketplaceReviewComment, SyncRun, SyncError
 ├── Services/Cabinet/                         # per-store fixtures, analytics, finance, overview, marketing and stage 3 tools
 ├── Services/Media/                           # profile-avatar storage and cleanup
-├── Services/Ozon/                            # clients, connection check, catalog/price/stock/order/return/finance/advertising sync, dispatcher/runner/scheduler
+├── Services/Ozon/                            # clients, connection check, catalog/price/stock/order/return/finance/advertising/reviews sync, dispatcher/runner/scheduler
 ├── Services/Sync/SyncRecorder.php            # sync progress, errors and status persistence
 ├── Services/Orders/                          # orders table presenter and KPI summary
 ├── Services/Stores/                          # active/all-stores context and per-account limit

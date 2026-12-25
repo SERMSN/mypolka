@@ -33,6 +33,8 @@ class Seller extends Model
         'performance_connection_status',
         'performance_connection_error',
         'performance_checked_at',
+        'reviews_synced_at',
+        'reviews_unavailable',
     ];
 
     protected $hidden = [
@@ -113,6 +115,8 @@ class Seller extends Model
             'api_key_expires_at' => 'datetime',
             'last_synced_at' => 'datetime',
             'performance_checked_at' => 'datetime',
+            'reviews_synced_at' => 'datetime',
+            'reviews_unavailable' => 'boolean',
         ];
     }
 
