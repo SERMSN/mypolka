@@ -151,9 +151,12 @@ test('the stocks insights API matches the table stock summary', function () {
         ->assertJsonPath('data.cards.3.key', 'average_days')
         ->assertJsonPath('data.cards.3.value', Format::number($averageDays).' days')
         ->assertJsonPath('data.donut.title', 'Stock by channel')
-        ->assertJsonPath('data.donut.total', Format::number($available).' pcs');
+        ->assertJsonPath('data.donut.total', Format::number($available).' pcs')
+        ->assertJsonPath('data.details.title', 'Stock by warehouse')
+        ->assertJsonPath('data.details.total', Format::number($available).' pcs');
 
-    expect($response->json('data.donut.segments'))->toBeArray();
+    expect($response->json('data.donut.segments'))->toBeArray()
+        ->and($response->json('data.details.items'))->not->toBeEmpty();
 });
 
 test('the stocks API validates its local filters and pagination', function (array $query, string $field) {
@@ -194,5 +197,6 @@ test('the stocks API localizes its labels', function () {
         ->assertJsonPath('data.cards.1.label', 'В пути')
         ->assertJsonPath('data.cards.2.label', 'Дефицит')
         ->assertJsonPath('data.cards.3.label', 'Средний запас')
-        ->assertJsonPath('data.donut.title', 'Остатки по каналам');
+        ->assertJsonPath('data.donut.title', 'Остатки по каналам')
+        ->assertJsonPath('data.details.title', 'Остатки по складам');
 });

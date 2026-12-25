@@ -103,6 +103,33 @@ class CabinetProductCardService
             ];
         }
 
+        $issueCounts = [];
+
+        foreach ($quality as $item) {
+            foreach ($item['missing_keys'] as $key) {
+                $issueCounts[$key] = ($issueCounts[$key] ?? 0) + 1;
+            }
+        }
+
+        arsort($issueCounts);
+        $issuePalette = ['#F79009', '#F04438', '#465FFF', '#7A5AF8', '#12B76A'];
+        $issueItems = [];
+        $issueIndex = 0;
+
+        foreach (array_slice($issueCounts, 0, 5, true) as $key => $issueCount) {
+            $percent = $total > 0 ? round($issueCount / $total * 100, 1) : 0.0;
+            $issueItems[] = [
+                'key' => $key,
+                'label' => CardCheck::from($key)->label(),
+                'value' => Format::number($issueCount).' '.__('mypolka.cabinet.product_cards.cards_unit'),
+                'raw' => $issueCount,
+                'percent' => $percent,
+                'percent_formatted' => Format::percent($percent),
+                'color' => $issuePalette[$issueIndex % count($issuePalette)],
+            ];
+            $issueIndex++;
+        }
+
         return [
             'cards' => $cards,
             'donut' => [
@@ -112,6 +139,13 @@ class CabinetProductCardService
                 'series' => $series,
                 'colors' => $colors,
                 'segments' => $segments,
+            ],
+            'details' => [
+                'title' => __('mypolka.cabinet.product_cards.details.title'),
+                'subtitle' => __('mypolka.cabinet.product_cards.details.subtitle'),
+                'total' => '',
+                'items' => $issueItems,
+                'empty' => __('mypolka.cabinet.product_cards.details.empty'),
             ],
         ];
     }

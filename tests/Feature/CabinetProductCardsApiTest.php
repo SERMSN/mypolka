@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
 
@@ -22,11 +21,15 @@ test('the product cards insights return summary cards and quality distribution',
         ->assertJsonPath('data.cards.0.key', 'cards')
         ->assertJsonPath('data.cards.0.value', Format::number(6))
         ->assertJsonPath('data.donut.total', Format::number(6).' cards')
-        ->assertJsonPath('data.donut.title', 'Card quality');
+        ->assertJsonPath('data.donut.title', 'Card quality')
+        ->assertJsonPath('data.details.title', 'Top issues');
 
-    expect($this->actingAs($user)
+    $insights = $this->actingAs($user)
         ->getJson('/api/cabinet/product-cards/insights?period=month')
-        ->json('data.donut.segments'))->not->toBeEmpty();
+        ->assertOk();
+
+    expect($insights->json('data.donut.segments'))->not->toBeEmpty()
+        ->and($insights->json('data.details.items'))->not->toBeEmpty();
 
     $this->actingAs($user)
         ->getJson('/api/cabinet/product-cards/insights?period=month&marketplace=ozon')

@@ -145,7 +145,9 @@ test('the products insights API returns summary cards and channel donut data', f
         ->assertJsonPath('data.donut.title', 'Products by channel')
         ->assertJsonPath('data.donut.total', Format::number(6).' SKU')
         ->assertJsonCount(3, 'data.donut.segments')
-        ->assertJsonPath('data.donut.segments.0.key', 'ozon');
+        ->assertJsonPath('data.donut.segments.0.key', 'ozon')
+        ->assertJsonPath('data.details.title', 'Top products by revenue')
+        ->assertJsonCount(2, 'data.details.items');
 
     expect($all->json('data.donut.segments.0.raw'))->toBe(2)
         ->and($all->json('data.donut.segments.0.percent_formatted'))->toBe(Format::percent(33.3));
@@ -158,7 +160,8 @@ test('the products insights API returns summary cards and channel donut data', f
         ->assertJsonPath('data.cards.3.key', 'with_sales')
         ->assertJsonPath('data.cards.3.value', Format::number(1))
         ->assertJsonCount(1, 'data.donut.segments')
-        ->assertJsonPath('data.donut.total', Format::number(2).' SKU');
+        ->assertJsonPath('data.donut.total', Format::number(2).' SKU')
+        ->assertJsonCount(1, 'data.details.items');
 
     expect($ozon->json('data.donut.segments.0.key'))->toBe('ozon');
 });

@@ -65,6 +65,47 @@ class CabinetPriceService
             ];
         }
 
+        $bands = [
+            ['key' => 'under_1000', 'min' => null, 'max' => 1000, 'color' => '#465FFF'],
+            ['key' => '1000_3000', 'min' => 1000, 'max' => 3000, 'color' => '#7592FF'],
+            ['key' => '3000_5000', 'min' => 3000, 'max' => 5000, 'color' => '#F79009'],
+            ['key' => 'over_5000', 'min' => 5000, 'max' => null, 'color' => '#7A5AF8'],
+        ];
+        $priceBandItems = [];
+
+        foreach ($bands as $band) {
+            $bandCount = count(array_filter($prices, static function (float $price) use ($band): bool {
+                return ($band['min'] === null || $price >= $band['min'])
+                    && ($band['max'] === null || $price < $band['max']);
+            }));
+
+            if ($band['min'] === null) {
+                $label = __('mypolka.cabinet.prices.details.range_under', [
+                    'max' => Format::number($band['max']),
+                ]);
+            } elseif ($band['max'] === null) {
+                $label = __('mypolka.cabinet.prices.details.range_over', [
+                    'min' => Format::number($band['min']),
+                ]);
+            } else {
+                $label = __('mypolka.cabinet.prices.details.range_between', [
+                    'min' => Format::number($band['min']),
+                    'max' => Format::number($band['max']),
+                ]);
+            }
+
+            $percent = $count > 0 ? round($bandCount / $count * 100, 1) : 0.0;
+            $priceBandItems[] = [
+                'key' => $band['key'],
+                'label' => $label,
+                'value' => Format::number($bandCount).' '.__('mypolka.cabinet.units.sku'),
+                'raw' => $bandCount,
+                'percent' => $percent,
+                'percent_formatted' => Format::percent($percent),
+                'color' => $band['color'],
+            ];
+        }
+
         return [
             'cards' => [
                 [
@@ -109,6 +150,13 @@ class CabinetPriceService
                 'series' => $series,
                 'colors' => $colors,
                 'segments' => $segments,
+            ],
+            'details' => [
+                'title' => __('mypolka.cabinet.prices.details.title'),
+                'subtitle' => __('mypolka.cabinet.prices.details.subtitle'),
+                'total' => Format::number($count).' '.__('mypolka.cabinet.units.sku'),
+                'items' => $priceBandItems,
+                'empty' => __('mypolka.cabinet.prices.details.empty'),
             ],
         ];
     }

@@ -117,6 +117,38 @@ class CabinetFinanceService
             ];
         }
 
+        $byStore = [];
+
+        foreach ($transactions as $row) {
+            $storeId = (string) $row['account_id'];
+            $byStore[$storeId] ??= [
+                'key' => $storeId,
+                'label' => $row['store'],
+                'raw' => 0.0,
+                'marketplace' => $row['marketplace'],
+            ];
+            $byStore[$storeId]['raw'] += abs((float) $row['amount']);
+        }
+
+        $storeItems = [];
+
+        foreach ($byStore as $store) {
+            $config = config('marketplaces.'.$store['marketplace']);
+            $percent = $total > 0 ? round($store['raw'] / $total * 100, 1) : 0.0;
+            $storeItems[] = [
+                'key' => $store['key'],
+                'label' => $store['label'],
+                'value' => Format::currency($store['raw']),
+                'raw' => round($store['raw'], 2),
+                'percent' => $percent,
+                'percent_formatted' => Format::percent($percent),
+                'color' => $config['color'] ?? '#465FFF',
+            ];
+        }
+
+        usort($storeItems, fn (array $a, array $b): int => $b['raw'] <=> $a['raw']);
+        $storeItems = array_slice($storeItems, 0, 5);
+
         return [
             'cards' => $cards,
             'donut' => [
@@ -126,6 +158,13 @@ class CabinetFinanceService
                 'series' => $series,
                 'colors' => $colors,
                 'segments' => $segments,
+            ],
+            'details' => [
+                'title' => __('mypolka.cabinet.finance.details.title'),
+                'subtitle' => __('mypolka.cabinet.finance.details.subtitle'),
+                'total' => Format::currency($total),
+                'items' => $storeItems,
+                'empty' => __('mypolka.cabinet.finance.details.empty'),
             ],
         ];
     }

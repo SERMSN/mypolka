@@ -438,8 +438,9 @@ follow the same deterministic-fixture approach unless the user asks for persiste
 - `resources/js/components/cabinet-table.js` — generic Alpine table state, `AbortController`,
   URL sync, local filters, `popstate`, and `cabinet-filter-changed` handling.
 - `resources/views/components/cabinet/insights.blade.php` + `cabinet-insights.js` — generic
-  full-width KPI row (4 cards; 6 for Products) with a horizontal channel/quality donut card below
-  (used by products, stocks, finance, prices and product cards).
+  full-width KPI row (4 cards; 6 for Products) with a second row pairing the channel/quality
+  donut and a companion details/ranking card (used by products, stocks, finance, prices and
+  product cards).
 - `resources/views/components/cabinet/summary-cards.blade.php` — generic cards used by the
   page-specific advertising, reviews, alerts and orders summaries.
 - `resources/views/components/cabinet/orders-summary.blade.php` — Orders KPI cards backed by
@@ -453,9 +454,11 @@ follow the same deterministic-fixture approach unless the user asks for persiste
   `resources/views/components/cabinet/kpi-icon.blade.php` and new SVG icons live in
   `resources/views/components/svg`. `summary-cards`, `insights` and
   `unit-economics-summary` all use the shared card; keep new KPI cards narrow and icon-enabled.
-  Keep the insights KPI cards and donut in separate rows: the donut sits below as a full-width
-  horizontal card (donut left, legend right) so the KPI row does not leave dead space on wide
-  screens.
+  Insights payloads return `cards`, `donut` and `details` (title, subtitle, optional total,
+  items with label/value/percent/color, empty). The companion details block renders a
+  progress-bar ranking: top products (Products), stock by warehouse (Stocks), price ranges
+  (Prices), top stores (Finance) and top issues (Product cards). Keep the KPI row separate and
+  pair the donut (5/12) with the details block (7/12) in the second row so it stays balanced.
 - `x-cabinet.sort-th` — sortable table header.
 - Detail modals use `x-ui.dialog` and server-rendered SVG paths from `App\Support\Cabinet\Sparkline`:
   - `advertising-detail-dialog`
@@ -711,8 +714,8 @@ Important Alpine details:
   current per-warehouse snapshots and keep the warehouse filter in sync.
 - Don't render KPI/summary cards without the shared `x-cabinet.kpi-card`/icon metadata; keep the
   dashboard-style compact cards.
-- Don't place the insights donut beside the KPI cards; keep it below as a full-width horizontal
-  card so the KPI row does not leave dead space.
+- Don't place the insights donut beside the KPI cards; keep the KPI row full-width and pair the
+  donut with the companion details block in the second row.
 - Don't run an Ozon sync synchronously inside a user HTTP request; create a `sync_runs` row and
   dispatch `RunOzonSync`. Don't allow more than one active sync run for a store.
 - Don't conflate Seller and Performance connection state; keep `connection_status` and

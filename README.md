@@ -26,8 +26,10 @@ primitives, dark/light theme store, and chart setup.
     feed, top products, revenue structure and store accounts. Loading states use skeletons.
   - KPI and summary blocks across the cabinet use the same compact dashboard-style cards with
     icon tiles, label/value/hint hierarchy and skeletons. KPI cards fill a full-width row
-    (4 across; 6 for Products), and channel/quality donut blocks sit below as horizontal cards.
-  - Products, stocks and finance pages: each combines an async insights summary (cards + donut)
+    (4 across; 6 for Products); below, the channel/quality donut is paired with a companion
+    ranking/details block.
+  - Products, stocks and finance pages: each combines an async insights summary (cards + donut +
+    details ranking)
     with a filterable, sortable and paginated table backed by dedicated JSON endpoints. Local
     filters, search, URL state and skeletons are supported, and the selected local filters are
     restored from the URL.

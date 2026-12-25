@@ -594,6 +594,40 @@ class CabinetAnalyticsService
             ];
         }
 
+        $totalRevenue = 0.0;
+        $topProducts = [];
+
+        foreach ($listings as $listingId => $listing) {
+            $revenue = (float) ($sales[$listingId]['revenue'] ?? 0.0);
+
+            if ($revenue <= 0) {
+                continue;
+            }
+
+            $totalRevenue += $revenue;
+            $channel = config('marketplaces.'.$listing['marketplace']);
+            $topProducts[] = [
+                'key' => $listingId,
+                'label' => $listing['name'],
+                'value' => Format::currency($revenue),
+                'raw' => $revenue,
+                'percent' => 0.0,
+                'percent_formatted' => Format::percent(0.0),
+                'color' => $channel['color'] ?? '#465FFF',
+            ];
+        }
+
+        usort($topProducts, fn (array $a, array $b): int => $b['raw'] <=> $a['raw']);
+        $topProducts = array_slice($topProducts, 0, 5);
+
+        foreach ($topProducts as &$product) {
+            $product['percent'] = $totalRevenue > 0
+                ? round($product['raw'] / $totalRevenue * 100, 1)
+                : 0.0;
+            $product['percent_formatted'] = Format::percent($product['percent']);
+        }
+        unset($product);
+
         return [
             'cards' => $cards,
             'donut' => [
@@ -603,6 +637,13 @@ class CabinetAnalyticsService
                 'series' => $series,
                 'colors' => $colors,
                 'segments' => $segments,
+            ],
+            'details' => [
+                'title' => __('mypolka.cabinet.products.details.title'),
+                'subtitle' => __('mypolka.cabinet.products.details.subtitle'),
+                'total' => Format::currency($totalRevenue),
+                'items' => $topProducts,
+                'empty' => __('mypolka.cabinet.products.details.empty'),
             ],
         ];
     }
@@ -820,6 +861,47 @@ class CabinetAnalyticsService
             ];
         }
 
+        $byWarehouse = [];
+
+        foreach ($rows as $row) {
+            $warehouseId = (string) ($row['warehouse']['id'] ?? '');
+            $warehouseName = $row['warehouse']['name'] ?? null;
+            $availableRaw = (int) $row['available_raw'];
+
+            if ($warehouseId === '' || blank($warehouseName) || $availableRaw <= 0) {
+                continue;
+            }
+
+            $byWarehouse[$warehouseId] ??= [
+                'key' => $warehouseId,
+                'label' => $warehouseName,
+                'raw' => 0,
+                'marketplace' => $row['marketplace']['key'],
+            ];
+            $byWarehouse[$warehouseId]['raw'] += $availableRaw;
+        }
+
+        $warehouseItems = [];
+
+        foreach ($byWarehouse as $warehouse) {
+            $config = config('marketplaces.'.$warehouse['marketplace']);
+            $percent = $available > 0
+                ? round($warehouse['raw'] / $available * 100, 1)
+                : 0.0;
+            $warehouseItems[] = [
+                'key' => $warehouse['key'],
+                'label' => $warehouse['label'],
+                'value' => Format::number($warehouse['raw']).' '.__('mypolka.cabinet.units.pcs'),
+                'raw' => $warehouse['raw'],
+                'percent' => $percent,
+                'percent_formatted' => Format::percent($percent),
+                'color' => $config['color'] ?? '#465FFF',
+            ];
+        }
+
+        usort($warehouseItems, fn (array $a, array $b): int => $b['raw'] <=> $a['raw']);
+        $warehouseItems = array_slice($warehouseItems, 0, 5);
+
         return [
             'cards' => $cards,
             'donut' => [
@@ -829,6 +911,13 @@ class CabinetAnalyticsService
                 'series' => $series,
                 'colors' => $colors,
                 'segments' => $segments,
+            ],
+            'details' => [
+                'title' => __('mypolka.cabinet.stocks.details.title'),
+                'subtitle' => __('mypolka.cabinet.stocks.details.subtitle'),
+                'total' => Format::number($available).' '.__('mypolka.cabinet.units.pcs'),
+                'items' => $warehouseItems,
+                'empty' => __('mypolka.cabinet.stocks.details.empty'),
             ],
         ];
     }

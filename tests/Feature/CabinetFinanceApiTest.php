@@ -74,7 +74,8 @@ test('the finance API returns a paginated ledger and its insights match the ledg
         ->getJson('/api/cabinet/finance/insights?period=month')
         ->assertOk()
         ->assertJsonCount(4, 'data.cards')
-        ->assertJsonPath('data.donut.title', 'Operation structure');
+        ->assertJsonPath('data.donut.title', 'Operation structure')
+        ->assertJsonPath('data.details.title', 'Top stores');
 
     $cards = collect($insights->json('data.cards'))->keyBy('key');
     expect($cards['inflow']['value'])->toBe(Format::currency($inflow))
@@ -84,6 +85,8 @@ test('the finance API returns a paginated ledger and its insights match the ledg
 
     $segments = collect($insights->json('data.donut.segments'));
     expect($segments->pluck('key')->all())->toBe(['sale', 'commission', 'logistics', 'storage', 'payout']);
+    expect($insights->json('data.details.items'))->not->toBeEmpty()
+        ->and($insights->json('data.details.total'))->toBe($insights->json('data.donut.total'));
 
     foreach ($segments as $segment) {
         $expected = round(abs((float) $rows->filter(

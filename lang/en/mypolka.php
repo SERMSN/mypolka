@@ -85,6 +85,11 @@ return [
                 'with_sales_hint' => 'for the selected period',
             ],
             'donut_title' => 'Products by channel',
+            'details' => [
+                'title' => 'Top products by revenue',
+                'subtitle' => 'For the selected period',
+                'empty' => 'No sales for the selected period',
+            ],
             'statuses' => [
                 'active' => 'Active',
                 'out_of_stock' => 'Out of stock',
@@ -107,6 +112,11 @@ return [
                 'average_days_hint' => 'across all warehouses',
             ],
             'donut_title' => 'Stock by channel',
+            'details' => [
+                'title' => 'Stock by warehouse',
+                'subtitle' => 'Available stock by warehouse',
+                'empty' => 'No stock data for the selected period',
+            ],
             'filters' => [
                 'all_warehouses' => 'All warehouses',
             ],
@@ -145,6 +155,11 @@ return [
                 'operations_hint' => 'for the period',
             ],
             'donut_title' => 'Operation structure',
+            'details' => [
+                'title' => 'Top stores',
+                'subtitle' => 'Turnover by store',
+                'empty' => 'No operations for the selected period',
+            ],
             'filters' => [
                 'all_types' => 'All types',
                 'all_stores' => 'All stores',
@@ -265,6 +280,11 @@ return [
                 'media_hint' => 'cards to fill in',
             ],
             'donut_title' => 'Card quality',
+            'details' => [
+                'title' => 'Top issues',
+                'subtitle' => 'Cards missing key elements',
+                'empty' => 'All cards are filled',
+            ],
             'cards_unit' => 'cards',
             'chars' => 'chars',
             'filters' => [
@@ -435,6 +455,14 @@ return [
                 'channels_hint' => 'with prices',
             ],
             'donut_title' => 'Prices by channel',
+            'details' => [
+                'title' => 'Price ranges',
+                'subtitle' => 'SKU distribution by price',
+                'range_under' => 'Under :max',
+                'range_between' => ':min – :max',
+                'range_over' => 'Above :min',
+                'empty' => 'No prices for the selected period',
+            ],
             'actions' => [
                 'history' => 'History',
             ],

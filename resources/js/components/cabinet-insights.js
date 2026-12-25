@@ -17,6 +17,13 @@ export default function cabinetInsights(config) {
             colors: [],
             segments: [],
         },
+        details: {
+            title: "",
+            subtitle: "",
+            total: "",
+            items: [],
+            empty: "",
+        },
 
         boot() {
             this.fetchInsights();
@@ -72,6 +79,7 @@ export default function cabinetInsights(config) {
 
                 this.cards = payload.data?.cards ?? [];
                 this.donut = payload.data?.donut ?? this.donut;
+                this.details = payload.data?.details ?? this.details;
                 this.loading = false;
             } catch (exception) {
                 if (exception?.name === "AbortError") {

@@ -109,7 +109,11 @@ test('the prices insights API returns current summary cards and channel donut da
         ->assertJsonPath('data.donut.total', Format::number(6).' SKU')
         ->assertJsonCount(3, 'data.donut.segments')
         ->assertJsonPath('data.donut.segments.0.key', 'ozon')
-        ->assertJsonPath('data.donut.segments.0.raw', 2);
+        ->assertJsonPath('data.donut.segments.0.raw', 2)
+        ->assertJsonPath('data.details.title', 'Price ranges')
+        ->assertJsonCount(4, 'data.details.items')
+        ->assertJsonPath('data.details.items.0.key', 'under_1000')
+        ->assertJsonPath('data.details.items.0.label', 'Under 1,000');
 
     $this->actingAs($user)
         ->getJson('/api/cabinet/prices/insights?period=month&marketplace=ozon')
