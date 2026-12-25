@@ -12,6 +12,8 @@ enum FinanceType: string
     case Penalty = 'penalty';
     case Payout = 'payout';
     case Adjustment = 'adjustment';
+    case Acquiring = 'acquiring';
+    case Other = 'other';
 
     /**
      * @return list<string>
@@ -36,9 +38,9 @@ enum FinanceType: string
         return match ($this) {
             self::Sale, self::Payout => 'success',
             self::Commission => 'warning',
-            self::Logistics => 'info',
+            self::Logistics, self::Acquiring => 'info',
             self::Refund, self::Penalty => 'error',
-            self::Storage, self::Adjustment => 'gray',
+            self::Storage, self::Adjustment, self::Other => 'gray',
         };
     }
 
@@ -53,6 +55,24 @@ enum FinanceType: string
             self::Penalty => '#b3384a',
             self::Payout => '#4f46e5',
             self::Adjustment => '#c9cdd4',
+            self::Acquiring => '#5b8def',
+            self::Other => '#94a3b8',
+        };
+    }
+
+    public static function fromOzonTypeId(int|string|null $typeId): self
+    {
+        return match ((int) $typeId) {
+            1 => self::Sale,
+            2 => self::Commission,
+            3 => self::Logistics,
+            4 => self::Storage,
+            5 => self::Refund,
+            6 => self::Penalty,
+            7 => self::Payout,
+            8 => self::Adjustment,
+            9 => self::Acquiring,
+            default => self::Other,
         };
     }
 }

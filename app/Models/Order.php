@@ -32,12 +32,24 @@ class Order extends Model
     protected $fillable = [
         'seller_id',
         'order_number',
+        'external_order_number',
+        'external_order_id',
         'customer_name',
         'marketplace',
         'status',
+        'scheme',
+        'raw_status',
+        'substatus',
+        'delivery_method',
+        'warehouse',
+        'warehouse_id',
         'total',
         'items_count',
         'ordered_at',
+        'financial_data',
+        'analytics_data',
+        'raw_payload',
+        'synced_at',
     ];
 
     protected function casts(): array
@@ -45,6 +57,10 @@ class Order extends Model
         return [
             'total' => 'decimal:2',
             'ordered_at' => 'datetime',
+            'financial_data' => 'array',
+            'analytics_data' => 'array',
+            'raw_payload' => 'array',
+            'synced_at' => 'datetime',
         ];
     }
 
@@ -56,6 +72,11 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(MarketplaceReturn::class);
     }
 
     public function scopeBillable(Builder $query): Builder

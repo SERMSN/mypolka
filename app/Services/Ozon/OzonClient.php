@@ -224,6 +224,99 @@ class OzonClient
     }
 
     /**
+     * @param  array<string, mixed>  $filter
+     * @param  array<string, mixed>  $with
+     * @return array{postings: list<array<string, mixed>>, cursor: string, has_next: bool}
+     */
+    public function postings(
+        string $scheme,
+        array $filter = [],
+        array $with = [],
+        int $limit = 100,
+        ?string $cursor = null,
+    ): array {
+        $path = strtolower($scheme) === 'fbo'
+            ? '/v3/posting/fbo/list'
+            : '/v4/posting/fbs/list';
+
+        $response = $this->post($path, [
+            'filter' => $filter === [] ? (object) [] : $filter,
+            'limit' => $limit,
+            'cursor' => $cursor ?? '',
+            'with' => $with === [] ? (object) [] : $with,
+            'sort_dir' => 'ASC',
+        ]);
+
+        return [
+            'postings' => is_array($response['postings'] ?? null) ? $response['postings'] : [],
+            'cursor' => isset($response['cursor']) ? (string) $response['cursor'] : '',
+            'has_next' => (bool) ($response['has_next'] ?? false),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filter
+     * @return array{returns: list<array<string, mixed>>, has_next: bool}
+     */
+    public function returns(array $filter = [], int $limit = 500, int $lastId = 0): array
+    {
+        $response = $this->post('/v1/returns/list', [
+            'filter' => $filter === [] ? (object) [] : $filter,
+            'limit' => $limit,
+            'last_id' => $lastId,
+        ]);
+
+        return [
+            'returns' => is_array($response['returns'] ?? null) ? $response['returns'] : [],
+            'has_next' => (bool) ($response['has_next'] ?? false),
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function financeAccrualTypes(): array
+    {
+        $response = $this->post('/v1/finance/accrual/types');
+
+        return is_array($response['accrual_types'] ?? null) ? $response['accrual_types'] : [];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function financeAccrualsByDay(string $date): array
+    {
+        $response = $this->post('/v1/finance/accrual/by-day', ['date' => $date]);
+
+        return is_array($response['accruals'] ?? null) ? $response['accruals'] : [];
+    }
+
+    /**
+     * @param  list<string>  $postingNumbers
+     * @return list<array<string, mixed>>
+     */
+    public function financeAccrualsByPostings(array $postingNumbers): array
+    {
+        $response = $this->post('/v1/finance/accrual/postings', [
+            'posting_numbers' => array_values($postingNumbers),
+        ]);
+
+        return is_array($response['posting_accruals'] ?? null) ? $response['posting_accruals'] : [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function financeBalance(string $dateFrom, string $dateTo): array
+    {
+        return $this->post('/v1/finance/balance', [
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+        ]);
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */

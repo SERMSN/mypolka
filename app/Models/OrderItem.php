@@ -14,14 +14,21 @@ class OrderItem extends Model
         'order_id',
         'product_name',
         'sku',
+        'offer_id',
         'quantity',
         'price',
+        'customer_price',
+        'commission',
+        'payout',
     ];
 
     protected function casts(): array
     {
         return [
             'price' => 'decimal:2',
+            'customer_price' => 'decimal:2',
+            'commission' => 'decimal:2',
+            'payout' => 'decimal:2',
         ];
     }
 

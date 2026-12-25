@@ -23,6 +23,22 @@ return [
                 'enabled' => true,
                 'frequency_minutes' => (int) env('OZON_SYNC_STOCKS_MINUTES', 60),
             ],
+            'orders' => [
+                'enabled' => true,
+                'frequency_minutes' => (int) env('OZON_SYNC_ORDERS_MINUTES', 15),
+                'lookback_days' => (int) env('OZON_SYNC_ORDERS_LOOKBACK_DAYS', 365),
+            ],
+            'returns' => [
+                'enabled' => true,
+                'frequency_minutes' => (int) env('OZON_SYNC_RETURNS_MINUTES', 30),
+                'lookback_days' => (int) env('OZON_SYNC_RETURNS_LOOKBACK_DAYS', 365),
+            ],
+            'finance' => [
+                'enabled' => true,
+                'frequency_minutes' => (int) env('OZON_SYNC_FINANCE_MINUTES', 60),
+                'lookback_days' => (int) env('OZON_SYNC_FINANCE_LOOKBACK_DAYS', 30),
+                'types_ttl_minutes' => (int) env('OZON_SYNC_FINANCE_TYPES_TTL_MINUTES', 1440),
+            ],
         ],
         'retry' => [
             'max_attempts' => (int) env('OZON_SYNC_MAX_ATTEMPTS', 3),

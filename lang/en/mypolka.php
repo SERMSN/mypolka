@@ -133,6 +133,8 @@ return [
                 'penalty' => 'Penalty',
                 'payout' => 'Payout',
                 'adjustment' => 'Adjustment',
+                'acquiring' => 'Acquiring',
+                'other' => 'Other',
             ],
             'descriptions' => [
                 'sale' => 'Sales report',
@@ -143,6 +145,8 @@ return [
                 'penalty' => 'Marketplace penalty',
                 'payout' => 'Seller payout',
                 'adjustment' => 'Adjustment',
+                'acquiring' => 'Acquiring and payment processing',
+                'other' => 'Other marketplace services',
             ],
             'cards' => [
                 'inflow' => 'Inflow',
@@ -158,6 +162,8 @@ return [
             'details' => [
                 'title' => 'Top stores',
                 'subtitle' => 'Turnover by store',
+                'operations_title' => 'Top operations',
+                'operations_subtitle' => 'Largest operations by amount',
                 'empty' => 'No operations for the selected period',
             ],
             'filters' => [
@@ -1129,6 +1135,8 @@ return [
         'unsupportedMode' => 'Sync mode ":mode" is not supported.',
         'queueFailed' => 'Could not queue the sync job.',
         'storeMissing' => 'The store for this sync no longer exists.',
+        'returnPostingMissing' => 'Return :posting has no matching posting order.',
+        'financePostingMissing' => 'Finance postings response did not include :posting.',
     ],
     'ozon' => [
         'credentialsMissing' => 'Ozon credentials are not configured.',

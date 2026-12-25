@@ -63,6 +63,7 @@ class OrderController extends Controller
                 $needle = '%'.$search.'%';
 
                 $query->where('order_number', 'like', $needle)
+                    ->orWhere('external_order_number', 'like', $needle)
                     ->orWhere('customer_name', 'like', $needle)
                     ->orWhereHas('items', fn ($items) => $items
                         ->where('product_name', 'like', $needle)

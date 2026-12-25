@@ -121,6 +121,18 @@ class CabinetDataService
             return $this->accounts[$seller->id];
         }
 
+        if ($seller->data_source === 'ozon') {
+            $marketplaceConfig = config('marketplaces.ozon');
+            $label = __($marketplaceConfig['short_label'] ?? $marketplaceConfig['label']);
+
+            return $this->accounts[$seller->id] = [[
+                'id' => 'ozon-'.$seller->id,
+                'marketplace' => 'ozon',
+                'name' => $seller->store_name.' · '.$label,
+                'weight' => 1.0,
+            ]];
+        }
+
         if (! $seller->usesDemoData()) {
             return $this->accounts[$seller->id] = [];
         }

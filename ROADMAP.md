@@ -37,9 +37,15 @@
 - Stock totals, FBS/FBO warehouse stock and FBO analytics, with current stock snapshots
 - Multi-warehouse Stocks page, real price history on Prices and updated KPI cards
 
+### Stage 4.2 — closed
+
+- Ozon FBS/FBO posting sync into `orders`/`order_items` with posting, order, status and item financial data
+- Returns sync into `marketplace_returns`, linked to postings; full returns update order status
+- Accrual finance and balance sync into `finance_accruals`, `finance_accrual_types` and `finance_balances`
+- Orders, Finance, Dashboard and Unit Economics read real Ozon postings; Finance uses actual accrual rows
+
 ### Remaining Ozon stages
 
-- Ozon orders, returns and finance (Stage 4.2)
 - Ozon advertising (Stage 4.3)
 - Ozon reviews and product cards (Stage 4.4)
 - Ozon history, real alerts and operations (Stage 4.5)

@@ -6,8 +6,8 @@
 The seller cabinet now covers stage 1 (overview, orders, products, stocks, finance), stage 2
 (advertising, prices, reviews, alerts), stage 3 (unit economics, product cards, reports) and
 account-level multi-store management. Demo-store cabinet data is deterministic per store and
-read-only; Ozon-source stores read their synced catalog from the `products` table. Review replies
-and resolved alerts are demo mutations kept in the current browser session.
+read-only; Ozon-source stores read their synced catalog, postings and finance from local tables.
+Review replies and resolved alerts are demo mutations kept in the current browser session.
 
 ## Roadmap
 
@@ -16,8 +16,9 @@ and resolved alerts are demo mutations kept in the current browser session.
 3. **Stage 3 — closed:** unit economics, product cards, reports.
 4. **Stage 4.0 — closed:** Ozon connection/Performance check, queue/scheduler, sync runs/errors,
    retries and rate limiting. **Stage 4.1 — closed:** catalog, prices, stocks, price/stock
-   snapshots, real Prices/Stocks pages. **Stage 4.2 — in progress:** Ozon orders, returns and
-   finance; then advertising, reviews, Wildberries/Yandex integration, production hardening and
+   snapshots, real Prices/Stocks pages. **Stage 4.2 — closed:** FBS/FBO postings, returns,
+   accrual finance and balance, real Orders/Finance/Dashboard/Unit Economics data. **Stage 4.3 —**
+   advertising next; then reviews, Wildberries/Yandex integration, production hardening and
    tariffs/subscriptions on top of the `StoreLimit` hook.
 
 Keep this list and the stage sections in `README.md` in sync when the roadmap changes.
@@ -45,11 +46,11 @@ app/
 │   ├── Middleware/SetLocale.php        # session/cookie locale resolution
 │   ├── Middleware/EnsureStoreExists.php # no-store workspace onboarding guard
 │   └── Requests/                       # CabinetFilterRequest base, per-table, store and review-reply requests
-├── Models/                             # User, Seller, Product, ProductPriceSnapshot, ProductStockSnapshot, Order, OrderItem, SyncRun, SyncError
+├── Models/                             # User, Seller, Product, price/stock snapshots, Order, OrderItem, MarketplaceReturn, FinanceAccrual, FinanceBalance, FinanceAccrualType, SyncRun, SyncError
 ├── Services/
 │   ├── Cabinet/                        # fixtures, analytics, overview, finance, advertising, prices, reviews, alerts, counters, unit economics, product cards, reports
 │   ├── Media/AvatarStore.php           # profile-avatar storage and reference-safe deletion
-│   ├── Ozon/                            # Seller/Performance clients, connection checks, catalog/price/stock sync, dispatcher/runner/scheduler
+│   ├── Ozon/                            # Seller/Performance clients, connection checks, catalog/price/stock/order/return/finance sync, dispatcher/runner/scheduler
 │   ├── Sync/SyncRecorder.php            # sync progress, error and status persistence
 │   ├── Stores/                         # active/all-stores context and per-account store limit
 │   ├── Orders/                         # orders table row presenter and KPI summary
@@ -70,7 +71,7 @@ config/
 └── page-meta.php                       # route <title>/<meta description> translation keys
 
 database/
-├── migrations/                         # users, sellers (stores), products, price/stock snapshots, sync_runs, sync_errors, orders, order_items
+├── migrations/                         # users, sellers (stores), products, snapshots, orders/items, returns, finance accruals/balances/types, sync_runs, sync_errors
 └── seeders/                            # demo seller and demo orders
 
 lang/
@@ -110,14 +111,16 @@ docs/ozon-integration-spec.md           # Stage 4 Ozon integration specification
 - `/login`, `/register`, `/forgot-password`, `/reset-password/{token}` — auth flow.
 - `/dashboard` — async seller overview: KPI cards, chart, attention signals and widget board.
 - `/orders` — full orders section with four KPI cards, search, status filter, sorting, pagination
-  and a footer page-size selector matching the other cabinet tables.
+  and a footer page-size selector matching the other cabinet tables; Ozon stores use synced
+  postings.
 - `/products` — product catalog with store, units and revenue columns, plus local filters.
 - `/advertising` — campaign summary, top campaigns and campaign table.
 - `/stocks` — stock summary, warehouse filter and table.
 - `/prices` — current prices, period changes, price history and channel donut.
 - `/reviews` — review summary, rating distribution, review table and reply modal.
 - `/alerts` — alert summary, filters, alert table and resolve modal.
-- `/finance` — finance ledger, local filters and operation-structure donut.
+- `/finance` — finance ledger, local filters and operation-structure donut; Ozon stores use
+  accrual rows.
 - `/unit-economics` — store-level price composition, growth potential, product profitability
   table and per-product calculation modal.
 - `/product-cards` — card completeness, content rating, checklist/hints and quality filters.
@@ -172,7 +175,9 @@ Store management is server-rendered rather than JSON:
 - **Blade**, **Tailwind CSS v4** (no `tailwind.config.js`), **Alpine.js 3**, **Vite 7**, **ApexCharts**.
 - **MySQL 8**, Redis and Mailpit via Laravel Sail/Docker.
 - **Queue/scheduler:** database queue with Sail `queue` and `scheduler` services;
-  `QUEUE_CONNECTION=database`. The scheduler runs `ozon:sync-dispatch` every minute.
+  `QUEUE_CONNECTION=database`. The scheduler runs `ozon:sync-dispatch` every minute; configured
+  Ozon types are catalog daily, prices/stocks hourly, orders every 15 minutes, returns every 30
+  minutes and finance hourly.
 - **Pest** feature tests use in-memory SQLite; the running application uses MySQL.
 - No React, Vue, Livewire, Filament or Inertia. Do not add Composer/NPM dependencies without approval.
 
@@ -228,8 +233,8 @@ Store management is server-rendered rather than JSON:
   failures fail the run. Method errors go to `sync_errors`; status, mode, cursor and record count
   go to `sync_runs`. No sync runs inside a user HTTP request. The catalog stores current
   price/stock from product info; dedicated price/stock endpoints and snapshots are implemented
-  by `OzonPriceSyncService`/`OzonStockSyncService`; orders, finance, reviews and advertising sync
-  are still pending.
+  by `OzonPriceSyncService`/`OzonStockSyncService`; reviews and advertising sync are still
+  pending.
 - `products` is generic by `seller_id + marketplace + external_product_id` and stores the fields
   the cabinet catalog needs, including content metadata and nullable `cost` (Ozon does not supply
   cost, so the UI shows `—` rather than a fabricated number). Archived or non-present products
@@ -250,6 +255,36 @@ Store management is server-rendered rather than JSON:
 - `product_price_snapshots` and `product_stock_snapshots` hold history. `is_current` marks the
   latest stock snapshot set per store. Price history starts at the first snapshot; stock
   `in_transit` is populated from FBO analytics only, while FBS rows keep 0.
+- `OzonOrderSyncService` loads `/v4/posting/fbs/list` and `/v3/posting/fbo/list` with
+  `financial_data`/`analytics_data`, cursor pagination and period splitting. Each Ozon posting is
+  stored as one `orders` row: the posting number is `order_number`, the Ozon order number/id,
+  scheme, raw status/substatus, delivery method, warehouse, financial/analytics/raw payloads and
+  `synced_at` are stored separately; `order_items` carry SKU, offer id, seller/customer price,
+  commission and payout. Statuses are normalized to myPolka (`processing`/`shipped`/`delivered`/
+  `cancelled`), FBS customer names come from `customer.name`, FBO customer stays empty and the
+  presenter renders `—`. Incremental runs also fetch `last_changed_status_date`; a previously
+  returned order is not overwritten back to another status.
+- `OzonReturnSyncService` loads `/v1/returns/list` (initial lookback or incremental return/status
+  change windows) into `marketplace_returns`, links by posting number to `orders`, stores return
+  type/reason/status/product/amount/commission/compensation/storage/place data and keeps the raw
+  payload. A full return updates the linked order to `returned`; a partial return stays at item/
+  return level. Missing postings are stored and recorded as sync errors, not dropped.
+- `OzonFinanceSyncService` caches `/v1/finance/accrual/types` in `finance_accrual_types`, loads
+  `/v1/finance/accrual/by-day` across the window, resolves posting groups through
+  `/v1/finance/accrual/postings`, stores individual `finance_accruals` rows (type id/name,
+  signed amount, date, accrual id, posting, SKU, quantity, seller price, category) and stores
+  `/v1/finance/balance` snapshots in `finance_balances`. Missing posting accruals are recorded as
+  sync errors. Finance types are mapped to `FinanceType`; unknown Ozon types fall back to
+  `other`, and type 9 is `acquiring`.
+- `marketplace_returns`, `finance_accruals`, `finance_balances` and `finance_accrual_types` are
+  the persistence layer for Stage 4.2. `CabinetFinanceService::transactions()` uses accrual rows
+  for Ozon stores (with real Ozon types) and order-derived fixtures for demo stores. The Finance
+  details block shows `Top stores` when several stores exist and switches to `Top operations` when
+  a single store/account exists, so the companion block does not become sparse.
+- Ozon sync type defaults: catalog daily, prices/stocks hourly, orders every 15 minutes, returns
+  every 30 minutes, finance hourly. Initial/incremental windows and frequencies are configured
+  under `ozon.sync.types.*` with `OZON_SYNC_*_MINUTES` / `OZON_SYNC_*_LOOKBACK_DAYS`; the
+  scheduler dispatches one due type per store per minute.
 - `sync_runs` and `sync_errors` are generic sync state tables (`seller_id`, `marketplace`, type,
   mode, status, cursor, records, error, timestamps; errors by method/external id/code/message).
   Statuses are `queued`, `running`, `success`, `partial`, `failed`; modes are `manual`,
@@ -349,15 +384,21 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 - `CabinetDataService` — seller accounts, warehouses, marketplace metadata, listing catalog and
   goal target. For `demo` stores catalog/accounts/warehouses are deterministic fixtures; for
   `ozon` stores the catalog reads present, non-archived rows from `products` and warehouses read
-  current `product_stock_snapshots`. The other generated fixture services must not run for
-  non-demo stores.
+  current `product_stock_snapshots`; Ozon accounts expose one real store/account for Finance
+  filters and store breakdowns. The other generated fixture services must not run for non-demo
+  stores.
 - `CabinetAnalyticsService` — comparisons, aggregates, listing sales, channel/account breakdowns,
   ABC, top products, product rows/insights, stock rows/insights. For Ozon stores `stockRows()`
   reads current `product_stock_snapshots` per warehouse and falls back to catalog rows before
   the first stock sync.
-- `CabinetFinanceService` — seller ledger derived from orders.
+- `CabinetFinanceService` — seller ledger. Demo stores derive it from orders; Ozon stores map
+  `finance_accruals` rows to Finance types and operations. The companion details block uses
+  `Top stores` for multiple stores and `Top operations` for a single store/account.
 - `CabinetUnitEconomicsService` — store summary (5 KPI cards, price structure, growth potential),
   per-listing rows and product detail (waterfall bars, donut structure and price/DRR scenarios).
+  For Ozon stores it reads synced postings/order items; commission/logistics/storage/ads/tax
+  allocation still uses the existing rate-based layer. Finance uses actual `finance_accruals`;
+  wiring actual accrual fees into unit economics is a follow-up.
 - `CabinetProductCardService` — deterministic completeness checklist, content rating, quality
   distribution, table rows and per-card detail. Quality fields live in `CabinetDataService::catalog()`.
 - `CabinetReportService` — report counts, CSV/XLSX export rows for orders, products and finance,
@@ -381,10 +422,11 @@ fields to a query builder; sortable fields are explicit closures in the API cont
   This is intentionally not in MySQL.
 - `CabinetCounterService` — unanswered reviews and open alerts for the current filter.
 - `OzonClient`, `OzonPerformanceClient`, `OzonConnectionService`, `OzonCatalogSyncService`,
-  `OzonPriceSyncService`, `OzonStockSyncService`, `OzonSyncDispatcher`, `OzonSyncRunner`,
+  `OzonPriceSyncService`, `OzonStockSyncService`, `OzonOrderSyncService`,
+  `OzonReturnSyncService`, `OzonFinanceSyncService`, `OzonSyncDispatcher`, `OzonSyncRunner`,
   `OzonSyncScheduler`, `OzonRequestLimiter` and `SyncRecorder` — Seller/Performance transport,
-  connection checks, queued/scheduled catalog/price/stock sync, retries/rate limits and sync
-  state persistence.
+  connection checks, queued/scheduled catalog/price/stock/order/return/finance sync, retries/
+  rate limits and sync state persistence.
 - `StoreContext` — active-store resolution, all-stores mode and the synthetic aggregate store
   scope (including the `current()`/`isAll()`/`activateAll()` API).
 - `StoreLimit` — per-account store creation limit for the future subscription layer.
@@ -457,8 +499,9 @@ follow the same deterministic-fixture approach unless the user asks for persiste
   Insights payloads return `cards`, `donut` and `details` (title, subtitle, optional total,
   items with label/value/percent/color, empty). The companion details block renders a
   progress-bar ranking: top products (Products), stock by warehouse (Stocks), price ranges
-  (Prices), top stores (Finance) and top issues (Product cards). Keep the KPI row separate and
-  pair the donut (5/12) with the details block (7/12) in the second row so it stays balanced.
+  (Prices), top stores or top operations (Finance) and top issues (Product cards). Keep the KPI
+  row separate and pair the donut (5/12) with the details block (7/12) in the second row so it
+  stays balanced.
 - `x-cabinet.sort-th` — sortable table header.
 - Detail modals use `x-ui.dialog` and server-rendered SVG paths from `App\Support\Cabinet\Sparkline`:
   - `advertising-detail-dialog`
@@ -506,7 +549,8 @@ Important Alpine details:
   changing orders.
 - Orders sort/filter whitelists live in `OrderIndexRequest` and `Api\OrderController`; page-size
   constants live on `Order`. Do not duplicate whitelists in JS or Blade.
-- Orders search covers order number, customer name, product name and SKU. The orders table
+- Orders search covers posting/order number (including the Ozon external order number), customer
+  name, product name and SKU. The orders table
   keeps its status filter and active-filter chips, but its search input is in the toolbar and its
   page-size selector is in the table footer, matching the generic cabinet tables.
 
@@ -617,7 +661,9 @@ Important Alpine details:
   missing-product marking, queued route/command, job success/failure, retry/backoff/Retry-After,
   duplicate-run protection, scheduler due logic, rate limiting, sync status UI, real product API
   rows and no demo fallback; `OzonPriceStockSyncTest` covers price/stock sync, snapshots,
-  Ozon Prices/Stocks APIs, price history and scheduler types; `AuthTest` covers email/phone/INN registration
+  Ozon Prices/Stocks APIs, price history and scheduler types; `OzonOrderFinanceSyncTest` covers
+  FBS/FBO posting mapping and order APIs, returns linking/full returns, accrual/balance sync,
+  Ozon Finance ledger rows and scheduler types; `AuthTest` covers email/phone/INN registration
   uniqueness, phone/email login and no-store
   onboarding; `CabinetPagesTest` covers the Store settings
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
@@ -661,6 +707,8 @@ Important Alpine details:
 - KPI design QA is in the workspace-root `.preview/qa-kpi/screenshot.mjs`. It uses Chromium
   headless to capture orders, products, prices, stocks, finance and product-cards screenshots for
   the demo account.
+- Stage 4.2 QA is in the workspace-root `.preview/qa-kpi/stage42.mjs`. It activates a temporary
+  Ozon store and captures real Orders/Finance screenshots.
 - After changing JS/Blade assets run `npm run build` (or ensure the Vite watcher is running) and
   re-check the GUI at `http://localhost`.
 - Keep `resources/views/layouts/app.blade.php`'s inline `Alpine.store('cabinetFilter')` block and
@@ -716,6 +764,12 @@ Important Alpine details:
   dashboard-style compact cards.
 - Don't place the insights donut beside the KPI cards; keep the KPI row full-width and pair the
   donut with the companion details block in the second row.
+- Don't derive the Ozon Finance ledger from orders or demo fixtures when `finance_accruals` exist;
+  use the accrual rows.
+- Don't drop a return because its posting is missing; store it and record a sync error.
+- Don't treat a delivered posting as final when a full return exists; the return sync marks the
+  linked order as returned.
+- Don't map Ozon finance type 9/10 to sale/commission; use `acquiring`/`other`.
 - Don't run an Ozon sync synchronously inside a user HTTP request; create a `sync_runs` row and
   dispatch `RunOzonSync`. Don't allow more than one active sync run for a store.
 - Don't conflate Seller and Performance connection state; keep `connection_status` and

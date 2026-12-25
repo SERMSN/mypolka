@@ -49,8 +49,10 @@ primitives, dark/light theme store, and chart setup.
     the “Check connection” action. The product catalog is queued and synchronized into the local
     `products` table by the queue worker; scheduled sync runs and their errors are tracked.
     Prices and stocks are synchronized into daily price/stock snapshots; the Prices and Stocks
-    pages use the real per-warehouse data. Orders, finance, reviews and advertising still need
-    their own Ozon sync.
+    pages use the real per-warehouse data. FBS/FBO postings, returns and accrual finance/balance
+    are synchronized as well, so Orders, Finance, Dashboard and Unit Economics use real Ozon
+    postings; Finance uses the accrual rows. Reviews and advertising still need their own Ozon
+    sync.
     Store avatars are removed; only the profile avatar remains.
   - Stage 3 tools: unit economics (store summary, price structure, growth potential, per-product
     margin/DRR and a calculation modal with waterfall, donut and scenarios), product cards
@@ -92,9 +94,9 @@ primitives, dark/light theme store, and chart setup.
 3. **Stage 3 — closed:** unit economics, product cards, reports.
 4. **Stage 4 — in progress:** Ozon Seller API integration. Stage 4.0 closes the sync foundation
    (queue/scheduler, sync runs/errors, Performance token check, retries and rate limits), Stage
-   4.1 adds catalog, prices, stocks and their snapshots. Orders, finance, advertising and reviews
-   remain; then Wildberries/Yandex integration, production hardening and tariffs/subscriptions on
-   top of the `StoreLimit` hook.
+   4.1 adds catalog, prices, stocks and their snapshots, and Stage 4.2 adds FBS/FBO postings,
+   returns and accrual finance/balance. Advertising and reviews remain; then Wildberries/Yandex
+   integration, production hardening and tariffs/subscriptions on top of the `StoreLimit` hook.
 
 See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 
@@ -371,7 +373,10 @@ finances, reviews and advertising campaigns.
   every connected Ozon store (or one store id); the queue worker performs the sync.
 - Scheduled sync: the scheduler runs `ozon:sync-dispatch` every minute and queues due catalog
   runs (daily by default, `OZON_SYNC_CATALOG_MINUTES`), prices and stocks (hourly by default,
-  `OZON_SYNC_PRICES_MINUTES` / `OZON_SYNC_STOCKS_MINUTES`).
+  `OZON_SYNC_PRICES_MINUTES` / `OZON_SYNC_STOCKS_MINUTES`), orders (every 15 minutes,
+  `OZON_SYNC_ORDERS_MINUTES`), returns (every 30 minutes, `OZON_SYNC_RETURNS_MINUTES`) and finance
+  (hourly, `OZON_SYNC_FINANCE_MINUTES`). Lookback windows are configured with
+  `OZON_SYNC_*_LOOKBACK_DAYS`.
 - Sync runs and method errors are stored in `sync_runs` and `sync_errors`; retries, backoff and
   per-store rate limits are configured under `OZON_SYNC_*` / `OZON_RATE_LIMIT_*`.
 - Health check: `GET /__mock/health`
@@ -383,7 +388,9 @@ are present the Performance token plus campaign list), the queued catalog sync
 `/v1/product/info/description`, `/v1/product/rating-by-sku`, category tree), the price/stock sync
 (`/v5/product/info/prices`, `/v4/product/info/stocks`,
 `/v2/product/info/stocks-by-warehouse/fbs`, `/v1/product/info/stocks-by-warehouse/fbo`,
-`/v1/analytics/stocks`) and the sync foundation use this mock when the Ozon base URLs point to it.
+`/v1/analytics/stocks`), postings (`/v4/posting/fbs/list`, `/v3/posting/fbo/list`), returns
+(`/v1/returns/list`), accrual finance (`/v1/finance/accrual/types`, `/by-day`, `/postings`,
+`/v1/finance/balance`) and the sync foundation use this mock when the Ozon base URLs point to it.
 The mock is treated as the production API during Stage 4 development; it models the methods
 required by the current integration specification and is intended for local development, browser
 QA and parser tests.
@@ -402,8 +409,8 @@ python3 -m unittest discover -s mock-ozon/tests -v
 
 Ozon feature coverage includes connection checks (Seller + Performance token/campaigns), queued
 catalog dispatch, price/stock sync and snapshots, Ozon Prices/Stocks API rows, history, sync
-retries/backoff, `Retry-After`, per-store rate limiting, scheduler due logic, duplicate-run
-protection and sync status UI.
+retries/backoff, `Retry-After`, per-store rate limiting, orders/returns/finance sync and accrual
+ledger rows, scheduler due logic, duplicate-run protection and sync status UI.
 
 The suite uses Laravel's testing environment with in-memory SQLite (as configured in `phpunit.xml`),
 so it does not touch the MySQL database. It covers registration (email/phone/INN uniqueness and
@@ -454,10 +461,10 @@ app/
 ├── Http/Middleware/SetLocale.php
 ├── Http/Middleware/EnsureStoreExists.php      # redirects users without a store to onboarding
 ├── Http/Requests/                            # auth/profile, cabinet filter, and table index requests
-├── Models/                                   # User, Seller (store), Product, price/stock snapshots, Order, OrderItem, SyncRun, SyncError
+├── Models/                                   # User, Seller (store), Product, price/stock snapshots, Order, OrderItem, MarketplaceReturn, FinanceAccrual, FinanceBalance, FinanceAccrualType, SyncRun, SyncError
 ├── Services/Cabinet/                         # per-store fixtures, analytics, finance, overview, marketing and stage 3 tools
 ├── Services/Media/                           # profile-avatar storage and cleanup
-├── Services/Ozon/                            # clients, connection check, catalog/price/stock sync, dispatcher/runner/scheduler
+├── Services/Ozon/                            # clients, connection check, catalog/price/stock/order/return/finance sync, dispatcher/runner/scheduler
 ├── Services/Sync/SyncRecorder.php            # sync progress, errors and status persistence
 ├── Services/Orders/                          # orders table presenter and KPI summary
 ├── Services/Stores/                          # active/all-stores context and per-account limit
