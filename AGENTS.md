@@ -699,9 +699,10 @@ Important Alpine details:
 - Do not hardcode marketplace colors in Blade/JS. TailAdmin brand blue may be used for
   non-marketplace charts (`#465FFF`), matching the theme's brand token.
 - Brand logo/favicon assets live in `public/assets/images/{logo,favicon}/` and are loaded via
-  `asset()`. Logo components are in `resources/views/components/brand/`. Favicons use a bolder,
-  edge-filling version of the bar-chart mark (same tile gradient and three ascending bars) so the
-  chart stays legible at 16–32px; update `favicon.svg`/`apple-touch-icon.svg` and regenerate the
+  `asset()`. Logo components are in `resources/views/components/brand/`. The identity is the
+  wordmark `my.polka` (lowercase; the accent dot separates `my` and `polka`) and the p-dot tile.
+  `mypolka-logo.svg`/`mypolka-logo-dark.svg` are the wordmark, while `mypolka-mark.svg` and the
+  favicons use the p with a dot; update `favicon.svg`/`apple-touch-icon.svg` and regenerate the
   PNG/ICO from those sources. Both layouts include `layouts/favicons.blade.php`, which appends a
   `filemtime` version query to bust browser favicon caches.
 - Keep page layouts' `<html lang>`/`dir`, favicon links and theme store intact.
@@ -784,7 +785,7 @@ Important Alpine details:
   Login for QA is `demo@mypolka.test` / `password`.
 - The latest polish QA is in the workspace-root `.preview/qa-fixes/fixes.cjs`. It verifies the
   previous-period chart stroke, `>>` / `<<` sidebar icons, orders search/page-size placement,
-  profile INN/avatar with no store fields, the Stores module/switcher and the edge-filling favicon.
+  profile INN/avatar with no store fields and the Stores module/switcher.
 - Store-filter QA is in the workspace-root `.preview/qa-store-filters/qa.cjs`. It verifies the
   account menu/Store settings link, “All stores” alignment, no store avatars,
   all-stores/marketplace filter behaviour, dynamic API key/Client ID visibility per marketplace,

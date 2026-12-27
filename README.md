@@ -87,9 +87,9 @@ primitives, dark/light theme store, and chart setup.
   ledger fixtures are generated deterministically per seller from that workspace's orders.
   Existing stores can receive more randomized orders (100–500 per store, dated through today) with
   `sail artisan demo:append-orders`.
-- **myPolka branding** — full SVG logos for light/dark themes, an icon mark, SVG/ICO favicons and an
-  Apple touch icon in `public/`; the favicon uses a bold edge-filling bar-chart mark. Brand colors
-  and marketplace accents live in config and CSS tokens.
+- **myPolka branding** — the lowercase `my.polka` wordmark for light/dark themes, a p-dot mark,
+  SVG/ICO favicons and an Apple touch icon in `public/`; the wordmark has no tile icon and its
+  dot marks the interface accent. Brand colors and marketplace accents live in config and CSS tokens.
 - **Dark / light theme** on the landing page, auth pages, dashboard, and profile. The preference is
   remembered in `localStorage`.
 - **Docker / Laravel Sail** with MySQL, Redis, and Mailpit; Vite is configured for access from the host.
@@ -453,7 +453,7 @@ page/API (search, page sizes, sorting, filters, KPI cards and tenant isolation),
 (store CRUD, one-marketplace validation, All stores aggregation, store limits, API connection
 fields and marketplace-specific field visibility, active-store scoping and ownership), demo
 order appending, one-heading page rendering, localization (session/cookie switching and Russian
-copy), marketplace color consistency, edge-filling favicon assets, and profile updates including
+copy), marketplace color consistency, p-dot favicon assets, and profile updates including
 INN, phone, read-only email and profile-avatar upload/removal.
 
 ## Project structure (highlights)

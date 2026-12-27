@@ -10,6 +10,7 @@ import cabinetOverview from "./components/cabinet-overview";
 import cabinetSummary from "./components/cabinet-summary";
 import cabinetTable from "./components/cabinet-table";
 import initCharts from "./components/chart";
+import initLanding from "./landing";
 import ordersTable from "./components/orders-table";
 import priceHistoryDialog from "./components/price-history-dialog";
 import productCardDetailDialog from "./components/product-card-detail-dialog";
@@ -85,6 +86,8 @@ Alpine.start();
 
 // Initialize components on DOM ready
 document.addEventListener("DOMContentLoaded", () => {
+    initLanding();
+
     // Map imports
     if (document.querySelector("#mapOne")) {
         import("./components/maps/world-map").then((module) => module.initMap());

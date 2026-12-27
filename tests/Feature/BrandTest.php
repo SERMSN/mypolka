@@ -25,9 +25,8 @@ test('the layouts use the myPolka brand and favicons', function () {
     $this->get('/')
         ->assertOk()
         ->assertSee('<title>myPolka', false)
-        ->assertSee('mypolka-logo.svg', false)
-        ->assertSee('mypolka-logo-dark.svg', false)
-        ->assertSee('alt="myPolka"', false)
+        ->assertSee('brand-wordmark__svg', false)
+        ->assertSee('aria-label="myPolka"', false)
         ->assertSee('favicon.ico', false)
         ->assertSee('favicon.ico?v=', false)
         ->assertSee('assets/images/favicon/favicon.svg', false)
@@ -44,24 +43,24 @@ test('the layouts use the myPolka brand and favicons', function () {
         ->assertSee('aria-label="myPolka"', false);
 });
 
-test('the favicons use an edge-filling bar-chart mark', function () {
+test('the favicons use the p-dot mark', function () {
     $favicon = file_get_contents(public_path('assets/images/favicon/favicon.svg'));
     $touchIcon = file_get_contents(public_path('assets/images/favicon/apple-touch-icon.svg'));
 
     expect($favicon)
-        ->toContain('<rect width="40" height="40" rx="11"')
-        ->toContain('M7.2 32H32.8')
-        ->toContain('M12.5 30.2V22')
-        ->toContain('M20 30.2V16')
-        ->toContain('M27.5 30.2V9');
+        ->toContain('viewBox="0 0 64 64"')
+        ->toContain('aria-label="my.polka"')
+        ->toContain('cx="47"')
+        ->toContain('cy="43"');
 
     expect($touchIcon)
         ->toContain('viewBox="0 0 180 180"')
-        ->toContain('M7.2 32H32.8')
-        ->toContain('M27.5 30.2V9');
+        ->toContain('aria-label="my.polka"')
+        ->toContain('transform="scale(2.8125)"')
+        ->toContain('cx="47"');
 });
 
-test('marketplace colors stay in sync between config, CSS tokens and the landing chart', function () {
+test('marketplace colors stay in sync between config, CSS tokens and the landing', function () {
     $marketplaces = config('marketplaces');
     $css = file_get_contents(resource_path('css/app.css'));
     $response = $this->get('/');
@@ -78,7 +77,4 @@ test('marketplace colors stay in sync between config, CSS tokens and the landing
         $response->assertSee(__($marketplace['label']))
             ->assertSee($marketplace['dot_class'], false);
     }
-
-    $response->assertSee('data-dashboard-chart="seller-marketplaces"', false)
-        ->assertSee(e(json_encode(array_column($marketplaces, 'color'))), false);
 });
