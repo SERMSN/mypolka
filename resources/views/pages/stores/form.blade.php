@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@use('App\Support\Sync\SyncErrorCategory')
+
 @section('content')
     @php
         $marketplaceConnections = collect(config('marketplaces', []))
@@ -134,6 +136,69 @@
                                     {{ \App\Support\Format::dateTime($store->connection_checked_at) }}
                                 </p>
                             @endif
+                            <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-gray-200 pt-3 text-xs sm:grid-cols-3 dark:border-gray-800">
+                                <div>
+                                    <dt class="text-gray-400 dark:text-gray-500">{{ __('mypolka.stores.connection.subscription') }}</dt>
+                                    <dd class="mt-0.5 font-medium text-gray-700 dark:text-gray-300">{{ $store->subscription_type ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-gray-400 dark:text-gray-500">{{ __('mypolka.stores.connection.currency') }}</dt>
+                                    <dd class="mt-0.5 font-medium text-gray-700 dark:text-gray-300">{{ $store->currency_code ?: '—' }}</dd>
+                                </div>
+                                <div>
+                                    <dt class="text-gray-400 dark:text-gray-500">{{ __('mypolka.stores.connection.keyExpires') }}</dt>
+                                    <dd class="mt-0.5 font-medium {{ $store->api_key_expires_at?->isPast() ? 'text-error-600 dark:text-error-500' : 'text-gray-700 dark:text-gray-300' }}">
+                                        {{ $store->api_key_expires_at ? \App\Support\Format::dateTime($store->api_key_expires_at) : '—' }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-gray-400 dark:text-gray-500">{{ __('mypolka.stores.connection.rolesChecked') }}</dt>
+                                    <dd class="mt-0.5 font-medium text-gray-700 dark:text-gray-300">
+                                        {{ $store->roles_checked_at ? \App\Support\Format::dateTime($store->roles_checked_at) : '—' }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-gray-400 dark:text-gray-500">{{ __('mypolka.stores.connection.methodsCount') }}</dt>
+                                    <dd class="mt-0.5 font-medium text-gray-700 dark:text-gray-300">
+                                        {{ is_array($store->api_methods) ? count($store->api_methods) : '—' }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-gray-400 dark:text-gray-500">{{ __('mypolka.stores.connection.reviewRead') }}</dt>
+                                    <dd class="mt-0.5 font-medium {{ $store->reviewReadAvailable() === true ? 'text-success-600 dark:text-success-500' : 'text-gray-700 dark:text-gray-300' }}">
+                                        @if ($store->reviewReadAvailable() === null)
+                                            {{ __('mypolka.stores.connection.unknown') }}
+                                        @elseif ($store->reviewReadAvailable())
+                                            {{ __('mypolka.stores.connection.available') }}
+                                        @else
+                                            {{ __('mypolka.stores.connection.notAvailable') }}
+                                        @endif
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-gray-400 dark:text-gray-500">{{ __('mypolka.stores.connection.reviewReply') }}</dt>
+                                    <dd class="mt-0.5 font-medium {{ $store->reviewReplyAvailable() === true ? 'text-success-600 dark:text-success-500' : 'text-gray-700 dark:text-gray-300' }}">
+                                        @if ($store->reviewReplyAvailable() === null)
+                                            {{ __('mypolka.stores.connection.unknown') }}
+                                        @elseif ($store->reviewReplyAvailable())
+                                            {{ __('mypolka.stores.connection.available') }}
+                                        @else
+                                            {{ __('mypolka.stores.connection.notAvailable') }}
+                                        @endif
+                                    </dd>
+                                </div>
+                            </dl>
+                            @if ($store->api_key_expires_at?->isPast())
+                                <p class="mt-2 text-xs text-error-600 dark:text-error-500">
+                                    {{ __('mypolka.stores.connection.keyExpired') }}
+                                </p>
+                            @endif
+                            @if ($store->reviews_unavailable)
+                                <p class="mt-2 text-xs text-warning-600 dark:text-warning-500">
+                                    {{ __('mypolka.stores.connection.reviewsUnavailable') }}:
+                                    {{ SyncErrorCategory::labelFor($store->reviews_unavailable_reason) }}
+                                </p>
+                            @endif
                             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                                 @if ($store->last_synced_at)
                                     {{ __('mypolka.stores.syncCatalog.lastSynced') }}:
@@ -166,6 +231,11 @@
                                     </p>
                                 @endif
                             @endif
+                            <div class="mt-3">
+                                <x-ui.button as="a" :href="route('stores.operations', $store)" variant="outline" size="xs">
+                                    {{ __('mypolka.stores.operations.button') }}
+                                </x-ui.button>
+                            </div>
                         </div>
                     @endif
 

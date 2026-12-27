@@ -54,6 +54,7 @@ return [
                 'incremental_days' => (int) env('OZON_SYNC_REVIEWS_INCREMENTAL_DAYS', 3),
             ],
         ],
+        'reconciliation_frequency_minutes' => (int) env('OZON_SYNC_RECONCILIATION_MINUTES', 10080),
         'retry' => [
             'max_attempts' => (int) env('OZON_SYNC_MAX_ATTEMPTS', 3),
             'base_delay_seconds' => (int) env('OZON_SYNC_BASE_DELAY_SECONDS', 5),

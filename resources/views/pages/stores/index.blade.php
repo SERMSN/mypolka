@@ -191,6 +191,11 @@
                                 </x-ui.button>
                             </form>
                         @endif
+                        @if ($store->data_source === 'ozon')
+                            <x-ui.button as="a" :href="route('stores.operations', $store)" variant="outline" size="xs">
+                                {{ __('mypolka.stores.operations.button') }}
+                            </x-ui.button>
+                        @endif
 
                         @if ($storeCount > 1)
                             <form method="POST" action="{{ route('stores.destroy', $store) }}"

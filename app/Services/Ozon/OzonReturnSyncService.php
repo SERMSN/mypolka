@@ -31,12 +31,14 @@ class OzonReturnSyncService
         }
 
         $client = new OzonClient($store, null, $recorder);
-        $lastRun = SyncRun::query()
-            ->where('seller_id', $store->id)
-            ->where('type', 'returns')
-            ->where('status', SyncRun::STATUS_SUCCESS)
-            ->latest('finished_at')
-            ->first();
+        $lastRun = $recorder?->isReconciliation()
+            ? null
+            : SyncRun::query()
+                ->where('seller_id', $store->id)
+                ->where('type', 'returns')
+                ->where('status', SyncRun::STATUS_SUCCESS)
+                ->latest('finished_at')
+                ->first();
         $lookback = max(1, (int) config('ozon.sync.types.returns.lookback_days', 365));
         $since = $lastRun?->finished_at !== null
             ? CarbonImmutable::instance($lastRun->finished_at)->subDay()

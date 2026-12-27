@@ -88,6 +88,9 @@ Route::middleware('auth')->group(function () {
     Route::delete('/stores/{store}', [StoreController::class, 'destroy'])->name('stores.destroy');
     Route::post('/stores/{store}/check', [StoreController::class, 'checkConnection'])->name('stores.check');
     Route::post('/stores/{store}/sync-catalog', [StoreController::class, 'syncCatalog'])->name('stores.sync-catalog');
+    Route::get('/stores/{store}/operations', [StoreController::class, 'operations'])->name('stores.operations');
+    Route::post('/stores/{store}/sync-runs/{run}/retry', [StoreController::class, 'retrySync'])->name('stores.sync-runs.retry');
+    Route::post('/stores/{store}/reconcile', [StoreController::class, 'reconcile'])->name('stores.reconcile');
     Route::post('/stores/activate-all', [StoreController::class, 'activateAll'])->name('stores.activate-all');
     Route::post('/stores/{store}/activate', [StoreController::class, 'activate'])->name('stores.activate');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -119,6 +122,7 @@ Route::middleware(['auth', EnsureStoreExists::class])->group(function () {
     Route::get('/api/cabinet/advertising/{campaign}', [CabinetAdvertisingController::class, 'show'])->name('api.cabinet.advertising.show');
     Route::get('/api/cabinet/stocks/insights', [CabinetStockController::class, 'insights'])->name('api.cabinet.stocks.insights');
     Route::get('/api/cabinet/stocks', [CabinetStockController::class, 'index'])->name('api.cabinet.stocks');
+    Route::get('/api/cabinet/stocks/{listing}/history', [CabinetStockController::class, 'history'])->name('api.cabinet.stocks.history');
     Route::get('/api/cabinet/prices/insights', [CabinetPriceController::class, 'insights'])->name('api.cabinet.prices.insights');
     Route::get('/api/cabinet/prices', [CabinetPriceController::class, 'index'])->name('api.cabinet.prices');
     Route::get('/api/cabinet/prices/{listing}/history', [CabinetPriceController::class, 'history'])->name('api.cabinet.prices.history');

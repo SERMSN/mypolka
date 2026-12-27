@@ -25,6 +25,8 @@ class Seller extends Model
         'currency_code',
         'subscription_type',
         'api_key_expires_at',
+        'api_methods',
+        'roles_checked_at',
         'last_synced_at',
         'api_key',
         'client_id',
@@ -35,6 +37,7 @@ class Seller extends Model
         'performance_checked_at',
         'reviews_synced_at',
         'reviews_unavailable',
+        'reviews_unavailable_reason',
     ];
 
     protected $hidden = [
@@ -113,6 +116,8 @@ class Seller extends Model
             'performance_client_secret' => 'encrypted',
             'connection_checked_at' => 'datetime',
             'api_key_expires_at' => 'datetime',
+            'api_methods' => 'array',
+            'roles_checked_at' => 'datetime',
             'last_synced_at' => 'datetime',
             'performance_checked_at' => 'datetime',
             'reviews_synced_at' => 'datetime',
@@ -138,6 +143,34 @@ class Seller extends Model
     public function hasPerformanceCredentials(): bool
     {
         return filled($this->performance_client_id) && $this->hasPerformanceClientSecret();
+    }
+
+    public function apiMethodAvailable(string $method): ?bool
+    {
+        $methods = $this->api_methods;
+
+        if (! is_array($methods) || $methods === []) {
+            return null;
+        }
+
+        return in_array($method, $methods, true);
+    }
+
+    public function reviewReadAvailable(): ?bool
+    {
+        $list = $this->apiMethodAvailable('/v2/review/list');
+        $comments = $this->apiMethodAvailable('/v1/review/comment/list');
+
+        if ($list === null || $comments === null) {
+            return null;
+        }
+
+        return $list && $comments;
+    }
+
+    public function reviewReplyAvailable(): ?bool
+    {
+        return $this->apiMethodAvailable('/v1/review/comment/create');
     }
 
     public function connectionStatusLabel(): string

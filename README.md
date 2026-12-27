@@ -36,8 +36,9 @@ primitives, dark/light theme store, and chart setup.
   - Marketing and feedback pages: advertising (summary, top campaigns with DRR rings, status/type
     filters and a daily-dynamics modal), prices (current snapshot, changes, history chart/modal),
     reviews (rating distribution, answer status, reply modal) and alerts (severity/type/status,
-    open/resolved workflow). Review replies and alert resolutions are stored in the seller
-    session; sidebar badges show unanswered reviews and open alerts for the current filter.
+    open/resolved workflow). Demo review replies and alert resolutions use the seller session;
+    Ozon review replies and alert resolutions are persisted. Sidebar badges show unanswered
+    reviews and open alerts for the current filter.
   - Multi-store workspaces: one profile can create several stores, each tied to one marketplace
     with its own name, connection credentials and data. Only fields required by the selected
     marketplace are shown (Ozon additionally needs a Client ID; Wildberries and Yandex Market
@@ -49,12 +50,16 @@ primitives, dark/light theme store, and chart setup.
     the “Check connection” action. The product catalog is queued and synchronized into the local
     `products` table by the queue worker; scheduled sync runs and their errors are tracked.
     Prices and stocks are synchronized into daily price/stock snapshots; the Prices and Stocks
-    pages use the real per-warehouse data. FBS/FBO postings, returns and accrual finance/balance
+    pages use the real per-warehouse data, and stock rows expose a snapshot history modal. FBS/FBO
+    postings, returns and accrual finance/balance
     are synchronized as well, so Orders, Finance, Dashboard and Unit Economics use real Ozon
     postings; Finance uses the accrual rows. Performance campaigns and daily statistics are
     synchronized too, so Advertising and the advertising part of Dashboard/Unit Economics use
     actual Ozon ad spend. Reviews, comments and seller replies are synchronized as well, and
     Ozon product cards are scored from real catalog, attributes, media flags and content rating.
+    Ozon alerts are derived from those real tables and actual sync runs. The store operations
+    page shows role-method and review API access diagnostics, run metrics, classified errors,
+    manual retries and full reconciliation.
     Store avatars are removed; only the profile avatar remains.
   - Stage 3 tools: unit economics (store summary, price structure, growth potential, per-product
     margin/DRR and a calculation modal with waterfall, donut and scenarios), product cards
@@ -94,13 +99,14 @@ primitives, dark/light theme store, and chart setup.
 1. **Stage 1 — closed:** overview, orders, products, stocks, finance.
 2. **Stage 2 — closed:** advertising, prices, reviews, alerts.
 3. **Stage 3 — closed:** unit economics, product cards, reports.
-4. **Stage 4 — in progress:** Ozon Seller API integration. Stage 4.0 closes the sync foundation
+4. **Stage 4 — closed:** Ozon Seller API integration. Stage 4.0 closes the sync foundation
    (queue/scheduler, sync runs/errors, Performance token check, retries and rate limits), Stage
    4.1 adds catalog, prices, stocks and their snapshots, and Stage 4.2 adds FBS/FBO postings,
    returns and accrual finance/balance, and Stage 4.3 adds Performance campaigns/statistics and
    advertising analytics, and Stage 4.4 adds reviews/comments/replies and real Ozon product-card
-   quality. Ozon history/operations (Stage 4.5) remain; then Wildberries/Yandex integration,
-   production hardening and tariffs/subscriptions on top of the `StoreLimit` hook.
+   quality, and Stage 4.5 adds stock history, real Ozon alerts and sync operations.
+   Wildberries/Yandex integration, production hardening and
+   tariffs/subscriptions on top of the `StoreLimit` hook remain.
 
 See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 
@@ -126,6 +132,9 @@ See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 | `/product-cards` | Auth | Product cards: completeness, content rating, quality filters and improvement review |
 | `/reports` | Auth | Orders, products and finance reports with CSV/XLSX downloads |
 | `/stores` | Auth | Store management: create, edit, switch/All stores, delete and inspect account stores |
+| `/stores/{store}/operations` | Auth | Ozon sync operations: diagnostics, runs, errors, retry and reconciliation |
+| `POST /stores/{store}/sync-runs/{run}/retry` | Auth | Retry a failed or partial sync run |
+| `POST /stores/{store}/reconcile` | Auth | Queue a full reconciliation for a selected sync type |
 | `/profile` | Auth | Account profile, phone, profile avatar and INN |
 | `/api/cabinet/overview` | Auth (JSON) | Filtered overview: KPI metrics, chart series and all widget data; `marketplace`, `period` |
 | `/api/cabinet/products` | Auth (JSON) | Product catalog table; `marketplace`, `period`, `search`, `status`, `sort`, `dir`, `page`, `per_page` |
@@ -135,15 +144,16 @@ See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 | `/api/cabinet/advertising/{campaign}` | Auth (JSON) | Campaign detail, daily series and SVG chart data; `marketplace`, `period` |
 | `/api/cabinet/stocks` | Auth (JSON) | Stock table; `marketplace`, `period`, `search`, `warehouse`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/stocks/insights` | Auth (JSON) | Stock summary cards and channel donut; `marketplace`, `period` |
+| `/api/cabinet/stocks/{listing}/history` | Auth (JSON) | Warehouse stock history; `warehouse`, `scheme`, `period` |
 | `/api/cabinet/prices` | Auth (JSON) | Price table; `marketplace`, `period`, `search`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/prices/insights` | Auth (JSON) | Current-price cards and channel donut; `marketplace`, `period` |
 | `/api/cabinet/prices/{listing}/history` | Auth (JSON) | Price history chart and recent points; `period` |
 | `/api/cabinet/reviews` | Auth (JSON) | Review table; `marketplace`, `period`, `search`, `rating`, `answered`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/reviews/insights` | Auth (JSON) | Review cards and rating distribution; `marketplace`, `period` |
-| `POST /api/cabinet/reviews/{review}/reply` | Auth (JSON) | Save a demo review answer in the session |
+| `POST /api/cabinet/reviews/{review}/reply` | Auth (JSON) | Reply to a review (Ozon API for Ozon stores; demo session for demo stores) |
 | `/api/cabinet/alerts` | Auth (JSON) | Alert table; `marketplace`, `period`, `search`, `severity`, `type`, `status`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/alerts/insights` | Auth (JSON) | Alert severity/open/resolved cards; `marketplace`, `period` |
-| `POST /api/cabinet/alerts/{alert}/resolve` | Auth (JSON) | Mark an alert resolved for the demo session |
+| `POST /api/cabinet/alerts/{alert}/resolve` | Auth (JSON) | Mark an alert resolved (persisted for Ozon; demo session for demo stores) |
 | `/api/cabinet/counters` | Auth (JSON) | Unanswered reviews and open alerts for the current filter; `marketplace`, `period` |
 | `/api/cabinet/finance` | Auth (JSON) | Finance ledger table; `marketplace`, `period`, `search`, `type`, `store`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/finance/insights` | Auth (JSON) | Finance summary cards and operation-structure donut; `marketplace`, `period` |
@@ -382,9 +392,14 @@ finances, reviews and advertising campaigns.
   (hourly, `OZON_SYNC_FINANCE_MINUTES`). Lookback windows are configured with
   `OZON_SYNC_*_LOOKBACK_DAYS`. Advertising runs hourly (`OZON_SYNC_ADVERTISING_MINUTES`), requests
   reports in at most 62-day windows and polls them with `OZON_PERFORMANCE_REPORT_*`. Reviews run
-  hourly (`OZON_SYNC_REVIEWS_MINUTES`) and refresh comments/answers on the same schedule.
+  hourly (`OZON_SYNC_REVIEWS_MINUTES`) and refresh comments/answers on the same schedule. Full
+  reconciliation runs weekly by default (`OZON_SYNC_RECONCILIATION_MINUTES`) and can be queued
+  for a chosen type from the store operations page.
 - Sync runs and method errors are stored in `sync_runs` and `sync_errors`; retries, backoff and
-  per-store rate limits are configured under `OZON_SYNC_*` / `OZON_RATE_LIMIT_*`.
+  per-store rate limits are configured under `OZON_SYNC_*` / `OZON_RATE_LIMIT_*`. Method errors
+  are classified (`credentials`, `permission`, `subscription`, `rate_limit`, `server`, `network`,
+  `request`, `unknown`). The `/stores/{store}/operations` page shows role-method and review API
+  diagnostics, recent runs and errors, manual retry and reconciliation.
 - Health check: `GET /__mock/health`
 - Reset test database: `POST /__mock/reset` or `docker compose exec mock-ozon python3 seed.py --reset`
 
@@ -420,7 +435,9 @@ catalog dispatch, price/stock sync and snapshots, Ozon Prices/Stocks API rows, h
 retries/backoff, `Retry-After`, per-store rate limiting, orders/returns/finance sync and accrual
 ledger rows, Performance campaign/statistics sync and CSV/ZIP reports, scheduler due logic,
 reviews/comments/replies and subscription-unavailable handling, Ozon product-card quality rules,
-duplicate-run protection and sync status UI.
+Ozon stock history and real alert sources, persistent Ozon alert resolutions, error
+classification, role-method diagnostics, operation retry/reconciliation, duplicate-run
+protection and sync status UI.
 
 The suite uses Laravel's testing environment with in-memory SQLite (as configured in `phpunit.xml`),
 so it does not touch the MySQL database. It covers registration (email/phone/INN uniqueness and
@@ -470,17 +487,18 @@ app/
 ├── Http/Controllers/UnitEconomicsController.php
 ├── Http/Middleware/SetLocale.php
 ├── Http/Middleware/EnsureStoreExists.php      # redirects users without a store to onboarding
-├── Http/Requests/                            # auth/profile, cabinet filter, and table index requests
-├── Models/                                   # User, Seller (store), Product, snapshots, Order, OrderItem, MarketplaceReturn, FinanceAccrual, FinanceBalance, FinanceAccrualType, AdCampaign, AdCampaignStat, MarketplaceReview, MarketplaceReviewComment, SyncRun, SyncError
+├── Http/Requests/                            # auth/profile, cabinet filter, table index and stock history requests
+├── Models/                                   # User, Seller (store), Product, snapshots, Order, OrderItem, MarketplaceReturn, FinanceAccrual, FinanceBalance, FinanceAccrualType, AdCampaign, AdCampaignStat, MarketplaceReview, MarketplaceReviewComment, AlertResolution, SyncRun, SyncError
 ├── Services/Cabinet/                         # per-store fixtures, analytics, finance, overview, marketing and stage 3 tools
 ├── Services/Media/                           # profile-avatar storage and cleanup
-├── Services/Ozon/                            # clients, connection check, catalog/price/stock/order/return/finance/advertising/reviews sync, dispatcher/runner/scheduler
-├── Services/Sync/SyncRecorder.php            # sync progress, errors and status persistence
+├── Services/Ozon/                            # clients, connection check, catalog/price/stock/order/return/finance/advertising/reviews sync, operations diagnostics, dispatcher/runner/scheduler
+├── Services/Sync/SyncRecorder.php            # sync progress, classified errors and status persistence
 ├── Services/Orders/                          # orders table presenter and KPI summary
 ├── Services/Stores/                          # active/all-stores context and per-account limit
 ├── Services/DemoDataService.php              # deterministic demo-account workspace generator
 └── Support/
     ├── Cabinet/                              # periods, enums and table sort/pagination helpers
+    ├── Sync/                                 # SyncErrorCategory classifier
     ├── Export/XlsxWriter.php                 # dependency-free XLSX writer
     ├── PhoneNumber.php                       # normalization and display of phone numbers
     └── Format.php                            # locale-aware number/currency/date formatting

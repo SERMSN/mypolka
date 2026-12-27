@@ -14,6 +14,7 @@ import ordersTable from "./components/orders-table";
 import priceHistoryDialog from "./components/price-history-dialog";
 import productCardDetailDialog from "./components/product-card-detail-dialog";
 import reviewReplyDialog from "./components/review-reply-dialog";
+import stockHistoryDialog from "./components/stock-history-dialog";
 import unitEconomicsDetailDialog from "./components/unit-economics-detail-dialog";
 import registerUi from "./ui";
 
@@ -75,6 +76,7 @@ Alpine.data("advertisingDetailDialog", advertisingDetailDialog);
 Alpine.data("priceHistoryDialog", priceHistoryDialog);
 Alpine.data("productCardDetailDialog", productCardDetailDialog);
 Alpine.data("reviewReplyDialog", reviewReplyDialog);
+Alpine.data("stockHistoryDialog", stockHistoryDialog);
 Alpine.data("alertResolveDialog", alertResolveDialog);
 Alpine.data("unitEconomicsDetailDialog", unitEconomicsDetailDialog);
 

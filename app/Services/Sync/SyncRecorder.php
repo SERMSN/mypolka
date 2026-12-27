@@ -4,6 +4,7 @@ namespace App\Services\Sync;
 
 use App\Models\SyncError;
 use App\Models\SyncRun;
+use App\Support\Sync\SyncErrorCategory;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -19,6 +20,11 @@ class SyncRecorder
     public function run(): SyncRun
     {
         return $this->run;
+    }
+
+    public function isReconciliation(): bool
+    {
+        return $this->run->mode === 'reconciliation';
     }
 
     public function start(): void
@@ -62,6 +68,7 @@ class SyncRecorder
             'method' => Str::limit($method !== '' ? $method : 'sync', 255, ''),
             'external_id' => $externalId !== null ? Str::limit($externalId, 128, '') : null,
             'code' => $code !== null ? (string) $code : null,
+            'category' => SyncErrorCategory::classify($code, $message, $method)->value,
             'message' => Str::limit($message, 5000),
             'occurred_at' => now(),
         ]);

@@ -279,6 +279,7 @@ test('a review subscription 403 keeps the sync successful and marks Reviews unav
         ->and($run->records)->toBe(0)
         ->and($run->errors()->count())->toBe(0)
         ->and($store->fresh()->reviews_unavailable)->toBeTrue()
+        ->and($store->fresh()->reviews_unavailable_reason)->toBe('subscription')
         ->and($store->fresh()->reviews_synced_at)->toBeNull()
         ->and(MarketplaceReview::query()->count())->toBe(0);
 
@@ -286,6 +287,8 @@ test('a review subscription 403 keeps the sync successful and marks Reviews unav
         ->getJson('/api/cabinet/reviews/insights?period=year')
         ->assertOk()
         ->assertJsonPath('data.unavailable', true)
+        ->assertJsonPath('data.unavailable_reason', 'subscription')
+        ->assertJsonPath('data.unavailable_message', __('mypolka.cabinet.reviews.availability.reasons.subscription'))
         ->assertJsonPath('data.total', 0);
 
     Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/v1/review/comment/list'));

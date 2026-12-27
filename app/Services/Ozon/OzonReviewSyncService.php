@@ -7,6 +7,7 @@ use App\Models\MarketplaceReviewComment;
 use App\Models\Product;
 use App\Models\Seller;
 use App\Services\Sync\SyncRecorder;
+use App\Support\Sync\SyncErrorCategory;
 use Carbon\CarbonImmutable;
 
 /**
@@ -34,7 +35,9 @@ class OzonReviewSyncService
         $now = CarbonImmutable::now();
         $lookback = max(1, (int) config('ozon.sync.types.reviews.lookback_days', 365));
         $incremental = max(1, (int) config('ozon.sync.types.reviews.incremental_days', 3));
-        $fullRefresh = $store->reviews_synced_at === null || (bool) $store->reviews_unavailable;
+        $fullRefresh = $recorder?->isReconciliation()
+            || $store->reviews_synced_at === null
+            || (bool) $store->reviews_unavailable;
         $from = $fullRefresh
             ? $now->subDays($lookback)->startOfDay()
             : CarbonImmutable::instance($store->reviews_synced_at)->subDays($incremental)->startOfDay();
@@ -47,6 +50,7 @@ class OzonReviewSyncService
             $store->forceFill([
                 'reviews_synced_at' => $now,
                 'reviews_unavailable' => false,
+                'reviews_unavailable_reason' => null,
             ])->save();
 
             return [
@@ -55,12 +59,27 @@ class OzonReviewSyncService
             ];
         } catch (OzonApiException $exception) {
             if ($exception->status === 403) {
-                $store->forceFill(['reviews_unavailable' => true])->save();
+                $category = SyncErrorCategory::classify(403, $exception->getMessage(), '/v2/review/list');
+                $store->forceFill([
+                    'reviews_unavailable' => true,
+                    'reviews_unavailable_reason' => $category->value,
+                ])->save();
 
-                return [
-                    'records' => 0,
-                    'synced_at' => $now->toDateTimeString(),
-                ];
+                if (in_array($category, [SyncErrorCategory::Subscription, SyncErrorCategory::Permission], true)) {
+                    return [
+                        'records' => 0,
+                        'synced_at' => $now->toDateTimeString(),
+                    ];
+                }
+
+                $recorder?->error(
+                    $exception->method ?: '/v2/review/list',
+                    null,
+                    403,
+                    $exception->getMessage(),
+                );
+
+                throw $exception;
             }
 
             $recorder?->error(

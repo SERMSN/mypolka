@@ -19,7 +19,7 @@
             :allowed-sorts="['name', 'available', 'avg_daily_sales', 'days_of_stock', 'in_transit']"
             :filter-keys="['warehouse']"
             :allowed-filters="['warehouse' => array_keys($warehouses)]"
-            default-sort="days_of_stock" :skeleton-columns="7"
+            default-sort="days_of_stock" :skeleton-columns="8"
             :empty-text="__('mypolka.cabinet.table.empty_stocks')" empty-icon="box">
             <x-slot:filters>
                 <x-ui.dropdown-menu>
@@ -65,6 +65,7 @@
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.avg_daily_sales')" sort-key="avg_daily_sales" align="end" />
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.days_of_stock')" sort-key="days_of_stock" align="end" />
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.in_transit')" sort-key="in_transit" align="end" />
+                    <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.actions')" />
                 </tr>
             </x-slot:head>
 
@@ -105,9 +106,22 @@
                         </td>
                         <td class="px-4 py-4 text-end text-sm tabular-nums whitespace-nowrap text-gray-600 dark:text-gray-300"
                             x-text="row.in_transit"></td>
+                        <td class="px-4 py-4">
+                            <x-ui.button type="button" variant="ghost" size="xs" class="text-brand-600 dark:text-brand-400"
+                                x-on:click="$dispatch('open-stock-history', {
+                                    id: row.id,
+                                    listing_id: row.listing_id,
+                                    warehouse: row.warehouse,
+                                    scheme: row.scheme,
+                                })">
+                                {{ __('mypolka.cabinet.stocks.actions.history') }}
+                            </x-ui.button>
+                        </td>
                     </tr>
                 </template>
             </x-slot:rows>
         </x-cabinet.table-shell>
+
+        <x-cabinet.stock-history-dialog />
     </div>
 @endsection

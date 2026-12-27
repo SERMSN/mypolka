@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Sync\SyncErrorCategory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -13,6 +14,7 @@ class SyncError extends Model
         'method',
         'external_id',
         'code',
+        'category',
         'message',
         'occurred_at',
     ];
@@ -25,6 +27,16 @@ class SyncError extends Model
     public function seller(): BelongsTo
     {
         return $this->belongsTo(Seller::class);
+    }
+
+    public function categoryLabel(): string
+    {
+        return SyncErrorCategory::labelFor($this->category);
+    }
+
+    public function categoryColor(): string
+    {
+        return SyncErrorCategory::colorFor($this->category);
     }
 
     /**

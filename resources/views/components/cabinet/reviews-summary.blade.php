@@ -25,7 +25,8 @@
             <x-ui.alert variant="warning" class="p-4">
                 <x-svg.alert class="size-5" />
                 <x-ui.alert.description>
-                    {{ __('mypolka.cabinet.reviews.availability.unavailable') }}
+                    <span x-text="data.unavailable_message || $el.dataset.fallback"
+                        data-fallback="{{ __('mypolka.cabinet.reviews.availability.unavailable') }}"></span>
                 </x-ui.alert.description>
             </x-ui.alert>
         </div>

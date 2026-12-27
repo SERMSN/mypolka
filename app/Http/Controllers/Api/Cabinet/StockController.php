@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Cabinet;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CabinetFilterRequest;
+use App\Http\Requests\StockHistoryRequest;
 use App\Http\Requests\StockIndexRequest;
 use App\Services\Cabinet\CabinetAnalyticsService;
 use App\Support\Cabinet\CabinetTable;
@@ -87,6 +88,30 @@ class StockController extends Controller
                 'period' => $period->value,
                 'url' => route('stocks.index', $stateQuery),
             ],
+        ]);
+    }
+
+    public function history(
+        StockHistoryRequest $request,
+        string $listing,
+        CabinetAnalyticsService $analytics,
+    ): JsonResponse {
+        $seller = $request->user()->ensureSeller();
+        $data = $analytics->stockHistory(
+            $seller,
+            $listing,
+            (string) ($request->query('warehouse') ?? ''),
+            (string) ($request->query('scheme') ?: 'fbs'),
+            $request->period(),
+        );
+
+        if ($data === null) {
+            abort(404);
+        }
+
+        return response()->json([
+            'data' => $data,
+            'meta' => $request->filterMeta(),
         ]);
     }
 }

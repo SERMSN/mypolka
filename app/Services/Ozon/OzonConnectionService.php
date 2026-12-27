@@ -42,6 +42,13 @@ class OzonConnectionService
 
         $expiresAt = data_get($roles, 'expires_at');
         $expiresAt = is_string($expiresAt) && $expiresAt !== '' ? Carbon::parse($expiresAt) : null;
+        $methods = collect(data_get($roles, 'roles', []))
+            ->flatMap(fn ($role): array => is_array($role['methods'] ?? null) ? $role['methods'] : [])
+            ->filter(fn ($method): bool => is_string($method) && $method !== '')
+            ->map(fn (string $method): string => str_starts_with($method, '/') ? $method : '/'.$method)
+            ->unique()
+            ->values()
+            ->all();
 
         $store->forceFill([
             'connection_status' => 'connected',
@@ -51,6 +58,8 @@ class OzonConnectionService
             'currency_code' => data_get($info, 'company.currency'),
             'subscription_type' => data_get($info, 'subscription.type'),
             'api_key_expires_at' => $expiresAt,
+            'api_methods' => $methods !== [] ? $methods : null,
+            'roles_checked_at' => now(),
         ])->save();
 
         $performanceOk = $this->checkPerformance($store);

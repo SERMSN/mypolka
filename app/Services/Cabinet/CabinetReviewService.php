@@ -68,6 +68,9 @@ class CabinetReviewService
             ];
         }
 
+        $unavailable = $seller->data_source === 'ozon' && (bool) $seller->reviews_unavailable;
+        $unavailableReason = $unavailable ? $seller->reviews_unavailable_reason : null;
+
         return [
             'cards' => [
                 [
@@ -105,7 +108,14 @@ class CabinetReviewService
             ],
             'distribution' => $distribution,
             'total' => $total,
-            'unavailable' => $seller->data_source === 'ozon' && (bool) $seller->reviews_unavailable,
+            'unavailable' => $unavailable,
+            'unavailable_reason' => $unavailableReason,
+            'unavailable_message' => $unavailable ? match ($unavailableReason) {
+                'subscription' => __('mypolka.cabinet.reviews.availability.reasons.subscription'),
+                'permission' => __('mypolka.cabinet.reviews.availability.reasons.permission'),
+                'credentials' => __('mypolka.cabinet.reviews.availability.reasons.credentials'),
+                default => __('mypolka.cabinet.reviews.availability.unavailable'),
+            } : null,
         ];
     }
 

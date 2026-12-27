@@ -8,8 +8,10 @@ use App\Models\ProductStockSnapshot;
 use App\Models\Seller;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Cabinet\ProductStatus;
+use App\Support\Cabinet\Sparkline;
 use App\Support\Format;
 use App\Support\Ui\BadgeVariants;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 /**
@@ -755,6 +757,9 @@ class CabinetAnalyticsService
                 ],
                 'store' => $listing['account_name'],
                 'store_id' => $listing['account_id'],
+                'listing_id' => $listingId,
+                'warehouse_id' => (string) ($listing['warehouse_id'] ?? ''),
+                'scheme' => 'fbs',
                 'warehouse' => [
                     'id' => $listing['warehouse_id'],
                     'name' => $listing['warehouse_name'],
@@ -825,6 +830,9 @@ class CabinetAnalyticsService
                 ],
                 'store' => $seller->store_name,
                 'store_id' => $seller->id,
+                'listing_id' => $listingId,
+                'warehouse_id' => (string) $snapshot->warehouse_id,
+                'scheme' => (string) $snapshot->scheme,
                 'warehouse' => [
                     'id' => (string) $snapshot->warehouse_id,
                     'name' => $snapshot->warehouse_name ?: __('mypolka.cabinet.warehouses.ozon'),
@@ -844,6 +852,144 @@ class CabinetAnalyticsService
         }
 
         return $rows;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function stockHistory(
+        Seller $seller,
+        string $listingId,
+        string $warehouseId,
+        string $scheme,
+        CabinetPeriod $period,
+    ): ?array {
+        $listing = $this->data->catalog($seller)[$listingId] ?? null;
+
+        if ($listing === null) {
+            return null;
+        }
+
+        [$from, $to] = $period->range();
+        $points = [];
+        $currentAvailable = (int) $listing['available'];
+        $currentInTransit = (int) $listing['in_transit'];
+        $currentSnapshot = null;
+        $warehouseName = $listing['warehouse_name'] ?: __('mypolka.cabinet.warehouses.ozon');
+
+        if ($seller->usesDemoData()) {
+            $points = $this->demoStockPoints($seller, $listingId, $warehouseId, $scheme, $from, $to, $currentAvailable, $currentInTransit);
+        } else {
+            $snapshots = ProductStockSnapshot::query()
+                ->where('seller_id', $seller->id)
+                ->where('marketplace', 'ozon')
+                ->where('sku', (string) $listing['sku'])
+                ->where('warehouse_id', $warehouseId)
+                ->where('scheme', $scheme)
+                ->whereBetween('snapshot_date', [
+                    CarbonImmutable::parse($from)->startOfDay(),
+                    CarbonImmutable::parse($to)->endOfDay(),
+                ])
+                ->orderBy('snapshot_date')
+                ->get();
+            $currentSnapshot = ProductStockSnapshot::query()
+                ->where('seller_id', $seller->id)
+                ->where('marketplace', 'ozon')
+                ->where('sku', (string) $listing['sku'])
+                ->where('warehouse_id', $warehouseId)
+                ->where('scheme', $scheme)
+                ->where('is_current', true)
+                ->orderByDesc('snapshot_date')
+                ->first();
+            $currentAvailable = (int) ($currentSnapshot?->available ?? $currentAvailable);
+            $currentInTransit = (int) ($currentSnapshot?->in_transit ?? $currentInTransit);
+            $warehouseName = $currentSnapshot?->warehouse_name ?: $warehouseName;
+            $points = $snapshots->map(fn (ProductStockSnapshot $snapshot): array => [
+                'date' => CarbonImmutable::parse($snapshot->snapshot_date->toDateString()),
+                'available' => (int) $snapshot->available,
+                'in_transit' => (int) $snapshot->in_transit,
+                'warehouse_name' => $snapshot->warehouse_name,
+            ])->all();
+        }
+
+        $availableValues = array_column($points, 'available');
+        $latest = $points !== [] ? $points[count($points) - 1] : null;
+        $minimum = $points !== [] ? min($availableValues) : $currentAvailable;
+        $maximum = $points !== [] ? max($availableValues) : $currentAvailable;
+        $updated = $latest['date'] ?? $currentSnapshot?->snapshot_date;
+        $history = array_map(
+            fn (array $point): array => [
+                'date' => Format::date($point['date']),
+                'date_iso' => $point['date']->toDateString(),
+                'available' => Format::number($point['available']).' '.__('mypolka.cabinet.units.pcs'),
+                'available_raw' => $point['available'],
+                'in_transit' => Format::number($point['in_transit']).' '.__('mypolka.cabinet.units.pcs'),
+                'in_transit_raw' => $point['in_transit'],
+            ],
+            array_slice(array_reverse($points), 0, 30),
+        );
+
+        return [
+            'id' => $listingId,
+            'name' => $listing['name'],
+            'sku' => $listing['sku'],
+            'initials' => $listing['initials'],
+            'store' => $listing['account_name'],
+            'marketplace' => $this->data->marketplace($listing['marketplace']),
+            'warehouse' => [
+                'id' => $warehouseId,
+                'name' => $warehouseName,
+            ],
+            'scheme' => strtoupper($scheme),
+            'period_label' => $period->label(),
+            'from' => CarbonImmutable::parse($from)->toDateString(),
+            'to' => CarbonImmutable::parse($to)->toDateString(),
+            'available' => Format::number($currentAvailable).' '.__('mypolka.cabinet.units.pcs'),
+            'available_raw' => $currentAvailable,
+            'in_transit' => Format::number($currentInTransit).' '.__('mypolka.cabinet.units.pcs'),
+            'in_transit_raw' => $currentInTransit,
+            'min_available' => Format::number($minimum),
+            'min_available_raw' => $minimum,
+            'max_available' => Format::number($maximum),
+            'max_available_raw' => $maximum,
+            'updated' => $updated !== null ? Format::date($updated) : null,
+            'updated_raw' => $updated?->toDateString(),
+            'chart' => Sparkline::paths($availableValues),
+            'history' => $history,
+        ];
+    }
+
+    /**
+     * @return list<array{date: CarbonImmutable, available: int, in_transit: int}>
+     */
+    private function demoStockPoints(
+        Seller $seller,
+        string $listingId,
+        string $warehouseId,
+        string $scheme,
+        CarbonInterface $from,
+        CarbonInterface $to,
+        int $available,
+        int $inTransit,
+    ): array {
+        $start = CarbonImmutable::parse($from)->startOfDay();
+        $end = CarbonImmutable::parse($to)->startOfDay();
+        $days = max(1, (int) round(($end->getTimestamp() - $start->getTimestamp()) / 86400) + 1);
+        $step = max(1, (int) ceil($days / 28));
+        $seed = (int) crc32('stock-history|'.$seller->id.'|'.$listingId.'|'.$warehouseId.'|'.$scheme);
+        $points = [];
+
+        for ($offset = 0; $offset < $days; $offset += $step) {
+            $date = $start->addDays($offset);
+            $wave = sin(($offset + ($seed % 31)) / 4.3) * 0.22;
+            $points[] = [
+                'date' => $date,
+                'available' => max(0, (int) round($available * (1 + $wave))),
+                'in_transit' => max(0, (int) round($inTransit * (1 + ($wave / 2)))),
+            ];
+        }
+
+        return $points;
     }
 
     /**

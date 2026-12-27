@@ -2,13 +2,16 @@
 
 namespace App\Services\Cabinet;
 
+use App\Models\AlertResolution;
 use App\Models\Seller;
+use App\Models\SyncRun;
 use App\Support\Cabinet\AlertSeverity;
 use App\Support\Cabinet\AlertType;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Format;
 use App\Support\Ui\BadgeVariants;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 /**
  * Per-seller alert feed derived from the current fixture conditions.
@@ -80,6 +83,7 @@ class CabinetAlertService
     {
         [$from, $to] = $period->range();
         $alerts = [];
+        $real = $seller->data_source === 'ozon';
 
         foreach ($this->analytics->stockRows($seller, $period, $marketplace) as $row) {
             $days = $row['days_of_stock_raw'];
@@ -89,9 +93,9 @@ class CabinetAlertService
             }
 
             $id = 'stock_low|'.$row['id'];
-            $createdAt = $this->generatedAt($seller, $id);
+            $createdAt = $this->observedAt($seller, 'stocks', $id);
             $available = (int) $row['available_raw'];
-            $resolvedAt = $this->seedResolvedAt($seller, $id, $createdAt);
+            $resolvedAt = $real ? null : $this->seedResolvedAt($seller, $id, $createdAt);
 
             $alerts[] = $this->make(
                 $id,
@@ -122,7 +126,7 @@ class CabinetAlertService
             }
 
             $id = 'ad_drr|'.$row['id'];
-            $createdAt = $this->generatedAt($seller, $id);
+            $createdAt = $this->observedAt($seller, 'advertising', $id);
 
             $alerts[] = $this->make(
                 $id,
@@ -137,7 +141,7 @@ class CabinetAlertService
                     'revenue' => $row['revenue'],
                 ]),
                 $createdAt,
-                $this->seedResolvedAt($seller, $id, $createdAt),
+                $real ? null : $this->seedResolvedAt($seller, $id, $createdAt),
                 $row['marketplace']['key'],
                 route('advertising.index'),
                 'campaign',
@@ -150,7 +154,7 @@ class CabinetAlertService
 
         if ($unanswered > 0) {
             $id = 'review_unanswered|'.($marketplace ?? 'all').'|'.$unanswered;
-            $createdAt = $this->generatedAt($seller, $id);
+            $createdAt = $this->observedAt($seller, 'reviews', $id);
 
             $alerts[] = $this->make(
                 $id,
@@ -177,7 +181,7 @@ class CabinetAlertService
             }
 
             $id = 'price_drop|'.$row['id'];
-            $createdAt = $this->generatedAt($seller, $id);
+            $createdAt = $this->observedAt($seller, 'prices', $id);
 
             $alerts[] = $this->make(
                 $id,
@@ -192,7 +196,7 @@ class CabinetAlertService
                     'period' => $period->label(),
                 ]),
                 $createdAt,
-                $this->seedResolvedAt($seller, $id, $createdAt),
+                $real ? null : $this->seedResolvedAt($seller, $id, $createdAt),
                 $row['marketplace']['key'],
                 route('prices.index'),
                 'listing',
@@ -200,36 +204,49 @@ class CabinetAlertService
             );
         }
 
-        $accounts = array_values(array_filter(
-            $this->data->accounts($seller),
-            fn (array $account): bool => $marketplace === null || $account['marketplace'] === $marketplace,
-        ));
+        if ($real) {
+            $alerts = array_merge($alerts, $this->syncErrorAlerts($seller));
+        } else {
+            $accounts = array_values(array_filter(
+                $this->data->accounts($seller),
+                fn (array $account): bool => $marketplace === null || $account['marketplace'] === $marketplace,
+            ));
 
-        if ($accounts !== []) {
-            $account = $accounts[abs((int) crc32('sync-owner|'.$seller->id)) % count($accounts)];
-            $id = 'sync_error|'.$account['id'];
-            $createdAt = $this->generatedAt($seller, $id);
+            if ($accounts !== []) {
+                $account = $accounts[abs((int) crc32('sync-owner|'.$seller->id)) % count($accounts)];
+                $id = 'sync_error|'.$account['id'];
+                $createdAt = $this->generatedAt($seller, $id);
 
-            $alerts[] = $this->make(
-                $id,
-                AlertType::SyncError,
-                AlertSeverity::Critical,
-                __('mypolka.cabinet.alerts.titles.sync_error', ['account' => $account['name']]),
-                __('mypolka.cabinet.alerts.descriptions.sync_error'),
-                $createdAt,
-                $this->seedResolvedAt($seller, $id, $createdAt),
-                $account['marketplace'],
-                null,
-                'account',
-                $account['id'],
-            );
+                $alerts[] = $this->make(
+                    $id,
+                    AlertType::SyncError,
+                    AlertSeverity::Critical,
+                    __('mypolka.cabinet.alerts.titles.sync_error', ['account' => $account['name']]),
+                    __('mypolka.cabinet.alerts.descriptions.sync_error'),
+                    $createdAt,
+                    $this->seedResolvedAt($seller, $id, $createdAt),
+                    $account['marketplace'],
+                    null,
+                    'account',
+                    $account['id'],
+                );
+            }
         }
 
-        $resolvedState = $this->state->resolvedAlerts($seller);
+        $resolvedState = $real
+            ? AlertResolution::query()
+                ->where('seller_id', $seller->id)
+                ->get()
+                ->mapWithKeys(fn (AlertResolution $resolution): array => [$resolution->alert_id => $resolution->resolved_at])
+                ->all()
+            : $this->state->resolvedAlerts($seller);
 
         $alerts = array_map(function (array $alert) use ($resolvedState): array {
             if (isset($resolvedState[$alert['id']])) {
-                $alert['resolved_at'] = CarbonImmutable::parse($resolvedState[$alert['id']]);
+                $resolvedAt = $resolvedState[$alert['id']];
+                $alert['resolved_at'] = $resolvedAt instanceof CarbonImmutable
+                    ? $resolvedAt
+                    : CarbonImmutable::parse($resolvedAt);
             }
 
             return $this->present($alert);
@@ -249,7 +266,14 @@ class CabinetAlertService
             return false;
         }
 
-        $this->state->resolveAlert($seller, $alertId);
+        if ($seller->data_source === 'ozon') {
+            AlertResolution::query()->updateOrCreate(
+                ['seller_id' => $seller->id, 'alert_id' => $alertId],
+                ['resolved_at' => now()],
+            );
+        } else {
+            $this->state->resolveAlert($seller, $alertId);
+        }
 
         return true;
     }
@@ -345,6 +369,75 @@ class CabinetAlertService
         }
 
         return $date;
+    }
+
+    private function observedAt(Seller $seller, string $type, string $id): CarbonImmutable
+    {
+        if ($seller->data_source !== 'ozon') {
+            return $this->generatedAt($seller, $id);
+        }
+
+        $run = SyncRun::query()
+            ->where('seller_id', $seller->id)
+            ->where('type', $type)
+            ->whereIn('status', [SyncRun::STATUS_SUCCESS, SyncRun::STATUS_PARTIAL])
+            ->orderByDesc('finished_at')
+            ->orderByDesc('id')
+            ->first();
+        $observedAt = $run?->finished_at ?? $run?->created_at;
+
+        return $observedAt !== null
+            ? CarbonImmutable::instance($observedAt)
+            : CarbonImmutable::now();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function syncErrorAlerts(Seller $seller): array
+    {
+        $alerts = [];
+
+        foreach (array_keys((array) config('ozon.sync.types', [])) as $type) {
+            $run = SyncRun::query()
+                ->where('seller_id', $seller->id)
+                ->where('type', $type)
+                ->whereIn('status', [SyncRun::STATUS_SUCCESS, SyncRun::STATUS_PARTIAL, SyncRun::STATUS_FAILED])
+                ->with('latestError')
+                ->orderByDesc('finished_at')
+                ->orderByDesc('id')
+                ->first();
+
+            if ($run === null || ! in_array($run->status, [SyncRun::STATUS_PARTIAL, SyncRun::STATUS_FAILED], true)) {
+                continue;
+            }
+
+            $finishedAt = $run->finished_at ?? $run->created_at ?? CarbonImmutable::now();
+            $message = $run->error ?: __('mypolka.sync.completedWithErrors');
+            $category = $run->latestError?->categoryLabel() ?? __('mypolka.sync.error_categories.unknown');
+
+            $alerts[] = $this->make(
+                'sync_error|run|'.$run->id,
+                AlertType::SyncError,
+                $run->status === SyncRun::STATUS_FAILED ? AlertSeverity::Critical : AlertSeverity::Warning,
+                __('mypolka.cabinet.alerts.titles.sync_error_run', [
+                    'account' => $seller->store_name,
+                    'type' => $run->typeLabel(),
+                ]),
+                __('mypolka.cabinet.alerts.descriptions.sync_error_run', [
+                    'category' => $category,
+                    'message' => Str::limit((string) $message, 180),
+                ]),
+                CarbonImmutable::instance($finishedAt),
+                null,
+                'ozon',
+                route('stores.operations', $seller),
+                'account',
+                (string) $seller->id,
+            );
+        }
+
+        return $alerts;
     }
 
     private function seedResolvedAt(Seller $seller, string $id, CarbonImmutable $createdAt): ?CarbonImmutable

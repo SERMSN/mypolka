@@ -38,12 +38,14 @@ class OzonFinanceSyncService
         $client = new OzonClient($store, null, $recorder);
         $this->keyOccurrences = [];
         $types = $this->ensureTypes($client);
-        $lastRun = SyncRun::query()
-            ->where('seller_id', $store->id)
-            ->where('type', 'finance')
-            ->where('status', SyncRun::STATUS_SUCCESS)
-            ->latest('finished_at')
-            ->first();
+        $lastRun = $recorder?->isReconciliation()
+            ? null
+            : SyncRun::query()
+                ->where('seller_id', $store->id)
+                ->where('type', 'finance')
+                ->where('status', SyncRun::STATUS_SUCCESS)
+                ->latest('finished_at')
+                ->first();
         $lookback = max(1, (int) config('ozon.sync.types.finance.lookback_days', 30));
         $from = $lastRun?->finished_at !== null
             ? CarbonImmutable::instance($lastRun->finished_at)->subDays(2)->startOfDay()

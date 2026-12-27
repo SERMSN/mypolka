@@ -56,12 +56,14 @@ class OzonAdvertisingSyncService
             $campaignIds = array_keys($models);
             $timezone = 'Europe/Moscow';
             $today = CarbonImmutable::now($timezone)->startOfDay();
-            $lastRun = SyncRun::query()
-                ->where('seller_id', $store->id)
-                ->where('type', 'advertising')
-                ->where('status', SyncRun::STATUS_SUCCESS)
-                ->latest('finished_at')
-                ->first();
+            $lastRun = $recorder?->isReconciliation()
+                ? null
+                : SyncRun::query()
+                    ->where('seller_id', $store->id)
+                    ->where('type', 'advertising')
+                    ->where('status', SyncRun::STATUS_SUCCESS)
+                    ->latest('finished_at')
+                    ->first();
             $lookback = max(1, (int) config('ozon.sync.types.advertising.lookback_days', 365));
             $from = $lastRun?->finished_at !== null
                 ? CarbonImmutable::instance($lastRun->finished_at)

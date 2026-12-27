@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreRequest;
 use App\Models\Seller;
+use App\Models\SyncRun;
 use App\Services\Ozon\OzonApiException;
 use App\Services\Ozon\OzonConnectionService;
+use App\Services\Ozon\OzonOperationsService;
 use App\Services\Ozon\OzonPerformanceClient;
 use App\Services\Ozon\OzonSyncDispatcher;
 use App\Services\Stores\StoreContext;
@@ -20,7 +22,7 @@ class StoreController extends Controller
     public function index(Request $request, StoreContext $context, StoreLimit $limit): View
     {
         $user = $request->user();
-        $stores = $user->stores()->withCount('orders')->with('latestSyncRun')->orderBy('id')->get();
+        $stores = $user->stores()->withCount('orders')->with('latestSyncRun.latestError')->orderBy('id')->get();
 
         return view('pages.stores.index', [
             'title' => __('mypolka.meta.stores.title'),
@@ -174,6 +176,11 @@ class StoreController extends Controller
                 $store->currency_code = null;
                 $store->subscription_type = null;
                 $store->api_key_expires_at = null;
+                $store->api_methods = null;
+                $store->roles_checked_at = null;
+                $store->reviews_synced_at = null;
+                $store->reviews_unavailable = false;
+                $store->reviews_unavailable_reason = null;
             }
 
             if ($newDataSource !== 'ozon' || $performanceCredentialsChanged) {
@@ -272,6 +279,86 @@ class StoreController extends Controller
         }
 
         return $redirect->with('status', __('mypolka.stores.syncCatalog.queued'));
+    }
+
+    public function operations(Request $request, Seller $store, OzonOperationsService $operations): View|RedirectResponse
+    {
+        $this->ensureOwnership($request, $store);
+
+        if ($store->marketplace !== 'ozon' || $store->data_source !== 'ozon') {
+            return redirect()
+                ->route('stores.index')
+                ->with('error', __('mypolka.stores.operations.unsupported'));
+        }
+
+        $store->loadMissing('latestSyncRun.latestError');
+
+        return view('pages.stores.operations', [
+            'title' => __('mypolka.stores.operations.title'),
+            'store' => $store,
+            'operations' => $operations->forStore($store),
+        ]);
+    }
+
+    public function retrySync(
+        Request $request,
+        Seller $store,
+        SyncRun $run,
+        OzonSyncDispatcher $dispatcher,
+    ): RedirectResponse {
+        $this->ensureOwnership($request, $store);
+        abort_unless($run->seller_id === $store->id, 404);
+        $redirect = redirect()->route('stores.operations', $store);
+
+        if (! in_array($run->status, [SyncRun::STATUS_FAILED, SyncRun::STATUS_PARTIAL], true)) {
+            return $redirect->with('error', __('mypolka.stores.operations.retry.notRetryable'));
+        }
+
+        try {
+            $queued = $dispatcher->dispatch($store, $run->type, $run->mode);
+        } catch (OzonApiException $exception) {
+            report($exception);
+
+            return $redirect->with('error', __('mypolka.stores.operations.retry.failed'));
+        }
+
+        if ($queued === null) {
+            return $redirect->with('error', __('mypolka.stores.operations.retry.alreadyRunning'));
+        }
+
+        return $redirect->with('status', __('mypolka.stores.operations.retry.queued'));
+    }
+
+    public function reconcile(
+        Request $request,
+        Seller $store,
+        OzonSyncDispatcher $dispatcher,
+    ): RedirectResponse {
+        $this->ensureOwnership($request, $store);
+        $redirect = redirect()->route('stores.operations', $store);
+        $type = (string) $request->input('type', '');
+
+        if ($store->marketplace !== 'ozon' || $store->data_source !== 'ozon') {
+            return $redirect->with('error', __('mypolka.stores.operations.unsupported'));
+        }
+
+        if ($type === '' || ! config('ozon.sync.types.'.$type.'.enabled', false)) {
+            return $redirect->with('error', __('mypolka.stores.operations.reconcile.unsupported'));
+        }
+
+        try {
+            $queued = $dispatcher->dispatch($store, $type, 'reconciliation');
+        } catch (OzonApiException $exception) {
+            report($exception);
+
+            return $redirect->with('error', __('mypolka.stores.operations.reconcile.failed'));
+        }
+
+        if ($queued === null) {
+            return $redirect->with('error', __('mypolka.stores.operations.reconcile.alreadyRunning'));
+        }
+
+        return $redirect->with('status', __('mypolka.stores.operations.reconcile.queued'));
     }
 
     public function activate(Request $request, Seller $store, StoreContext $context): RedirectResponse

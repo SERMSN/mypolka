@@ -21,7 +21,7 @@
 - Product cards
 - Reports (orders, products, finance; CSV and XLSX)
 
-## Stage 4 — in progress
+## Stage 4 — closed
 
 ### Stage 4.0 — closed
 
@@ -59,9 +59,16 @@
 - Reviews page uses real Ozon reviews and comments; replies are sent to Ozon and persisted locally
 - Ozon product cards use real catalog, attributes, content rating and media flags; checks adapted to Ozon data (no SEO/cost checks)
 
-### Remaining Ozon stages
+### Stage 4.5 — closed
 
-- Ozon history, real alerts and operations (Stage 4.5)
+- Stock history from Ozon snapshots on the Stocks page (price history was already available)
+- Real Ozon alert sources: stock, high DRR, unanswered reviews, price drops and actual sync failures
+- Persistent Ozon alert resolutions; demo resolutions stay session-scoped
+- Sync operations page with role-method diagnostics, review API access, run metrics, error categories, retry and full reconciliation
+- Periodic reconciliation mode and error classification (`credentials`, `permission`, `subscription`, `rate_limit`, `server`, `network`, `request`)
+
+### Remaining roadmap
+
 - Real Wildberries and Yandex Market API integration
 - Production hardening: backups, monitoring, CI and deployment
 - Tariffs and subscriptions on top of the existing `StoreLimit` hook

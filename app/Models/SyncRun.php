@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class SyncRun extends Model
 {
@@ -40,6 +41,11 @@ class SyncRun extends Model
     public function errors(): HasMany
     {
         return $this->hasMany(SyncError::class);
+    }
+
+    public function latestError(): HasOne
+    {
+        return $this->hasOne(SyncError::class)->latestOfMany('id');
     }
 
     public function scopeActive(Builder $query): Builder

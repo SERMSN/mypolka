@@ -55,7 +55,7 @@ class OzonSyncScheduler
                     ->where('status', SyncRun::STATUS_SUCCESS)
                     ->exists();
 
-                $mode = $hasSuccessfulRun ? 'incremental' : 'initial';
+                $mode = $hasSuccessfulRun ? $this->incrementalMode($store, $type) : 'initial';
 
                 try {
                     if ($this->dispatcher->dispatch($store, $type, $mode) !== null) {
@@ -68,5 +68,47 @@ class OzonSyncScheduler
         }
 
         return $dispatched;
+    }
+
+    private function incrementalMode(Seller $store, string $type): string
+    {
+        $frequency = max(0, (int) config('ozon.sync.reconciliation_frequency_minutes', 0));
+
+        if ($frequency === 0 || ! $this->reconciliationDue($store, $type, $frequency)) {
+            return 'incremental';
+        }
+
+        return 'reconciliation';
+    }
+
+    private function reconciliationDue(Seller $store, string $type, int $frequency): bool
+    {
+        $lastReconciliation = SyncRun::query()
+            ->where('seller_id', $store->getKey())
+            ->where('type', $type)
+            ->where('mode', 'reconciliation')
+            ->where('status', SyncRun::STATUS_SUCCESS)
+            ->orderByDesc('finished_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($lastReconciliation !== null) {
+            $finishedAt = $lastReconciliation->finished_at ?? $lastReconciliation->created_at;
+
+            return $finishedAt === null
+                || $finishedAt->lte(now()->subMinutes($frequency));
+        }
+
+        $firstSuccess = SyncRun::query()
+            ->where('seller_id', $store->getKey())
+            ->where('type', $type)
+            ->where('status', SyncRun::STATUS_SUCCESS)
+            ->orderBy('finished_at')
+            ->orderBy('id')
+            ->first();
+
+        $startedAt = $firstSuccess?->finished_at ?? $firstSuccess?->created_at;
+
+        return $startedAt !== null && $startedAt->lte(now()->subMinutes($frequency));
     }
 }
