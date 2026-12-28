@@ -111,7 +111,11 @@ class StoreController extends Controller
     {
         $this->ensureOwnership($request, $store);
         $data = $request->validated();
-        $marketplace = $data['marketplace'];
+        $identityLocked = filled($store->marketplace);
+        $marketplace = $identityLocked ? $store->marketplace : $data['marketplace'];
+        $storeName = $identityLocked
+            ? ($store->ozon_company_name ?: $store->store_name)
+            : $data['store_name'];
         $isOzon = $marketplace === 'ozon';
         $oldApiKey = $store->api_key;
         $oldClientId = $store->client_id;
@@ -150,7 +154,7 @@ class StoreController extends Controller
 
         DB::transaction(function () use (
             $store,
-            $data,
+            $storeName,
             $marketplace,
             $newApiKey,
             $newClientId,
@@ -160,7 +164,7 @@ class StoreController extends Controller
             $credentialsChanged,
             $performanceCredentialsChanged,
         ): void {
-            $store->store_name = $data['store_name'];
+            $store->store_name = $storeName;
             $store->marketplace = $marketplace;
             $store->data_source = $newDataSource;
             $store->api_key = $newApiKey;

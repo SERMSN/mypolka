@@ -43,6 +43,8 @@
             <x-header.cabinet-filter />
 
             <div class="flex shrink-0 items-center gap-3">
+                <x-ui.accent-picker menu-id="header-accent-menu" />
+
                 <!-- Theme toggler -->
                 <x-ui.button variant="outline" size="icon-lg" class="relative"
                     aria-label="{{ __('mypolka.header.toggleTheme') }}" @click="$store.theme.toggle()">

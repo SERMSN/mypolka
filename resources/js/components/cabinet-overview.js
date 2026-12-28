@@ -214,7 +214,7 @@ export default function cabinetOverview(config) {
                 currentName: data.labels?.[metric] ?? "",
                 previousName: data.labels?.previous ?? "",
                 locale: data.locale ?? this.meta.locale ?? document.documentElement.lang,
-                currentColor: metric === "profit" ? "#12B886" : "#465FFF",
+                currentColor: metric === "profit" ? "#12B886" : "accent",
             });
 
             sellerOverviewChart(el);

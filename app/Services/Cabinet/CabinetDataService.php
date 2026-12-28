@@ -4,6 +4,7 @@ namespace App\Services\Cabinet;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductCost;
 use App\Models\ProductStockSnapshot;
 use App\Models\Seller;
 use Illuminate\Support\Collection;
@@ -78,6 +79,9 @@ class CabinetDataService
 
     /** @var array<int, int> */
     private array $goalTargets = [];
+
+    /** @var array<int, array<string, float>> */
+    private array $costs = [];
 
     /**
      * @return Collection<int, Order>
@@ -267,12 +271,13 @@ class CabinetDataService
 
         $accounts = $this->accounts($seller);
         $warehouses = $this->warehouses($seller);
+        $costOverrides = $this->costMap($seller);
         $listings = [];
 
         foreach ($latest as $sku => $product) {
             $price = $product['price'];
             $costSeed = crc32('cost|'.$seller->id.'|'.$sku);
-            $cost = round($price * (0.42 + (($costSeed % 19) / 100)), 2);
+            $cost = $costOverrides[$sku] ?? round($price * (0.42 + (($costSeed % 19) / 100)), 2);
             $category = self::CATEGORY_BY_SKU[$sku] ?? 'other';
             $photoSeed = crc32('photo|'.$seller->id.'|'.$sku);
 
@@ -363,6 +368,7 @@ class CabinetDataService
 
         $marketplace = 'ozon';
         $marketplaceConfig = config('marketplaces.'.$marketplace);
+        $costOverrides = $this->costMap($seller);
         $listings = [];
 
         foreach ($products as $product) {
@@ -374,7 +380,7 @@ class CabinetDataService
 
             $listingId = $marketplace.':'.$sku;
             $price = $product->price !== null ? (float) $product->price : null;
-            $cost = $product->cost !== null ? (float) $product->cost : null;
+            $cost = $costOverrides[$sku] ?? ($product->cost !== null ? (float) $product->cost : null);
             $margin = $price !== null && $price > 0 && $cost !== null
                 ? round(($price - $cost) / $price * 100, 1)
                 : null;
@@ -425,6 +431,18 @@ class CabinetDataService
         uasort($listings, fn (array $a, array $b): int => $a['name'] <=> $b['name']);
 
         return $listings;
+    }
+
+    /**
+     * @return array<string, float>
+     */
+    private function costMap(Seller $seller): array
+    {
+        return $this->costs[$seller->id] ??= ProductCost::query()
+            ->where('seller_id', $seller->id)
+            ->pluck('cost', 'sku')
+            ->map(fn ($cost): float => (float) $cost)
+            ->all();
     }
 
     public function goalTarget(Seller $seller): int

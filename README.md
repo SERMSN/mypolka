@@ -59,7 +59,8 @@ primitives, dark/light theme store, and chart setup.
     Ozon product cards are scored from real catalog, attributes, media flags and content rating.
     Ozon alerts are derived from those real tables and actual sync runs. The store operations
     page shows role-method and review API access diagnostics, run metrics, classified errors,
-    manual retries and full reconciliation.
+    manual retries and full reconciliation; its runs and errors tables support search, filters,
+    sorting and pagination.
     Store avatars are removed; only the profile avatar remains.
   - Stage 3 tools: unit economics (store summary, price structure, growth potential, per-product
     margin/DRR and a calculation modal with waterfall, donut and scenarios), product cards
@@ -82,6 +83,11 @@ primitives, dark/light theme store, and chart setup.
 - **Profile** — edit name, phone, INN and an optional profile avatar. Email is set at registration
   and shown read-only. Store settings moved to the Stores module and store avatars are no longer
   supported. Validation is server-side and the form uses `x-ui.field` components.
+- **Product costs** — manual cost of goods per store and SKU. Cost is editable inline in the
+  Products table, importable from a protected XLSX template (only the “New cost” column is read;
+  other columns are ignored) and shown read-only on Prices. The Products page also exposes a
+  missing-cost filter and a missing-only template. Manual costs survive Ozon catalog syncs and
+  drive margin, unit economics, product-card checks and reports.
 - **Demo data** — the database starts with the Demo Seller account and its stores; new
   registrations and new stores receive no demo data. Cabinet catalog, stock, goal and finance
   ledger fixtures are generated deterministically per seller from that workspace's orders.
@@ -92,6 +98,8 @@ primitives, dark/light theme store, and chart setup.
   dot marks the interface accent. Brand colors and marketplace accents live in config and CSS tokens.
 - **Dark / light theme** on the landing page, auth pages, dashboard, and profile. The preference is
   remembered in `localStorage`.
+- **Interface accent** — five palettes (default, green, blue, purple, red) apply across the landing,
+  auth pages and seller cabinet. The choice is remembered in `localStorage` and carried between pages.
 - **Docker / Laravel Sail** with MySQL, Redis, and Mailpit; Vite is configured for access from the host.
 
 ## Roadmap
@@ -139,6 +147,11 @@ See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 | `/api/cabinet/overview` | Auth (JSON) | Filtered overview: KPI metrics, chart series and all widget data; `marketplace`, `period` |
 | `/api/cabinet/products` | Auth (JSON) | Product catalog table; `marketplace`, `period`, `search`, `status`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/products/insights` | Auth (JSON) | Product summary cards and channel donut; `marketplace`, `period` |
+| `PATCH /api/cabinet/products/cost` | Auth (JSON) | Save one manual product cost; `sku`, `cost`; requires a selected store |
+| `/products/costs/template` | Auth | Download the cost XLSX template for the active store (`missing=1` for missing costs) |
+| `/products/costs/import` | Auth | Parse and preview a cost XLSX upload (protected template, only the cost column) |
+| `/products/costs/import/confirm` | Auth | Apply the previewed cost import |
+| `/products/costs/import/cancel` | Auth | Discard the previewed cost import |
 | `/api/cabinet/advertising` | Auth (JSON) | Campaign table; `marketplace`, `period`, `search`, `status`, `type`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/advertising/insights` | Auth (JSON) | Advertising summary cards and top campaigns; `marketplace`, `period` |
 | `/api/cabinet/advertising/{campaign}` | Auth (JSON) | Campaign detail, daily series and SVG chart data; `marketplace`, `period` |
@@ -184,7 +197,8 @@ The orders API accepts only whitelisted values:
 
 Cabinet pages use the same `marketplace` and `period` filters plus local table filters:
 
-- Products (`/api/cabinet/products`): `search`, `status` (`active`, `out_of_stock`), and
+- Products (`/api/cabinet/products`): `search`, `status` (`active`, `out_of_stock`), `cost`
+  (`missing`), and
   `sort` (`name`, `price`, `cost`, `margin`, `stock`, `status`, `revenue`, `units`)
 - Advertising (`/api/cabinet/advertising`): `search`, `status` (`active`, `paused`),
   `type` (`search`, `auto`, `banner`), and `sort` (`name`, `status`, `spend`, `revenue`,
@@ -217,21 +231,23 @@ authenticated account. The store filter can select one store or All stores. A si
 selection follows that store's marketplace; All stores aggregates every owned store and exposes
 all marketplace filters. Legacy stores with no marketplace keep all channels until edited.
 
-Store management is server-rendered (not a JSON API):
+Store management pages are server-rendered; the operations runs/errors tables are loaded from
+authenticated JSON endpoints:
 
 - `GET /stores` — stores of the current account;
 - `GET /stores/create`, `POST /stores` — create an empty store;
-- `GET /stores/{store}/edit`, `PATCH /stores/{store}` — name, marketplace, API key and Client ID;
+- `GET /stores/{store}/edit`, `PATCH /stores/{store}` — store identity, API key and Client ID;
 - `POST /stores/{store}/activate` — switch the active store and return to the current page;
 - `POST /stores/activate-all` — select All stores and return to the current page;
 - `DELETE /stores/{store}` — remove a non-last store (its orders and data are deleted too).
 
-Store create/edit require exactly one marketplace; the “All marketplaces” option is not offered.
-API key/Client ID are stored for future marketplace integration (the API key is encrypted at
-rest) and no live API requests are made yet. The form shows only connection fields required by
-the selected marketplace (Client ID for Ozon; API key for all three). Store avatars are not
-editable or shown; the profile avatar remains editable. Profile email is read-only and cannot be
-changed after registration.
+Store creation requires exactly one marketplace; the “All marketplaces” option is not offered.
+After creation the marketplace and store name are locked. For an Ozon store the name comes from
+the API company name and is refreshed by a successful connection check. API key/Client ID are
+stored for future marketplace integration (the API key is encrypted at rest). The form shows only
+connection fields required by the selected marketplace (Client ID for Ozon; API key for all
+three). Store avatars are not editable or shown; the profile avatar remains editable. Profile
+email is read-only and cannot be changed after registration.
 
 The store limit is controlled by `users.store_limit`, then `config('stores.default_limit')`.
 The default is unlimited; a future subscription layer can populate the per-account limit.

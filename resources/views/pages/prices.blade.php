@@ -17,12 +17,13 @@
 
         <x-cabinet.table-shell :endpoint="route('api.cabinet.prices')"
             :allowed-sorts="['name', 'price', 'change', 'min', 'max', 'updated']"
-            default-sort="name" :skeleton-columns="7"
+            default-sort="name" :skeleton-columns="8"
             :empty-text="__('mypolka.cabinet.table.empty_prices')" empty-icon="box">
             <x-slot:head>
                 <tr>
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.product')" sort-key="name" />
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.price')" sort-key="price" align="end" />
+                    <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.cost')" align="end" />
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.change')" sort-key="change" align="end" />
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.min')" sort-key="min" align="end" />
                     <x-cabinet.sort-th :label="__('mypolka.cabinet.columns.max')" sort-key="max" align="end" />
@@ -54,6 +55,8 @@
                         </td>
                         <td class="px-4 py-4 text-end text-sm font-medium tabular-nums whitespace-nowrap text-gray-800 dark:text-white/90"
                             x-text="row.price"></td>
+                        <td class="px-4 py-4 text-end text-sm tabular-nums whitespace-nowrap text-gray-600 dark:text-gray-300"
+                            x-text="row.cost"></td>
                         <td class="px-4 py-4 text-end text-sm font-medium tabular-nums whitespace-nowrap"
                             x-bind:class="row.change_tone === 'green'
                                 ? 'text-success-600 dark:text-success-500'

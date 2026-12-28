@@ -262,6 +262,8 @@ class CabinetPriceService
             'marketplace' => $this->data->marketplace($listing['marketplace']),
             'price' => Format::currency($current),
             'price_raw' => $current,
+            'cost' => Format::currency($listing['cost'], 2),
+            'cost_raw' => $listing['cost'],
             'change' => Format::percent($change, 1, true),
             'change_raw' => $change,
             'change_tone' => $this->changeTone($change),

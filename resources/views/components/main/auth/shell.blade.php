@@ -9,7 +9,10 @@
                     <x-svg.chevron-left class="size-5 rtl:rotate-180" />
                     {{ __('mypolka.auth.backHome') }}
                 </a>
-                <x-locale-switcher />
+                <div class="flex items-center gap-2">
+                    <x-ui.accent-picker menu-id="auth-accent-menu" />
+                    <x-locale-switcher />
+                </div>
             </div>
             <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
                 <div class="mb-8">

@@ -1,4 +1,4 @@
-import { compactCurrencyFormatter, currencyFormatter, mountChart, readConfig } from '../helpers';
+import { compactCurrencyFormatter, cssColor, currencyFormatter, mountChart, readConfig } from '../helpers';
 
 export default (el) => {
     const {
@@ -8,7 +8,7 @@ export default (el) => {
         currentName,
         previousName,
         locale,
-        currentColor = '#465FFF',
+        currentColor = 'accent',
     } = readConfig(el);
     const currency = currencyFormatter(locale);
     const compactCurrency = compactCurrencyFormatter(locale);
@@ -24,6 +24,9 @@ export default (el) => {
 
     mountChart(el, (dark) => {
         const previousLineColor = dark ? '#CBD5E1' : '#64748B';
+        const accentColor = currentColor === 'accent' || ! currentColor
+            ? cssColor(dark ? '--color-brand-400' : '--color-brand-500', dark ? '#7592FF' : '#465FFF')
+            : currentColor;
 
         return {
             series,
@@ -35,7 +38,7 @@ export default (el) => {
             toolbar: { show: false },
             zoom: { enabled: false },
         },
-        colors: hasPrevious ? [currentColor, previousLineColor] : [currentColor],
+        colors: hasPrevious ? [accentColor, previousLineColor] : [accentColor],
         dataLabels: { enabled: false },
         stroke: {
             curve: 'smooth',

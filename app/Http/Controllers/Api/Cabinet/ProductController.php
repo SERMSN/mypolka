@@ -36,6 +36,7 @@ class ProductController extends Controller
         $rows = collect($analytics->productRows($seller, $period, $marketplace));
         $search = trim((string) ($validated['search'] ?? ''));
         $status = $validated['status'] ?? null;
+        $cost = $validated['cost'] ?? null;
         $sort = $validated['sort'] ?? 'name';
         $dir = $validated['dir'] ?? 'asc';
         $perPage = (int) ($validated['per_page'] ?? CabinetTable::DEFAULT_PER_PAGE);
@@ -50,6 +51,10 @@ class ProductController extends Controller
 
         if ($status !== null && $status !== '') {
             $rows = $rows->filter(fn (array $row): bool => $row['status']['key'] === $status);
+        }
+
+        if ($cost === 'missing') {
+            $rows = $rows->filter(fn (array $row): bool => $row['cost_raw'] === null);
         }
 
         $rows = CabinetTable::sort($rows, $sort, $dir, [
@@ -69,6 +74,7 @@ class ProductController extends Controller
             'period' => $period->value,
             'search' => $search,
             'status' => $status,
+            'cost' => $cost,
             'sort' => $sort,
             'dir' => $dir,
             'page' => $paginator->currentPage(),
@@ -84,7 +90,7 @@ class ProductController extends Controller
                 'page' => $paginator->currentPage(),
                 'per_page' => $paginator->perPage(),
                 'search' => $search,
-                'filters' => ['status' => $status],
+                'filters' => ['status' => $status, 'cost' => $cost],
                 'marketplace' => $marketplace,
                 'period' => $period->value,
                 'url' => route('products.index', $stateQuery),

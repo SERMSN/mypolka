@@ -34,12 +34,13 @@ test('the layouts use the myPolka brand and favicons', function () {
 
     $this->get('/login')
         ->assertOk()
-        ->assertSee('mypolka-logo-dark.svg', false);
+        ->assertSee('brand-wordmark__svg', false)
+        ->assertSee('brand-wordmark--on-dark', false);
 
     $this->actingAs($user)
         ->get('/dashboard')
         ->assertOk()
-        ->assertSee('mypolka-logo.svg', false)
+        ->assertSee('brand-wordmark__svg', false)
         ->assertSee('aria-label="myPolka"', false);
 });
 

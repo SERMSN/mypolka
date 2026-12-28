@@ -50,11 +50,14 @@ class OzonConnectionService
             ->values()
             ->all();
 
+        $companyName = data_get($info, 'company.name') ?? data_get($info, 'company.legal_name');
+
         $store->forceFill([
             'connection_status' => 'connected',
             'connection_error' => null,
             'connection_checked_at' => now(),
-            'ozon_company_name' => data_get($info, 'company.name') ?? data_get($info, 'company.legal_name'),
+            'store_name' => filled($companyName) ? Str::limit((string) $companyName, 255, '') : $store->store_name,
+            'ozon_company_name' => $companyName,
             'currency_code' => data_get($info, 'company.currency'),
             'subscription_type' => data_get($info, 'subscription.type'),
             'api_key_expires_at' => $expiresAt,

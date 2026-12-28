@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Seller;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -17,10 +18,15 @@ class StoreRequest extends FormRequest
      */
     public function rules(): array
     {
+        $store = $this->route('store');
+        $identityLocked = $store instanceof Seller && filled($store->marketplace);
+
         return [
-            'store_name' => ['required', 'string', 'max:255'],
+            'store_name' => $identityLocked
+                ? ['sometimes', 'nullable', 'string', 'max:255']
+                : ['required', 'string', 'max:255'],
             'marketplace' => [
-                'required',
+                $identityLocked ? 'sometimes' : 'required',
                 'string',
                 Rule::in(array_keys(config('marketplaces', []))),
             ],

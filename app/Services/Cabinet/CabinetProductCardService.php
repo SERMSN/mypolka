@@ -262,7 +262,7 @@ class CabinetProductCardService
                 'has_barcode' => $listing['has_barcode'],
                 'marketplace_score' => $listing['marketplace_score'],
                 'price' => Format::currency($listing['price']),
-                'cost' => Format::currency($listing['cost']),
+                'cost' => Format::currency($listing['cost'], 2),
                 'stock' => Format::number($listing['available']).' '.__('mypolka.cabinet.units.pcs'),
             ],
         ];

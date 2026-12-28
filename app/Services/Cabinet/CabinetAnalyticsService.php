@@ -545,8 +545,11 @@ class CabinetAnalyticsService
                 'store_id' => $listing['account_id'],
                 'price' => Format::currency($listing['price']),
                 'price_raw' => $listing['price'],
-                'cost' => Format::currency($listing['cost']),
+                'cost' => Format::currency($listing['cost'], 2),
                 'cost_raw' => $listing['cost'],
+                'cost_input' => $listing['cost'] !== null
+                    ? (string) round((float) $listing['cost'], 2)
+                    : '',
                 'margin' => Format::percent($listing['margin'], 1),
                 'margin_raw' => $listing['margin'],
                 'margin_low' => $listing['margin'] !== null && $listing['margin'] < 15,

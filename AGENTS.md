@@ -51,7 +51,7 @@ app/
 │   ├── Middleware/SetLocale.php        # session/cookie locale resolution
 │   ├── Middleware/EnsureStoreExists.php # no-store workspace onboarding guard
 │   └── Requests/                       # CabinetFilterRequest base, per-table, history, store and review-reply requests
-├── Models/                             # User, Seller, Product, snapshots, Order, OrderItem, MarketplaceReturn, FinanceAccrual, FinanceBalance, FinanceAccrualType, AdCampaign, AdCampaignStat, MarketplaceReview, MarketplaceReviewComment, AlertResolution, SyncRun, SyncError
+├── Models/                             # User, Seller, Product, ProductCost, snapshots, Order, OrderItem, MarketplaceReturn, FinanceAccrual, FinanceBalance, FinanceAccrualType, AdCampaign, AdCampaignStat, MarketplaceReview, MarketplaceReviewComment, AlertResolution, SyncRun, SyncError
 ├── Services/
 │   ├── Cabinet/                        # fixtures, analytics, overview, finance, advertising, prices, reviews, alerts, counters, unit economics, product cards, reports
 │   ├── Media/AvatarStore.php           # profile-avatar storage and reference-safe deletion
@@ -64,6 +64,7 @@ app/
 │   ├── Cabinet/                        # CabinetPeriod, CabinetTable, Sparkline, CardCheck/CardQualityStatus/ReportType enums
 │   ├── Sync/                           # SyncErrorCategory diagnostics enum
 │   ├── Export/XlsxWriter.php           # dependency-free single-sheet XLSX writer
+│   ├── Import/XlsxReader.php           # dependency-free single-sheet XLSX reader
 │   ├── Format.php                      # localized numbers, money, percentages and dates
 │   ├── PhoneNumber.php                 # phone normalization and display
 │   └── Ui/                             # BadgeVariants, ButtonVariants, AsChild
@@ -143,7 +144,7 @@ the synthetic all-stores scope when “All stores” is selected.
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/cabinet/overview` | Filtered overview with `marketplace`, `period` |
-| `GET /api/cabinet/products`, `/products/insights` | Product table and summary |
+| `GET /api/cabinet/products`, `/products/insights` | Product table and summary; inline cost update: `PATCH /api/cabinet/products/cost` |
 | `GET /api/cabinet/advertising`, `/advertising/insights` | Campaign table and summary; detail: `GET /advertising/{campaign}` |
 | `GET /api/cabinet/stocks`, `/stocks/insights` | Stock table and summary; history: `GET /stocks/{listing}/history` |
 | `GET /api/cabinet/prices`, `/prices/insights` | Price table and summary; history: `GET /prices/{listing}/history` |
@@ -165,18 +166,26 @@ Report exports are authenticated and tenant-scoped through `ensureSeller()`:
 - `GET /reports/export?type={orders|products|finance}&format={csv|xlsx}&period=...` — downloads a
   report; CSV uses UTF-8 BOM + `;`, XLSX is generated without external dependencies.
 
-Store management is server-rendered rather than JSON:
+Store management pages are server-rendered; the operations runs/errors tables use authenticated
+JSON endpoints:
 
 - `GET /stores`, `GET /stores/create`, `POST /stores`;
 - `GET /stores/{store}/edit`, `PATCH /stores/{store}`;
 - `POST /stores/{store}/check` (Ozon connection check);
 - `POST /stores/{store}/sync-catalog` (queues an Ozon catalog sync);
 - `GET /stores/{store}/operations` (Ozon sync diagnostics, runs, errors, retry and reconciliation);
+- `GET /api/stores/{store}/operations/runs`, `/errors` (paged/filterable/sortable operations tables);
 - `POST /stores/{store}/sync-runs/{run}/retry`;
 - `POST /stores/{store}/reconcile`;
 - `POST /stores/{store}/activate` (session store switch);
 - `POST /stores/activate-all` (aggregate all stores);
 - `DELETE /stores/{store}` (cannot remove the last store).
+
+Product cost routes:
+
+- `GET /products/costs/template` (download the protected XLSX for the active store; `missing=1` for missing costs);
+- `POST /products/costs/import` (parse and preview), `/import/confirm`, `/import/cancel`;
+- `PATCH /api/cabinet/products/cost` (inline save for the active store).
 
 ## Stack
 
@@ -211,6 +220,9 @@ Store management is server-rendered rather than JSON:
   readable and show “Marketplace not set” until edited; `CabinetDataService::marketplaceKeys()`
   still treats such a legacy store as all channels. A placeholder store created by
   `User::ensureSeller()` uses the first configured marketplace.
+  Once a store has a marketplace, the marketplace and store name are locked in the form and
+  ignored by `StoreController@update`; for Ozon stores the name is the API company name from
+  `OzonConnectionService`.
 - API connection fields: `api_key` is cast `encrypted` and hidden from model serialization;
   `client_id` is plain. Each marketplace in `config/marketplaces.php` declares
   `connection.api_key` / `connection.client_id`; currently Ozon is the only marketplace that
@@ -384,6 +396,9 @@ Store management is server-rendered rather than JSON:
   in the database but are hidden by the store's marketplace scope.
 - `App\Services\Media\AvatarStore` owns profile avatar upload and safe deletion. Its reference
   check still includes legacy seller avatar rows so shared files cannot be removed accidentally.
+- `App\Services\Cabinet\ProductCostService` owns the cost template rows, XLSX preview parsing and
+  cost upserts. Manual cost source is `product_costs`; `ProductCost` and the catalog overlay keep
+  it separate from marketplace sync fields.
 - The profile page manages account identity (`name`, `email`, `phone`, `inn`, profile avatar). Store name
   and marketplace live only in the stores module; store avatars are not part of the UI anymore.
   Email is set at registration and is rendered read-only; `ProfileUpdateRequest` intentionally
@@ -441,6 +456,26 @@ Table controllers return:
 `App\Support\Cabinet\CabinetTable` owns `DEFAULT_PER_PAGE`, `PER_PAGE_OPTIONS`, pagination and
 null-safe sorting. Pages past the end are clamped to the last page. Do not pass raw client sort
 fields to a query builder; sortable fields are explicit closures in the API controller.
+
+### Product costs
+
+- Manual costs live in `product_costs` keyed by `seller_id + sku`; do not store the only copy in
+  `products.cost`: Ozon catalog sync writes `cost = null` and demo catalogs are generated. The
+  catalog overlay reads `ProductCost` before falling back to products.cost or demo fixture cost.
+- Cost is editable inline in Products for the selected store; the Alpine `productCosts` component
+  PATCHes `/api/cabinet/products/cost` and refreshes the table. Costs are per store and SKU, so
+  the same SKU can have a different cost in another store. Inactive cells show the formatted cost
+  plus a pencil Edit button; editing opens a text field with accept/cancel buttons inside it. Enter or
+  accept saves, Escape or cancel discards, and blur never saves.
+- The XLSX template has seven columns: hidden store id, SKU, product, store, marketplace, current
+  cost and new cost. Only the new-cost column is unlocked; the server verifies the store and SKU
+  and ignores all other edited columns. Blank new cost skips the row. Imports use a preview token
+  stored under `storage/app/private/product-cost-imports`; confirm applies valid rows and cancel
+  deletes the token. Do not add a spreadsheet Composer dependency.
+- Cost import/export and inline editing require a concrete active store; in All stores mode the
+  Products page disables them and shows a notice. The Prices page shows a non-editable cost column.
+- A successful cost edit or import updates margin, unit economics, product-card checks and report
+  exports through `CabinetDataService::catalog()`.
 
 ### Services
 
@@ -706,6 +741,10 @@ Important Alpine details:
   PNG/ICO from those sources. Both layouts include `layouts/favicons.blade.php`, which appends a
   `filemtime` version query to bust browser favicon caches.
 - Keep page layouts' `<html lang>`/`dir`, favicon links and theme store intact.
+- The interface accent is stored in `localStorage` under `mypolka-accent`, applied as
+  `data-accent` on `<html>` by `layouts/accent-init.blade.php`, and mapped to the Tailwind
+  `--color-brand-*` scale in `resources/css/accent.css`. Keep the landing, auth and cabinet
+  pickers in sync through `x-ui.accent-picker` and `resources/js/accent.js`.
 
 ## RTL and Layout
 
@@ -730,6 +769,7 @@ Important Alpine details:
   - stage 3 APIs/exports: `CabinetUnitEconomicsApiTest`, `CabinetProductCardsApiTest`,
     `CabinetReportsTest`;
   - account/stores: `StoreManagementTest`, `ProfileTest`;
+  - product costs: `ProductCostTest`;
   - pages/localization: `CabinetPagesTest`, `LocalizationTest`, `DashboardTest`;
   - demo data generation: `DemoDataOrderAppendTest`;
   - orders (table + KPI cards)/auth/brand/landing.

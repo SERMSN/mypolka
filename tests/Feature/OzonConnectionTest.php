@@ -67,6 +67,7 @@ test('an Ozon store connection is checked and connection metadata is stored', fu
     expect($store->connection_status)->toBe('connected')
         ->and($store->connection_error)->toBeNull()
         ->and($store->connection_checked_at)->not->toBeNull()
+        ->and($store->store_name)->toBe('Nordic Home Mock')
         ->and($store->ozon_company_name)->toBe('Nordic Home Mock')
         ->and($store->currency_code)->toBe('RUB')
         ->and($store->subscription_type)->toBe('PREMIUM_PRO')
@@ -147,9 +148,10 @@ test('a new Ozon store receives Ozon data source and Performance credentials', f
         ->assertRedirect(route('stores.index'))
         ->assertSessionHas('status', __('mypolka.stores.connection.success'));
 
-    $store = $user->stores()->where('store_name', 'Connected Ozon Store')->first();
+    $store = $user->stores()->first();
 
     expect($store)->not->toBeNull()
+        ->and($store->store_name)->toBe('Nordic Home Mock')
         ->and($store->data_source)->toBe('ozon')
         ->and($store->connection_status)->toBe('connected')
         ->and($store->performance_client_id)->toBe('performance-client')

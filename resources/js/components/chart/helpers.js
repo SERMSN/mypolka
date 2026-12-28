@@ -6,6 +6,10 @@ const chartInstances = new WeakMap();
 
 export const isDark = () => document.documentElement.classList.contains('dark');
 
+/** Reads a live CSS custom property so charts can follow the selected accent. */
+export const cssColor = (token, fallback = '') =>
+    getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback;
+
 /** Reads the JSON config rendered on the chart element (`data-config`). */
 export const readConfig = (el) => JSON.parse(el.dataset.config || '{}');
 
@@ -36,7 +40,7 @@ export function mountChart(el, build) {
     const chart = new ApexCharts(el, build(isDark()));
     chart.render();
     const observer = new MutationObserver(() => chart.updateOptions(build(isDark())));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-accent'] });
 
     chartInstances.set(el, { chart, observer });
 

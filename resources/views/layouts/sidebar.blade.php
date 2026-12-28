@@ -1,9 +1,48 @@
 @php
     use App\Helpers\MenuHelper;
+    use App\Services\Stores\StoreContext;
     $menuGroups = MenuHelper::getMenuGroups();
 
     // Get current path
     $currentPath = request()->path();
+
+    if (auth()->check()) {
+        $storeContext = app(StoreContext::class);
+        $syncStore = $storeContext->current(auth()->user());
+
+        if ($syncStore === null) {
+            $syncStore = auth()->user()->stores()
+                ->where('marketplace', 'ozon')
+                ->where('data_source', 'ozon')
+                ->orderBy('id')
+                ->first();
+        }
+
+        if ($syncStore !== null && $syncStore->marketplace === 'ozon' && $syncStore->data_source === 'ozon') {
+            $syncItem = [
+                'icon' => 'sync',
+                'name' => 'mypolka.nav.sync',
+                'path' => route('stores.operations', $syncStore, false),
+            ];
+            $items = $menuGroups[0]['items'] ?? [];
+            $storeIndex = null;
+
+            foreach ($items as $index => $item) {
+                if (($item['path'] ?? null) === '/stores') {
+                    $storeIndex = $index;
+                    break;
+                }
+            }
+
+            if ($storeIndex === null) {
+                $items[] = $syncItem;
+            } else {
+                array_splice($items, $storeIndex + 1, 0, [$syncItem]);
+            }
+
+            $menuGroups[0]['items'] = $items;
+        }
+    }
 @endphp
 
 <aside id="sidebar"
@@ -58,11 +97,9 @@
     @mouseleave="$store.sidebar.setHovered(false)">
     <!-- Logo Section -->
     <div class="flex items-center gap-2 py-8" :class="(!$store.sidebar.isExpanded && !$store.sidebar.isHovered && !$store.sidebar.isMobileOpen) ? 'justify-center' : 'justify-start'">
-        <a href="{{ route('home') }}" class="hidden items-center [.sidebar-expanded_&]:flex">
-            <img src="{{ asset('assets/images/logo/mypolka-logo.svg') }}" alt="{{ config('app.name', 'myPolka') }}"
-                class="h-9 w-auto dark:hidden" />
-            <img src="{{ asset('assets/images/logo/mypolka-logo-dark.svg') }}" alt="{{ config('app.name', 'myPolka') }}"
-                class="hidden h-9 w-auto dark:block" />
+        <a href="{{ route('home') }}" class="hidden items-center [.sidebar-expanded_&]:flex"
+            aria-label="{{ config('app.name', 'myPolka') }}">
+            <x-brand.wordmark class="h-9 w-auto" />
         </a>
         <a href="{{ route('home') }}" class="flex [.sidebar-expanded_&]:hidden" aria-label="{{ config('app.name', 'myPolka') }}">
             <x-brand.mark />

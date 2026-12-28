@@ -65,6 +65,26 @@ test('the store settings form exposes connection fields and no avatar choice', f
         ->assertDontSee('All marketplaces');
 });
 
+test('the store settings lock the marketplace and use the API company name', function () {
+    $user = User::factory()->create();
+    $store = $user->stores()->create([
+        'store_name' => 'Old Store',
+        'marketplace' => 'ozon',
+        'data_source' => 'ozon',
+        'ozon_company_name' => 'API Store',
+    ]);
+
+    $response = $this->actingAs($user)
+        ->get(route('stores.edit', $store))
+        ->assertOk()
+        ->assertSee('value="API Store"', false)
+        ->assertSee(__('mypolka.stores.identityLockedApi', ['marketplace' => $store->marketplaceLabel()]));
+
+    expect($response->getContent())
+        ->toMatch('/<input(?=[^>]*\bid="store_name")(?=[^>]*\bdisabled\b)[^>]*>/')
+        ->toMatch('/<select(?=[^>]*\bid="marketplace")(?=[^>]*\bdisabled\b)[^>]*>/');
+});
+
 test('a user can create a store and it becomes active', function () {
     $user = User::factory()->create();
     $user->stores()->create(['store_name' => 'First Store']);
@@ -237,14 +257,17 @@ test('store creation validates its name and marketplace', function (array $paylo
     'unknown marketplace' => [['store_name' => 'New Store', 'marketplace' => 'amazon'], 'marketplace'],
 ]);
 
-test('a store can be updated with connection settings', function () {
+test('store identity stays locked while connection settings can be updated', function () {
     $user = User::factory()->create();
-    $store = $user->stores()->create(['store_name' => 'Old Store', 'marketplace' => 'ozon']);
+    $store = $user->stores()->create([
+        'store_name' => 'Old Store',
+        'marketplace' => 'ozon',
+        'data_source' => 'ozon',
+        'ozon_company_name' => 'API Store',
+    ]);
 
     $this->actingAs($user)
         ->patch(route('stores.update', $store), [
-            'store_name' => 'Updated Store',
-            'marketplace' => 'ozon',
             'api_key' => 'ozon-api-token',
             'client_id' => 'ozon-client',
         ])
@@ -253,7 +276,7 @@ test('a store can be updated with connection settings', function () {
 
     $store->refresh();
 
-    expect($store->store_name)->toBe('Updated Store')
+    expect($store->store_name)->toBe('API Store')
         ->and($store->marketplace)->toBe('ozon')
         ->and($store->api_key)->toBe('ozon-api-token')
         ->and($store->client_id)->toBe('ozon-client');
@@ -265,10 +288,10 @@ test('a store can be updated with connection settings', function () {
         ])
         ->assertSessionHasNoErrors();
 
-    expect($store->fresh()->store_name)->toBe('Renamed Again')
-        ->and($store->fresh()->marketplace)->toBe('wildberries')
+    expect($store->fresh()->store_name)->toBe('API Store')
+        ->and($store->fresh()->marketplace)->toBe('ozon')
         ->and($store->fresh()->api_key)->toBe('ozon-api-token')
-        ->and($store->fresh()->client_id)->toBeNull();
+        ->and($store->fresh()->client_id)->toBe('ozon-client');
 });
 
 test('the last store cannot be deleted but another store can be removed', function () {

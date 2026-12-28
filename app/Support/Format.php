@@ -18,14 +18,14 @@ class Format
         return $formatter->format($value);
     }
 
-    public static function currency(int|float|null $value): string
+    public static function currency(int|float|null $value, int $decimals = 0): string
     {
         if ($value === null) {
             return '—';
         }
 
         $formatter = new NumberFormatter(app()->getLocale(), NumberFormatter::CURRENCY);
-        $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, 0);
+        $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, $decimals);
 
         return $formatter->formatCurrency($value, 'RUB');
     }

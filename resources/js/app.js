@@ -11,9 +11,11 @@ import cabinetSummary from "./components/cabinet-summary";
 import cabinetTable from "./components/cabinet-table";
 import initCharts from "./components/chart";
 import initLanding from "./landing";
+import initAccentPickers from "./accent";
 import ordersTable from "./components/orders-table";
 import priceHistoryDialog from "./components/price-history-dialog";
 import productCardDetailDialog from "./components/product-card-detail-dialog";
+import productCosts from "./components/product-costs";
 import reviewReplyDialog from "./components/review-reply-dialog";
 import stockHistoryDialog from "./components/stock-history-dialog";
 import unitEconomicsDetailDialog from "./components/unit-economics-detail-dialog";
@@ -76,6 +78,7 @@ Alpine.data("cabinetSummary", cabinetSummary);
 Alpine.data("advertisingDetailDialog", advertisingDetailDialog);
 Alpine.data("priceHistoryDialog", priceHistoryDialog);
 Alpine.data("productCardDetailDialog", productCardDetailDialog);
+Alpine.data("productCosts", productCosts);
 Alpine.data("reviewReplyDialog", reviewReplyDialog);
 Alpine.data("stockHistoryDialog", stockHistoryDialog);
 Alpine.data("alertResolveDialog", alertResolveDialog);
@@ -86,6 +89,7 @@ Alpine.start();
 
 // Initialize components on DOM ready
 document.addEventListener("DOMContentLoaded", () => {
+    initAccentPickers();
     initLanding();
 
     // Map imports

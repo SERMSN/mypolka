@@ -50,6 +50,54 @@ final class XlsxWriter
     /**
      * @param  list<string>  $header
      * @param  iterable<int, array<int, string|int|float|null>>  $rows
+     * @param  list<int>  $hiddenColumns  Zero-based column indexes.
+     * @param  array<int, int|float>  $columnWidths  Zero-based widths.
+     */
+    public static function costTemplate(
+        array $header,
+        iterable $rows,
+        string $sheetName,
+        int $editableColumn,
+        array $hiddenColumns = [],
+        array $columnWidths = [],
+    ): string {
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+
+        if ($path === false) {
+            throw new RuntimeException('Could not create a temporary XLSX file.');
+        }
+
+        $zip = new ZipArchive;
+
+        if ($zip->open($path, ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException('Could not create the XLSX archive.');
+        }
+
+        $zip->addFromString('[Content_Types].xml', self::contentTypes());
+        $zip->addFromString('_rels/.rels', self::rootRels());
+        $zip->addFromString('xl/workbook.xml', self::workbook($sheetName));
+        $zip->addFromString('xl/_rels/workbook.xml.rels', self::workbookRels());
+        $zip->addFromString('xl/styles.xml', self::styles());
+        $zip->addFromString(
+            'xl/worksheets/sheet1.xml',
+            self::costTemplateSheet($header, $rows, $editableColumn, $hiddenColumns, $columnWidths),
+        );
+
+        $zip->close();
+
+        $binary = file_get_contents($path);
+        @unlink($path);
+
+        if ($binary === false) {
+            throw new RuntimeException('Could not read the XLSX archive.');
+        }
+
+        return $binary;
+    }
+
+    /**
+     * @param  list<string>  $header
+     * @param  iterable<int, array<int, string|int|float|null>>  $rows
      */
     private static function sheet(array $header, iterable $rows): string
     {
@@ -79,15 +127,75 @@ final class XlsxWriter
         $xml = '<row r="'.$index.'">';
 
         foreach (array_values($values) as $column => $value) {
-            $reference = self::columnName($column + 1).$index;
-            $styleAttr = $style > 0 ? ' s="'.$style.'"' : '';
-
-            $xml .= '<c r="'.$reference.'" t="inlineStr"'.$styleAttr.'><is><t xml:space="preserve">';
-            $xml .= htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
-            $xml .= '</t></is></c>';
+            $xml .= self::cell($column, $index, $value, $style);
         }
 
         return $xml.'</row>';
+    }
+
+    /**
+     * @param  list<string>  $header
+     * @param  iterable<int, array<int, string|int|float|null>>  $rows
+     * @param  list<int>  $hiddenColumns
+     * @param  array<int, int|float>  $columnWidths
+     */
+    private static function costTemplateSheet(
+        array $header,
+        iterable $rows,
+        int $editableColumn,
+        array $hiddenColumns,
+        array $columnWidths,
+    ): string {
+        $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+        $xml .= '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+        $xml .= '<cols>';
+
+        foreach (array_keys($header) as $column) {
+            $width = $columnWidths[$column] ?? 20;
+            $hidden = in_array($column, $hiddenColumns, true) ? ' hidden="1"' : '';
+            $xml .= '<col min="'.($column + 1).'" max="'.($column + 1).'" width="'.$width.'" customWidth="1"'.$hidden.'/>';
+        }
+
+        $xml .= '</cols><sheetData>';
+
+        $rowIndex = 1;
+        $xml .= self::templateRow($header, $rowIndex, $editableColumn, true);
+
+        foreach ($rows as $row) {
+            $rowIndex++;
+            $xml .= self::templateRow(array_values($row), $rowIndex, $editableColumn);
+        }
+
+        $xml .= '</sheetData>';
+        $xml .= '<sheetProtection sheet="1" objects="1" scenarios="1"/>';
+        $xml .= '</worksheet>';
+
+        return $xml;
+    }
+
+    /**
+     * @param  array<int, string|int|float|null>  $values
+     */
+    private static function templateRow(array $values, int $index, int $editableColumn, bool $header = false): string
+    {
+        $xml = '<row r="'.$index.'">';
+
+        foreach ($values as $column => $value) {
+            $style = $header ? 1 : ($column === $editableColumn ? 2 : 0);
+            $xml .= self::cell($column, $index, $value, $style);
+        }
+
+        return $xml.'</row>';
+    }
+
+    private static function cell(int $column, int $row, string|int|float|null $value, int $style = 0): string
+    {
+        $reference = self::columnName($column + 1).$row;
+        $styleAttr = $style > 0 ? ' s="'.$style.'"' : '';
+
+        return '<c r="'.$reference.'" t="inlineStr"'.$styleAttr.'><is><t xml:space="preserve">'
+            .htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8')
+            .'</t></is></c>';
     }
 
     private static function columnName(int $index): string
@@ -149,12 +257,15 @@ final class XlsxWriter
             .'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             .'<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>'
             .'<font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
-            .'<fills count="2"><fill><patternFill patternType="none"/></fill>'
-            .'<fill><patternFill patternType="solid"><fgColor rgb="FFF2F4F7"/></patternFill></fill></fills>'
+            .'<fills count="3"><fill><patternFill patternType="none"/></fill>'
+            .'<fill><patternFill patternType="solid"><fgColor rgb="FFF2F4F7"/></patternFill></fill>'
+            .'<fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/></patternFill></fill></fills>'
             .'<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
             .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            .'<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-            .'<xf numFmtId="0" fontId="1" fillId="1" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>'
+            .'<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            .'<xf numFmtId="0" fontId="1" fillId="1" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
+            .'<xf numFmtId="0" fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1" applyProtection="1">'
+            .'<protection locked="0"/></xf></cellXfs>'
             .'</styleSheet>';
     }
 }

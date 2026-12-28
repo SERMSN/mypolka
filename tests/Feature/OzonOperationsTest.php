@@ -251,8 +251,21 @@ test('the operations page shows diagnostics and run history and can retry and re
         ->assertOk()
         ->assertSee(__('mypolka.stores.operations.title'))
         ->assertSee($store->store_name)
-        ->assertSee(__('mypolka.sync.error_categories.server'))
-        ->assertSee(__('mypolka.stores.operations.retry.button'));
+        ->assertSee(__('mypolka.stores.operations.retry.button'))
+        ->assertDontSee(route('stores.edit', $store), false);
+
+    $this->actingAs($user)
+        ->getJson(route('api.stores.operations.runs', $store))
+        ->assertOk()
+        ->assertJsonPath('data.0.type', 'orders')
+        ->assertJsonPath('data.0.status', SyncRun::STATUS_FAILED)
+        ->assertJsonPath('data.0.can_retry', true)
+        ->assertJsonPath('data.0.error_category', __('mypolka.sync.error_categories.server'));
+
+    $this->actingAs($user)
+        ->getJson(route('api.stores.operations.errors', $store))
+        ->assertOk()
+        ->assertJsonPath('data.0.category', __('mypolka.sync.error_categories.server'));
 
     $this->actingAs($user)
         ->post(route('stores.sync-runs.retry', ['store' => $store, 'run' => $failed]))
@@ -291,6 +304,8 @@ test('the operations page and sync actions are owner scoped', function () {
     $other->stores()->create(['store_name' => 'Other', 'marketplace' => 'ozon']);
 
     $this->actingAs($other)->get(route('stores.operations', $store))->assertNotFound();
+    $this->actingAs($other)->getJson(route('api.stores.operations.runs', $store))->assertNotFound();
+    $this->actingAs($other)->getJson(route('api.stores.operations.errors', $store))->assertNotFound();
     $this->actingAs($other)->post(route('stores.sync-runs.retry', ['store' => $store, 'run' => $failed]))->assertNotFound();
     $this->actingAs($other)->post(route('stores.reconcile', $store), ['type' => 'orders'])->assertNotFound();
 });
@@ -340,4 +355,81 @@ test('store settings show API role diagnostics and the operations link', functio
         ->assertSee(__('mypolka.stores.connection.reviewRead'))
         ->assertSee(__('mypolka.stores.connection.notAvailable'))
         ->assertSee(route('stores.operations', $store), false);
+});
+
+test('the sidebar links to sync operations for the active Ozon store', function () {
+    $user = User::factory()->create();
+    $store = operationsStore($user);
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee(__('mypolka.nav.sync'))
+        ->assertSee(route('stores.operations', $store, false), false);
+});
+
+test('the operations runs API supports filters, sorting and pagination', function () {
+    $user = User::factory()->create();
+    $store = operationsStore($user);
+
+    for ($i = 1; $i <= 12; $i++) {
+        operationsRun($store, $i <= 7 ? 'orders' : 'finance', $i % 2 === 0
+            ? SyncRun::STATUS_SUCCESS
+            : SyncRun::STATUS_FAILED, [
+                'records' => $i,
+                'finished_at' => now()->subMinutes($i),
+                'started_at' => now()->subMinutes($i + 1),
+            ]);
+    }
+
+    $this->actingAs($user)
+        ->getJson(route('api.stores.operations.runs', $store).'?page=2&per_page=10')
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('meta.current_page', 2)
+        ->assertJsonPath('meta.last_page', 2)
+        ->assertJsonPath('meta.total', 12);
+
+    $this->actingAs($user)
+        ->getJson(route('api.stores.operations.runs', $store).'?type=orders&status=failed&sort=records&dir=desc')
+        ->assertOk()
+        ->assertJsonCount(4, 'data')
+        ->assertJsonPath('state.filters.type', 'orders')
+        ->assertJsonPath('state.filters.status', 'failed')
+        ->assertJsonPath('state.sort', 'records')
+        ->assertJsonPath('state.dir', 'desc')
+        ->assertJsonPath('data.0.records', '7');
+});
+
+test('the operations errors API supports category and type filters', function () {
+    $user = User::factory()->create();
+    $store = operationsStore($user);
+    $orderRun = operationsRun($store, 'orders', SyncRun::STATUS_FAILED);
+    $financeRun = operationsRun($store, 'finance', SyncRun::STATUS_FAILED);
+
+    $orderRun->errors()->create([
+        'seller_id' => $store->id,
+        'method' => '/v4/posting/fbs/list',
+        'code' => '500',
+        'category' => 'server',
+        'message' => 'Server error',
+        'occurred_at' => now()->subMinute(),
+    ]);
+    $financeRun->errors()->create([
+        'seller_id' => $store->id,
+        'method' => '/v1/finance/balance',
+        'code' => '403',
+        'category' => 'permission',
+        'message' => 'Access denied',
+        'occurred_at' => now(),
+    ]);
+
+    $this->actingAs($user)
+        ->getJson(route('api.stores.operations.errors', $store).'?category=permission&type=finance&sort=occurred&dir=desc')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('state.filters.category', 'permission')
+        ->assertJsonPath('state.filters.type', 'finance')
+        ->assertJsonPath('data.0.category', __('mypolka.sync.error_categories.permission'))
+        ->assertJsonPath('data.0.run_type', __('mypolka.sync.types.finance'));
 });

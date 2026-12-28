@@ -12,6 +12,15 @@
                 ],
             ])
             ->all();
+
+        $identityLocked = $isEdit && filled($store?->marketplace);
+        $marketplaceValue = $identityLocked ? $store?->marketplace : old('marketplace', $store?->marketplace);
+        $storeNameValue = $identityLocked
+            ? ($store?->ozon_company_name ?: $store?->store_name)
+            : old('store_name', $store?->store_name);
+        $identityHint = $store?->marketplace === 'ozon'
+            ? __('mypolka.stores.identityLockedApi', ['marketplace' => $store->marketplaceLabel()])
+            : __('mypolka.stores.identityLocked');
     @endphp
 
     <x-common.page-breadcrumb page-title="mypolka.stores.title" />
@@ -37,7 +46,7 @@
             <form method="POST" action="{{ $isEdit ? route('stores.update', $store) : route('stores.store') }}"
                 class="space-y-6"
                 x-data="{
-                    marketplace: @js(old('marketplace', $store?->marketplace)),
+                    marketplace: @js($marketplaceValue),
                     connections: @js($marketplaceConnections),
                     requires(field) {
                         if (! this.marketplace) {
@@ -55,12 +64,19 @@
                 <div class="grid grid-cols-1 gap-5">
                     <x-ui.field data-invalid="{{ $errors->has('store_name') ? 'true' : 'false' }}" class="gap-1.5">
                         <x-ui.field.label for="store_name">
-                            {{ __('mypolka.fields.store_name') }} <span class="text-error-500">*</span>
+                            {{ __('mypolka.fields.store_name') }}
+                            @unless ($identityLocked)
+                                <span class="text-error-500">*</span>
+                            @endunless
                         </x-ui.field.label>
                         <x-ui.input id="store_name" name="store_name" type="text"
-                            value="{{ old('store_name', $store?->store_name) }}" required autocomplete="organization"
+                            value="{{ $storeNameValue }}" :required="! $identityLocked"
+                            :disabled="$identityLocked" autocomplete="organization"
                             placeholder="{{ __('mypolka.stores.storeNamePlaceholder') }}"
                             aria-invalid="{{ $errors->has('store_name') ? 'true' : 'false' }}" />
+                        @if ($identityLocked)
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $identityHint }}</p>
+                        @endif
                         @error('store_name')
                             <x-ui.field.error>{{ $message }}</x-ui.field.error>
                         @enderror
@@ -68,16 +84,20 @@
 
                     <x-ui.field data-invalid="{{ $errors->has('marketplace') ? 'true' : 'false' }}" class="gap-1.5">
                         <x-ui.field.label for="marketplace">
-                            {{ __('mypolka.fields.marketplace') }} <span class="text-error-500">*</span>
+                            {{ __('mypolka.fields.marketplace') }}
+                            @unless ($identityLocked)
+                                <span class="text-error-500">*</span>
+                            @endunless
                         </x-ui.field.label>
                         <span class="relative block">
-                            <select id="marketplace" name="marketplace" required x-model="marketplace"
+                            <select id="marketplace" name="marketplace" @required(! $identityLocked)
+                                @disabled($identityLocked) x-model="marketplace"
                                 class="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white py-2 ps-3.5 pe-9 text-sm text-gray-700 shadow-theme-xs transition-colors focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-brand-500/40">
-                                <option value="" disabled @selected(! old('marketplace', $store?->marketplace))>
+                                <option value="" disabled @selected(! $marketplaceValue)>
                                     {{ __('mypolka.stores.marketplacePlaceholder') }}
                                 </option>
                                 @foreach (config('marketplaces', []) as $key => $marketplace)
-                                    <option value="{{ $key }}" @selected(old('marketplace', $store?->marketplace) === $key)>
+                                    <option value="{{ $key }}" @selected($marketplaceValue === $key)>
                                         {{ __($marketplace['label']) }}
                                     </option>
                                 @endforeach

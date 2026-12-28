@@ -45,17 +45,7 @@
 @section('content')
     <script>
         (function () {
-            var root = document.documentElement;
-            root.classList.add('js');
-
-            var accent = null;
-            try {
-                accent = localStorage.getItem('mypolka-accent');
-            } catch (error) {
-                // Storage may be unavailable; the default accent still works.
-            }
-
-            root.dataset.accent = ['brand', 'green', 'blue', 'purple', 'red'].includes(accent) ? accent : 'brand';
+            document.documentElement.classList.add('js');
         })();
     </script>
 
