@@ -234,7 +234,11 @@ class OzonPerformanceReportParser
         }
 
         foreach (['Y-m-d', 'd.m.Y', 'd/m/Y'] as $format) {
-            $date = CarbonImmutable::createFromFormat($format, $value);
+            try {
+                $date = CarbonImmutable::createFromFormat($format, $value);
+            } catch (\Throwable) {
+                continue;
+            }
 
             if ($date !== false && $date->format($format) === $value) {
                 return $date->toDateString();

@@ -5,6 +5,8 @@ namespace App\Services\Cabinet;
 use App\Models\ProductCost;
 use App\Models\Seller;
 use App\Support\Import\XlsxReader;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,7 +17,7 @@ class ProductCostService
     public function __construct(private readonly CabinetDataService $data) {}
 
     /**
-     * @return list<array{0: int, 1: string, 2: string, 3: string, 4: string, 5: string, 6: string}>
+     * @return list<array{0: int, 1: string, 2: string, 3: string, 4: string, 5: string, 6: string, 7: string}>
      */
     public function templateRows(Seller $store, bool $onlyMissing = false): array
     {
@@ -52,6 +54,8 @@ class ProductCostService
 
         usort($products, fn (array $left, array $right): int => [$left['name'], $left['sku']] <=> [$right['name'], $right['sku']]);
 
+        $today = CarbonImmutable::today()->toDateString();
+
         return array_map(fn (array $product): array => [
             $store->id,
             $product['sku'],
@@ -60,11 +64,12 @@ class ProductCostService
             $product['marketplace'],
             $product['cost'] !== null ? number_format((float) $product['cost'], 2, '.', '') : '',
             '',
+            $today,
         ], $products);
     }
 
     /**
-     * @return array{rows: list<array{row: int, store_id: int, sku: string, name: string, cost: float}>, summary: array<string, mixed>}
+     * @return array{rows: list<array{row: int, store_id: int, sku: string, name: string, cost: float, effective_from: string}>, summary: array<string, mixed>}
      */
     public function prepareImport(UploadedFile $file, Seller $store): array
     {
@@ -105,6 +110,7 @@ class ProductCostService
             $sku = trim((string) ($row[1] ?? ''));
             $name = trim((string) ($row[2] ?? ''));
             $costRaw = trim((string) ($row[6] ?? ''));
+            $effectiveFromRaw = trim((string) ($row[7] ?? ''));
 
             if ($storeId === '' && $sku === '' && $costRaw === '') {
                 continue;
@@ -138,13 +144,21 @@ class ProductCostService
                 continue;
             }
 
+            $effectiveFrom = $this->parseDate($effectiveFromRaw);
+
+            if ($effectiveFrom === null) {
+                $issues[] = $this->issue($rowNumber, $sku, __('mypolka.costs.import.errors.invalid_date'));
+
+                continue;
+            }
+
             if (! isset($catalog[$sku])) {
                 $issues[] = $this->issue($rowNumber, $sku, __('mypolka.costs.import.errors.unknown_sku'));
 
                 continue;
             }
 
-            $key = $normalizedStoreId.'|'.$sku;
+            $key = $normalizedStoreId.'|'.$sku.'|'.$effectiveFrom;
 
             if (isset($seen[$key])) {
                 $issues[] = $this->issue($rowNumber, $sku, __('mypolka.costs.import.errors.duplicate_sku'));
@@ -161,6 +175,7 @@ class ProductCostService
                 'sku' => $sku,
                 'name' => $name,
                 'cost' => $cost,
+                'effective_from' => $effectiveFrom,
             ];
         }
 
@@ -171,7 +186,7 @@ class ProductCostService
     }
 
     /**
-     * @param  list<array{store_id: int, sku: string, cost: float}>  $rows
+     * @param  list<array{store_id: int, sku: string, cost: float, effective_from: string}>  $rows
      */
     public function apply(array $rows): int
     {
@@ -180,7 +195,11 @@ class ProductCostService
         DB::transaction(function () use ($rows, &$updated): void {
             foreach ($rows as $row) {
                 ProductCost::query()->updateOrCreate(
-                    ['seller_id' => (int) $row['store_id'], 'sku' => (string) $row['sku']],
+                    [
+                        'seller_id' => (int) $row['store_id'],
+                        'sku' => (string) $row['sku'],
+                        'effective_from' => (string) $row['effective_from'],
+                    ],
                     ['cost' => (float) $row['cost']],
                 );
 
@@ -191,12 +210,102 @@ class ProductCostService
         return $updated;
     }
 
-    public function setCost(Seller $store, string $sku, float $cost): ProductCost
-    {
+    public function setCost(
+        Seller $store,
+        string $sku,
+        float $cost,
+        ?CarbonInterface $effectiveFrom = null,
+    ): ProductCost {
+        $effectiveDate = ($effectiveFrom !== null
+            ? CarbonImmutable::parse($effectiveFrom)
+            : CarbonImmutable::today())->toDateString();
+
         return ProductCost::query()->updateOrCreate(
-            ['seller_id' => $store->id, 'sku' => $sku],
+            [
+                'seller_id' => $store->id,
+                'sku' => $sku,
+                'effective_from' => $effectiveDate,
+            ],
             ['cost' => $cost],
         );
+    }
+
+    /**
+     * @return list<array{
+     *     id: int,
+     *     sku: string,
+     *     name: string,
+     *     effective_from: string,
+     *     cost: float,
+     *     previous_cost: float|null,
+     *     previous_effective_from: string|null,
+     *     created_at: mixed,
+     *     is_current: bool
+     * }>
+     */
+    public function historyRows(Seller $store): array
+    {
+        $names = [];
+
+        foreach ($this->data->catalog($store) as $listing) {
+            $sku = trim((string) ($listing['sku'] ?? ''));
+
+            if ($sku !== '' && ! isset($names[$sku])) {
+                $names[$sku] = (string) ($listing['name'] ?? '');
+            }
+        }
+
+        $today = CarbonImmutable::today()->toDateString();
+        $previous = [];
+        $current = [];
+        $rows = [];
+
+        $costs = ProductCost::query()
+            ->where('seller_id', $store->id)
+            ->whereNotNull('effective_from')
+            ->orderBy('sku')
+            ->orderBy('effective_from')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($costs as $cost) {
+            $sku = (string) $cost->sku;
+            $effectiveFrom = $cost->effective_from->toDateString();
+            $previousCost = $previous[$sku] ?? null;
+
+            if ($effectiveFrom <= $today) {
+                $current[$sku] = $cost->id;
+            }
+
+            $rows[] = [
+                'id' => (int) $cost->id,
+                'sku' => $sku,
+                'name' => $names[$sku] ?? '—',
+                'effective_from' => $effectiveFrom,
+                'cost' => (float) $cost->cost,
+                'previous_cost' => $previousCost['cost'] ?? null,
+                'previous_effective_from' => $previousCost['effective_from'] ?? null,
+                'created_at' => $cost->created_at,
+                'is_current' => false,
+            ];
+
+            $previous[$sku] = ['cost' => (float) $cost->cost, 'effective_from' => $effectiveFrom];
+        }
+
+        foreach ($rows as &$row) {
+            $row['is_current'] = ($current[$row['sku']] ?? null) === $row['id'];
+        }
+        unset($row);
+
+        usort($rows, fn (array $left, array $right): int => [
+            $right['effective_from'],
+            $right['id'],
+        ] <=> [
+            $left['effective_from'],
+            $left['id'],
+        ]);
+
+        return $rows;
     }
 
     /**
@@ -230,6 +339,34 @@ class ProductCostService
         }
 
         return 0;
+    }
+
+    private function parseDate(string $raw): ?string
+    {
+        $value = trim(str_replace("\xC2\xA0", ' ', $raw));
+
+        if ($value === '') {
+            return CarbonImmutable::today()->toDateString();
+        }
+
+        if (is_numeric($value) && (float) $value > 20000 && (float) $value < 80000) {
+            return CarbonImmutable::create(1899, 12, 30, 0, 0, 0, 'UTC')
+                ->addDays((int) $value)
+                ->toDateString();
+        }
+
+        foreach (['Y-m-d', 'd.m.Y', 'd/m/Y', 'Y/m/d', 'd-m-Y'] as $format) {
+            $date = CarbonImmutable::createFromFormat('!'.$format, $value, 'UTC');
+            $errors = CarbonImmutable::getLastErrors();
+
+            if ($date !== false
+                && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))
+                && $date->format($format) === $value) {
+                return $date->toDateString();
+            }
+        }
+
+        return null;
     }
 
     private function parseCost(string $raw): ?float

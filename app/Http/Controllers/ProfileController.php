@@ -31,8 +31,6 @@ class ProfileController extends Controller
         DB::transaction(function () use ($request, $user, $data, $avatars): void {
             $user->fill([
                 'name' => $data['name'],
-                'phone' => $data['phone'] ?? null,
-                'inn' => $data['inn'] ?? null,
             ])->save();
 
             if ($request->hasFile('avatar')) {

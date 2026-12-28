@@ -9,8 +9,8 @@ use App\Http\Controllers\Api\Cabinet\FinanceController as CabinetFinanceControll
 use App\Http\Controllers\Api\Cabinet\OverviewController as CabinetOverviewController;
 use App\Http\Controllers\Api\Cabinet\PriceController as CabinetPriceController;
 use App\Http\Controllers\Api\Cabinet\ProductCardController as CabinetProductCardController;
-use App\Http\Controllers\Api\Cabinet\ProductCostController as CabinetProductCostController;
 use App\Http\Controllers\Api\Cabinet\ProductController as CabinetProductController;
+use App\Http\Controllers\Api\Cabinet\ProductCostController as CabinetProductCostController;
 use App\Http\Controllers\Api\Cabinet\ReportController as CabinetReportController;
 use App\Http\Controllers\Api\Cabinet\ReviewController as CabinetReviewController;
 use App\Http\Controllers\Api\Cabinet\StockController as CabinetStockController;
@@ -26,8 +26,8 @@ use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrdersController;
 use App\Http\Controllers\PricesController;
-use App\Http\Controllers\ProductCostController;
 use App\Http\Controllers\ProductCardsController;
+use App\Http\Controllers\ProductCostController;
 use App\Http\Controllers\ProductsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportExportController;
@@ -107,6 +107,7 @@ Route::middleware(['auth', EnsureStoreExists::class])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/orders', [OrdersController::class, 'index'])->name('orders.index');
     Route::get('/products', [ProductsController::class, 'index'])->name('products.index');
+    Route::get('/products/costs/history', [ProductCostController::class, 'history'])->name('products.costs.history');
     Route::get('/products/costs/template', [ProductCostController::class, 'template'])->name('products.costs.template');
     Route::post('/products/costs/import', [ProductCostController::class, 'import'])->name('products.costs.import');
     Route::post('/products/costs/import/confirm', [ProductCostController::class, 'confirm'])->name('products.costs.confirm');

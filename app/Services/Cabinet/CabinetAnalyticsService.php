@@ -167,8 +167,11 @@ class CabinetAnalyticsService
 
             foreach ($order->items as $item) {
                 $listingId = $order->marketplace.':'.($item->sku ?? '');
-                $cost = (float) ($catalog[$listingId]['cost'] ?? 0);
-                $bucket['cogs'] += $cost * (int) $item->quantity;
+                $fallback = $catalog[$listingId]['cost'] ?? null;
+                $cost = $item->sku
+                    ? $this->data->costAt($seller, (string) $item->sku, $order->ordered_at, $fallback)
+                    : $fallback;
+                $bucket['cogs'] += (float) ($cost ?? 0) * (int) $item->quantity;
             }
 
             $daily[$date] = $bucket;

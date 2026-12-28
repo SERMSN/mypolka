@@ -42,13 +42,14 @@ class ProductCostController extends Controller
         }
 
         $cost = (float) $request->validated('cost');
-        $costs->setCost($store, $sku, $cost);
+        $entry = $costs->setCost($store, $sku, $cost);
 
         return response()->json([
             'data' => [
                 'sku' => $sku,
                 'cost' => Format::currency($cost, 2),
                 'cost_raw' => $cost,
+                'effective_from' => $entry->effective_from?->toDateString(),
             ],
         ]);
     }

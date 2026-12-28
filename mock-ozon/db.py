@@ -15,6 +15,7 @@ PERFORMANCE_CLIENT_ID = "mock-performance@advertising.performance.ozon.ru"
 PERFORMANCE_CLIENT_SECRET = "mock-performance-secret"
 CURRENCY = "RUB"
 SEED = 20261221
+AUTO_SEED = 20261001
 
 CATEGORY_ROWS = [
     (17028922, "Электроника", 91565, "Наушники и колонки"),
@@ -77,7 +78,7 @@ WAREHOUSE_ROWS = [
     ),
 ]
 
-PRODUCT_SEEDS = [
+BASE_PRODUCT_SEEDS = [
     {
         "product_id": 100001,
         "sku": 500001,
@@ -260,6 +261,209 @@ PRODUCT_SEEDS = [
     },
 ]
 
+
+def _build_product_seeds() -> list[dict[str, Any]]:
+    rng = random.Random(SEED)
+    variants = ["Classic", "Plus", "Mini", "Max", "Studio", "Travel", "Eco", "Smart", "Edition"]
+    colors = ["Чёрный", "Белый", "Серый", "Синий", "Зелёный", "Бежевый", "Красный", "Жёлтый", "Фиолетовый"]
+    seeds = [dict(product) for product in BASE_PRODUCT_SEEDS]
+
+    for offset in range(90):
+        index = offset + 1
+        base = BASE_PRODUCT_SEEDS[(index - 1) % len(BASE_PRODUCT_SEEDS)]
+        product_number = 10 + index
+        variant = variants[((index - 1) // len(BASE_PRODUCT_SEEDS)) % len(variants)]
+        price = round(base["price"] * (0.82 + ((index * 17) % 45) / 100), 2)
+        stock = {
+            "fbo": {},
+            "fbs": {201: (rng.randint(0, 35), rng.randint(0, 3))},
+        }
+        if rng.random() < 0.82:
+            stock["fbo"][101] = (rng.randint(0, 24), rng.randint(0, 3))
+        if rng.random() < 0.42:
+            stock["fbo"][102] = (rng.randint(0, 12), rng.randint(0, 2))
+        if not stock["fbo"]:
+            stock["fbo"][101] = (0, 0)
+
+        seeds.append({
+            "product_id": 100000 + product_number,
+            "sku": 500000 + product_number,
+            "offer_id": f"{base['offer_id']}-{product_number:03d}",
+            "name": f"{base['name']} · {variant}",
+            "category_id": base["category_id"],
+            "brand": base["brand"],
+            "price": price,
+            "old_price": round(price * 1.28, 2),
+            "net_price": round(price * 0.48, 2),
+            "photos": 0 if index % 17 == 0 else rng.randint(2, 5),
+            "video": rng.random() < 0.35,
+            "rating": round(rng.uniform(55.0, 94.0), 1),
+            "color": colors[(index - 1) % len(colors)],
+            "description": "" if index % 19 == 0 else f"{base['description']} Вариант: {variant}.",
+            "stock": stock,
+            "in_transit": rng.randint(0, 5),
+        })
+
+    return seeds
+
+
+PRODUCT_SEEDS = _build_product_seeds()
+
+AUTO_CATEGORY_ROWS = [
+    (27028921, "Авто", 92501, "Автоаксессуары"),
+    (27028922, "Авто", 92502, "Масла и жидкости"),
+    (27028923, "Авто", 92503, "Автоэлектроника"),
+    (27028924, "Авто", 92504, "Шины и диски"),
+]
+
+AUTO_PRODUCT_BASES = [
+    {
+        "offer_id": "AUTO-OIL-5W40",
+        "name": "Motor Oil 5W-40",
+        "category_id": 27028922,
+        "brand": "DriveLine",
+        "price": 3890.0,
+        "color": "Янтарный",
+        "description": "Синтетическое моторное масло 5W-40 для бензиновых и дизельных двигателей.",
+        "variants": [("1 L", 0.34), ("4 L", 1.0), ("5 L", 1.18), ("20 L", 4.1)],
+    },
+    {
+        "offer_id": "AUTO-COOLANT-G12",
+        "name": "Antifreeze G12",
+        "category_id": 27028922,
+        "brand": "AutoCool",
+        "price": 1490.0,
+        "color": "Розовый",
+        "description": "Готовый охлаждающий состав G12 для круглогодичной эксплуатации.",
+        "variants": [("1 L", 0.45), ("5 L", 1.0), ("10 L", 1.85), ("20 L", 3.4)],
+    },
+    {
+        "offer_id": "AUTO-BRAKE-PAD",
+        "name": "Brake Pads",
+        "category_id": 27028921,
+        "brand": "StopLine",
+        "price": 2790.0,
+        "color": "Чёрный",
+        "description": "Комплект тормозных колодок с низким уровнем шума и стабильным торможением.",
+        "variants": [("Front", 1.0), ("Rear", 0.9), ("Ceramic", 1.3), ("Sport", 1.45)],
+    },
+    {
+        "offer_id": "AUTO-CAR-MAT",
+        "name": "Car Mats",
+        "category_id": 27028921,
+        "brand": "CleanAuto",
+        "price": 3290.0,
+        "color": "Чёрный",
+        "description": "Комплект автомобильных ковриков с высоким бортом и антискользящим покрытием.",
+        "variants": [("Black", 1.0), ("Grey", 1.0), ("3D", 1.22), ("Rubber", 0.88)],
+    },
+    {
+        "offer_id": "AUTO-PHONE-HOLDER",
+        "name": "Phone Holder",
+        "category_id": 27028921,
+        "brand": "GripDrive",
+        "price": 1290.0,
+        "color": "Чёрный",
+        "description": "Держатель для смартфона в автомобиль с надёжной фиксацией.",
+        "variants": [("Magnetic", 1.0), ("Wireless", 1.45), ("Dashboard", 1.1), ("Vent", 0.9)],
+    },
+    {
+        "offer_id": "AUTO-CARE-KIT",
+        "name": "Car Care Kit",
+        "category_id": 27028921,
+        "brand": "AutoClean",
+        "price": 2190.0,
+        "color": "Синий",
+        "description": "Набор для ухода за кузовом и салоном автомобиля.",
+        "variants": [("Basic", 1.0), ("Premium", 1.4), ("Winter", 1.15), ("Interior", 0.95)],
+    },
+    {
+        "offer_id": "AUTO-DASH-CAM",
+        "name": "Dash Cam",
+        "category_id": 27028923,
+        "brand": "RoadVision",
+        "price": 6490.0,
+        "color": "Чёрный",
+        "description": "Видеорегистратор с ночной съёмкой и креплением на лобовое стекло.",
+        "variants": [("Mini", 0.85), ("Pro", 1.0), ("4K", 1.35), ("Wi-Fi", 1.18)],
+    },
+    {
+        "offer_id": "AUTO-LED-HEADLIGHT",
+        "name": "LED Headlights",
+        "category_id": 27028923,
+        "brand": "BrightRoad",
+        "price": 3490.0,
+        "color": "Белый",
+        "description": "Светодиодные лампы головного света с холодным белым оттенком.",
+        "variants": [("H1", 1.0), ("H4", 1.08), ("H7", 1.0), ("H11", 1.05)],
+    },
+    {
+        "offer_id": "AUTO-TIRE-INFLATOR",
+        "name": "Tire Inflator",
+        "category_id": 27028923,
+        "brand": "AirDrive",
+        "price": 4590.0,
+        "color": "Серый",
+        "description": "Портативный компрессор для подкачки шин с цифровым манометром.",
+        "variants": [("Portable", 0.9), ("Digital", 1.0), ("Pro", 1.3), ("Compact", 0.82)],
+    },
+    {
+        "offer_id": "AUTO-WINTER-TIRE",
+        "name": "Winter Tire",
+        "category_id": 27028924,
+        "brand": "NordTire",
+        "price": 7990.0,
+        "color": "Чёрный",
+        "description": "Зимняя шина с направленным рисунком протектора для уверенного сцепления.",
+        "variants": [("205/55 R16", 0.82), ("215/60 R16", 0.95), ("225/45 R17", 1.1), ("235/55 R18", 1.35)],
+    },
+]
+
+
+def _build_auto_product_seeds() -> list[dict[str, Any]]:
+    rng = random.Random(AUTO_SEED)
+    seeds: list[dict[str, Any]] = []
+    colors = ["Чёрный", "Белый", "Серый", "Синий", "Зелёный", "Бежевый", "Красный", "Жёлтый"]
+
+    for base in AUTO_PRODUCT_BASES:
+        for variant_index, (variant, factor) in enumerate(base["variants"], start=1):
+            product_number = len(seeds) + 1
+            price = round(base["price"] * factor, 2)
+            stock = {
+                "fbo": {},
+                "fbs": {201: (rng.randint(0, 30), rng.randint(0, 3))},
+            }
+            if rng.random() < 0.78:
+                stock["fbo"][101] = (rng.randint(0, 18), rng.randint(0, 2))
+            if rng.random() < 0.35:
+                stock["fbo"][102] = (rng.randint(0, 8), rng.randint(0, 1))
+            if not stock["fbo"]:
+                stock["fbo"][101] = (0, 0)
+
+            seeds.append({
+                "product_id": 200000 + product_number,
+                "sku": 600000 + product_number,
+                "offer_id": f"{base['offer_id']}-{variant_index}",
+                "name": f"{base['name']} · {variant}",
+                "category_id": base["category_id"],
+                "brand": base["brand"],
+                "price": price,
+                "old_price": round(price * 1.24, 2),
+                "net_price": round(price * 0.52, 2),
+                "photos": rng.randint(2, 5),
+                "video": rng.random() < 0.4,
+                "rating": round(rng.uniform(58.0, 95.0), 1),
+                "color": base["color"] if variant_index == 1 else colors[product_number % len(colors)],
+                "description": f"{base['description']} Вариант: {variant}.",
+                "stock": stock,
+                "in_transit": rng.randint(0, 4),
+            })
+
+    return seeds
+
+
+AUTO_PRODUCT_SEEDS = _build_auto_product_seeds()
+
 CUSTOMER_NAMES = [
     "Анна Петрова",
     "Иван Смирнов",
@@ -295,6 +499,84 @@ FINANCE_TYPE_ROWS = [
     (8, "Корректировка", "Корректировка начислений"),
     (9, "Эквайринг", "Комиссия за эквайринг"),
     (10, "Прочие услуги", "Прочие услуги Ozon"),
+]
+
+AUTO_REVIEW_TEXTS = [
+    "Масло подошло, двигатель работает мягче.",
+    "Доставка быстрая, упаковка целая.",
+    "Установил сам, всё встало без доработок.",
+    "Товар соответствует описанию, брал на подарок.",
+    "Качество среднее, но за свои деньги нормально.",
+    "Не подошло по размеру, оформил возврат.",
+    "Крепления надёжные, держится хорошо.",
+    "Пользуюсь месяц, замечаний нет.",
+    "Пришло быстрее срока, спасибо продавцу.",
+    "Есть мелкие царапины на упаковке, товар целый.",
+]
+
+STORE_PROFILES = [
+    {
+        "key": "nordic",
+        "name": "Nordic Home Mock",
+        "company_name": "Nordic Home Mock LLC",
+        "client_id": CLIENT_ID,
+        "api_key": API_KEY,
+        "performance_client_id": PERFORMANCE_CLIENT_ID,
+        "performance_client_secret": PERFORMANCE_CLIENT_SECRET,
+        "inn": "123456789012",
+        "ogrn": "1234567890123",
+        "seed": SEED,
+        "products": PRODUCT_SEEDS,
+        "categories": CATEGORY_ROWS,
+        "review_texts": REVIEW_TEXTS,
+        "orders_start": datetime(2026, 7, 1, tzinfo=timezone.utc),
+        "orders_min": 50,
+        "orders_max": 50,
+        "returns_count": 120,
+        "reviews_count": 400,
+        "reviews_strategy": "random",
+        "product_age_days": 365,
+        "review_window_days": 120,
+        "campaign_prefix": "Nordic Home",
+        "campaign_ids": ["900001", "900002", "900003", "900004"],
+        "campaign_from_offsets": [365, 300, 120, 90],
+        "campaign_history_days": 365,
+        "review_id_base": 1000,
+        "return_id_base": 910000,
+        "campaign_object_sku_count": 12,
+        "campaign_object_banner_count": 8,
+    },
+    {
+        "key": "auto",
+        "name": "AutoDrive Mock",
+        "company_name": "AutoDrive Mock LLC",
+        "client_id": "1000002",
+        "api_key": "mock-ozon-auto-api-key",
+        "performance_client_id": "mock-performance-auto@advertising.performance.ozon.ru",
+        "performance_client_secret": "mock-performance-auto-secret",
+        "inn": "234567890123",
+        "ogrn": "2345678901234",
+        "seed": AUTO_SEED,
+        "products": AUTO_PRODUCT_SEEDS,
+        "categories": AUTO_CATEGORY_ROWS,
+        "review_texts": AUTO_REVIEW_TEXTS,
+        "orders_start": datetime(2026, 10, 1, tzinfo=timezone.utc),
+        "orders_min": 1,
+        "orders_max": 10,
+        "returns_count": 15,
+        "reviews_count": 120,
+        "reviews_strategy": "round_robin",
+        "product_age_days": None,
+        "review_window_days": None,
+        "campaign_prefix": "AutoDrive",
+        "campaign_ids": ["920001", "920002", "920003", "920004"],
+        "campaign_from_offsets": [None, None, None, None],
+        "campaign_history_days": None,
+        "review_id_base": 2000,
+        "return_id_base": 920000,
+        "campaign_object_sku_count": 12,
+        "campaign_object_banner_count": 8,
+    },
 ]
 
 
@@ -727,11 +1009,12 @@ def _make_posting(
     suffix: int,
     status: str,
     order_time: datetime,
+    client_id: str = CLIENT_ID,
 ) -> dict[str, Any]:
-    order_number = f"{CLIENT_ID}-{order_index:06d}"
+    order_number = f"{client_id}-{order_index:06d}"
     posting_number = f"{order_number}-{suffix}"
     order_id = 700000 + order_index
-    in_process_at = order_time + timedelta(minutes=rng.randint(1, 90))
+    in_process_at = min(order_time + timedelta(minutes=rng.randint(1, 90)), seed_now)
     shipment_date = in_process_at + timedelta(days=1, hours=rng.randint(0, 8))
     delivery_date = in_process_at + timedelta(days=rng.randint(2, 7))
     warehouse = 201 if scheme == "fbs" else rng.choice([101, 102])
@@ -849,26 +1132,44 @@ def _make_posting(
     }
 
 
-def _seed(conn: sqlite3.Connection) -> None:
-    rng = random.Random(SEED)
+def _seed(conn: sqlite3.Connection, profile: dict[str, Any] | None = None) -> None:
+    profile = profile or STORE_PROFILES[0]
+    rng = random.Random(profile["seed"])
     now = utcnow()
+    products = profile["products"]
+    client_id = profile["client_id"]
+    orders_start = profile["orders_start"]
+    product_age_days = profile["product_age_days"]
+    if product_age_days is None:
+        product_age_days = max(0, (now.date() - orders_start.date()).days)
+    review_window_days = profile["review_window_days"]
+    if review_window_days is None:
+        review_window_days = min(120, max(0, (now.date() - orders_start.date()).days))
+    campaign_history_days = profile["campaign_history_days"]
+    if campaign_history_days is None:
+        campaign_history_days = min(365, max(0, (now.date() - orders_start.date()).days))
+    campaign_from_offsets = [
+        campaign_history_days if offset is None else offset
+        for offset in profile["campaign_from_offsets"]
+    ]
+
     _insert_json(
         conn,
         "store",
         {
             "id": 1,
-            "name": "Nordic Home Mock",
-            "company_name": "Nordic Home Mock LLC",
-            "client_id": CLIENT_ID,
-            "api_key": API_KEY,
-            "performance_client_id": PERFORMANCE_CLIENT_ID,
-            "performance_client_secret": PERFORMANCE_CLIENT_SECRET,
+            "name": profile["name"],
+            "company_name": profile["company_name"],
+            "client_id": client_id,
+            "api_key": profile["api_key"],
+            "performance_client_id": profile["performance_client_id"],
+            "performance_client_secret": profile["performance_client_secret"],
             "currency": CURRENCY,
             "tax_system": "USN",
             "subscription_type": "PREMIUM_PRO",
             "subscription_premium": 1,
-            "inn": "123456789012",
-            "ogrn": "1234567890123",
+            "inn": profile["inn"],
+            "ogrn": profile["ogrn"],
             "seeded_at": iso(now),
             "updated_at": iso(now),
         },
@@ -876,7 +1177,7 @@ def _seed(conn: sqlite3.Connection) -> None:
     )
 
     category_types = {}
-    for category_id, name, type_id, type_name in CATEGORY_ROWS:
+    for category_id, name, type_id, type_name in profile["categories"]:
         category_types[category_id] = type_id
         conn.execute(
             "INSERT INTO categories (category_id, name, type_id, type_name) VALUES (?, ?, ?, ?)",
@@ -892,13 +1193,13 @@ def _seed(conn: sqlite3.Connection) -> None:
                 (category_id, type_id, attribute_id, attribute_name, int(is_required), dictionary_id),
             )
 
-    for product in PRODUCT_SEEDS:
+    for product in products:
         images = [
             f"https://mock-ozon.local/images/{product['sku']}-{index}.jpg"
             for index in range(1, product["photos"] + 1)
         ]
         attributes = _attributes_json(product)
-        created_at = now - timedelta(days=365)
+        created_at = now - timedelta(days=product_age_days)
         _insert_json(
             conn,
             "products",
@@ -932,7 +1233,7 @@ def _seed(conn: sqlite3.Connection) -> None:
 
     # Insert the stock rows separately so we can derive analytics values.
     conn.execute("DELETE FROM stocks")
-    for product in PRODUCT_SEEDS:
+    for product in products:
         for scheme, warehouses in product["stock"].items():
             for warehouse_id, (present, reserved) in warehouses.items():
                 available = max(0, present - reserved)
@@ -974,61 +1275,96 @@ def _seed(conn: sqlite3.Connection) -> None:
     # Orders / postings.
     postings: list[tuple[str, str, str, str, str, str, str, str, str]] = []
     delivered_postings: list[dict[str, Any]] = []
-    for order_index in range(1, 281):
-        days_ago = rng.randint(0, 365)
-        order_time = now - timedelta(days=days_ago, hours=rng.randint(0, 20), minutes=rng.randint(0, 59))
-        scheme = "fbs" if rng.random() < 0.68 else "fbo"
-        status = _status_for_age(rng, days_ago)
-        item_count = 1 if rng.random() < 0.68 else (2 if rng.random() < 0.85 else 3)
-        products_for_order = rng.sample(PRODUCT_SEEDS, item_count)
-        items = [{"product": product, "quantity": rng.choice([1, 1, 1, 2])} for product in products_for_order]
-        groups = [items]
-        if order_index % 37 == 0 and len(items) > 1:
-            groups = [[items[0]], items[1:]]
-        for group_index, group in enumerate(groups, start=1):
-            payload = _make_posting(rng, now, order_index, group, scheme, group_index, status, order_time)
-            conn.execute(
-                """
-                INSERT INTO postings
-                    (posting_number, order_number, order_id, scheme, status, created_at, in_process_at,
-                     shipment_date, delivery_date, updated_at, payload_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    payload["posting_number"],
-                    payload["order_number"],
-                    payload["order_id"],
+    order_index = 0
+    simulation_start = orders_start
+    if simulation_start > now:
+        simulation_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    day_cursor = simulation_start
+
+    while day_cursor.date() <= now.date():
+        day_end = min(day_cursor + timedelta(days=1), now)
+        day_seconds = max(1, int((day_end - day_cursor).total_seconds()))
+        order_seconds = max(1, day_seconds - 6000) if day_seconds > 7200 else max(1, day_seconds // 2)
+        days_ago = (now.date() - day_cursor.date()).days
+
+        for _day_order in range(rng.randint(profile["orders_min"], profile["orders_max"])):
+            order_index += 1
+            order_time = day_cursor + timedelta(seconds=rng.randrange(order_seconds))
+            scheme = "fbs" if rng.random() < 0.68 else "fbo"
+            status = _status_for_age(rng, days_ago)
+            item_count = 1 if rng.random() < 0.68 else (2 if rng.random() < 0.85 else 3)
+            products_for_order = rng.sample(products, item_count)
+            items = [{"product": product, "quantity": rng.choice([1, 1, 1, 2])} for product in products_for_order]
+            groups = [items]
+            if order_index % 37 == 0 and len(items) > 1:
+                groups = [[items[0]], items[1:]]
+            for group_index, group in enumerate(groups, start=1):
+                payload = _make_posting(
+                    rng,
+                    now,
+                    order_index,
+                    group,
                     scheme,
+                    group_index,
                     status,
-                    payload.get("created_at") or payload["in_process_at"],
-                    payload["in_process_at"],
-                    payload.get("shipment_date"),
-                    payload.get("delivery_date"),
-                    payload["in_process_at"],
-                    json.dumps(payload, ensure_ascii=False),
-                ),
-            )
-            if status == "delivered":
-                delivered_postings.append(payload)
+                    order_time,
+                    client_id,
+                )
+                conn.execute(
+                    """
+                    INSERT INTO postings
+                        (posting_number, order_number, order_id, scheme, status, created_at, in_process_at,
+                         shipment_date, delivery_date, updated_at, payload_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        payload["posting_number"],
+                        payload["order_number"],
+                        payload["order_id"],
+                        scheme,
+                        status,
+                        payload.get("created_at") or payload["in_process_at"],
+                        payload["in_process_at"],
+                        payload.get("shipment_date"),
+                        payload.get("delivery_date"),
+                        payload["in_process_at"],
+                        json.dumps(payload, ensure_ascii=False),
+                    ),
+                )
+                if status == "delivered":
+                    delivered_postings.append(payload)
+
+        day_cursor += timedelta(days=1)
 
     # Returns.
-    return_postings = rng.sample(delivered_postings, min(3, len(delivered_postings)))
+    return_candidates = [
+        posting
+        for posting in delivered_postings
+        if posting["in_process_at"][:10] <= (now - timedelta(days=40)).date().isoformat()
+    ]
+    return_postings = rng.sample(
+        return_candidates,
+        min(profile["returns_count"], len(return_candidates)),
+    )
     return_payloads: list[dict[str, Any]] = []
     for index, posting in enumerate(return_postings, start=1):
         product = next(
-            (p for p in PRODUCT_SEEDS if p["sku"] == posting["products"][0]["sku"]),
-            PRODUCT_SEEDS[0],
+            (p for p in products if p["sku"] == posting["products"][0]["sku"]),
+            products[0],
         )
-        return_time = datetime.fromisoformat(posting["in_process_at"].replace("Z", "+00:00")) + timedelta(days=5 + index)
+        return_time = datetime.fromisoformat(posting["in_process_at"].replace("Z", "+00:00")) + timedelta(
+            days=rng.randint(3, 30),
+            hours=rng.randint(0, 12),
+        )
         return_payload = {
-            "id": 910000 + index,
-            "company_id": int(CLIENT_ID),
+            "id": profile["return_id_base"] + index,
+            "company_id": int(client_id),
             "order_id": posting["order_id"],
             "order_number": posting["order_number"],
             "posting_number": posting["posting_number"],
             "schema": posting["delivery_schema"],
-            "type": ["FullReturn", "ClientReturn", "PartialReturn"][index - 1],
-            "return_reason_name": ["Не подошёл размер", "Покупатель передумал", "Повреждена упаковка"][index - 1],
+            "type": ["FullReturn", "ClientReturn", "PartialReturn"][(index - 1) % 3],
+            "return_reason_name": ["Не подошёл размер", "Покупатель передумал", "Повреждена упаковка"][(index - 1) % 3],
             "product": {
                 "sku": product["sku"],
                 "offer_id": product["offer_id"],
@@ -1043,7 +1379,7 @@ def _seed(conn: sqlite3.Connection) -> None:
                 "return_date": iso(return_time),
                 "technical_return_moment": iso(return_time + timedelta(days=1)),
                 "final_moment": iso(return_time + timedelta(days=3)),
-                "barcode": f"RET{910000 + index}",
+                "barcode": f"RET{profile['return_id_base'] + index}",
             },
             "visual": {
                 "status": {"id": 3, "display_name": "В пункте выдачи", "sys_name": "ArrivedAtReturnPlace"},
@@ -1095,7 +1431,7 @@ def _seed(conn: sqlite3.Connection) -> None:
     # Finance accruals.
     accrual_id = 100000
     monthly_net: dict[str, float] = {}
-    product_by_sku = {p["sku"]: p for p in PRODUCT_SEEDS}
+    product_by_sku = {p["sku"]: p for p in products}
     for posting_row in conn.execute("SELECT payload_json FROM postings").fetchall():
         posting = json.loads(posting_row["payload_json"])
         if posting["status"] == "cancelled":
@@ -1103,7 +1439,7 @@ def _seed(conn: sqlite3.Connection) -> None:
         accrual_day = posting["in_process_at"][:10]
         for item in posting["financial_data"]["products"]:
             sku = item["product_id"]
-            product = product_by_sku.get(sku, PRODUCT_SEEDS[0])
+            product = product_by_sku.get(sku, products[0])
             quantity = int(item["quantity"])
             amount = round(float(item["price"]) * quantity, 2)
             logistics = -round((80.0 if posting["delivery_schema"] == "FBS" else 95.0) * quantity, 2)
@@ -1224,15 +1560,18 @@ def _seed(conn: sqlite3.Connection) -> None:
             )
 
     # Reviews.
-    review_texts = list(REVIEW_TEXTS)
+    review_texts = list(profile["review_texts"])
     review_ids = []
-    for index in range(1, 26):
-        product = rng.choice(PRODUCT_SEEDS)
-        published = now - timedelta(days=rng.randint(0, 120), hours=rng.randint(0, 23))
+    for index in range(1, profile["reviews_count"] + 1):
+        if profile["reviews_strategy"] == "round_robin":
+            product = products[(index - 1) % len(products)]
+        else:
+            product = rng.choice(products)
+        published = now - timedelta(days=rng.randint(0, review_window_days), hours=rng.randint(0, 23))
         rating = rng.choice([5, 5, 5, 4, 4, 3, 2, 1])
         text = rng.choice(review_texts)
         status = rng.choice(["NEW", "VIEWED", "PROCESSED"])
-        review_id = f"RV-{1000 + index}"
+        review_id = f"RV-{profile['review_id_base'] + index}"
         review_ids.append(review_id)
         payload = {
             "id": review_id,
@@ -1255,7 +1594,7 @@ def _seed(conn: sqlite3.Connection) -> None:
             (review_id, product["sku"], rating, payload["published_at"], status, json.dumps(payload, ensure_ascii=False)),
         )
         if rng.random() < 0.36:
-            comment_id = f"RC-{1000 + index}"
+            comment_id = f"RC-{profile['review_id_base'] + index}"
             comment_at = published + timedelta(days=1, hours=2)
             comment_payload = {
                 "id": comment_id,
@@ -1281,13 +1620,13 @@ def _seed(conn: sqlite3.Connection) -> None:
     # Campaigns and daily statistics.
     campaign_defs = [
         {
-            "id": "900001",
-            "title": "Nordic Home · Поиск и рекомендации",
+            "id": profile["campaign_ids"][0],
+            "title": f"{profile['campaign_prefix']} · Поиск и рекомендации",
             "paymentType": "CPC",
             "state": "CAMPAIGN_STATE_RUNNING",
             "advObjectType": "SKU",
             "payment_type": "CPC",
-            "fromDate": iso(now - timedelta(days=365)),
+            "fromDate": iso(now - timedelta(days=campaign_from_offsets[0])),
             "toDate": iso(now + timedelta(days=90)),
             "budget": "5000000000",
             "dailyBudget": "300000000",
@@ -1297,13 +1636,13 @@ def _seed(conn: sqlite3.Connection) -> None:
             "base": {"impressions": 4200, "clicks": 110, "spend": 2500.0, "orders": 8, "revenue": 10500.0},
         },
         {
-            "id": "900002",
-            "title": "Nordic Home · Оплата за заказ",
+            "id": profile["campaign_ids"][1],
+            "title": f"{profile['campaign_prefix']} · Оплата за заказ",
             "paymentType": "CPO",
             "state": "CAMPAIGN_STATE_RUNNING",
             "advObjectType": "SEARCH_PROMO",
             "payment_type": "CPO",
-            "fromDate": iso(now - timedelta(days=300)),
+            "fromDate": iso(now - timedelta(days=campaign_from_offsets[1])),
             "toDate": iso(now + timedelta(days=90)),
             "budget": "3000000000",
             "dailyBudget": "200000000",
@@ -1313,13 +1652,13 @@ def _seed(conn: sqlite3.Connection) -> None:
             "base": {"impressions": 1800, "clicks": 45, "spend": 900.0, "orders": 4, "revenue": 5200.0},
         },
         {
-            "id": "900003",
-            "title": "Nordic Home · Баннер",
+            "id": profile["campaign_ids"][2],
+            "title": f"{profile['campaign_prefix']} · Баннер",
             "paymentType": "CPM",
             "state": "CAMPAIGN_STATE_INACTIVE",
             "advObjectType": "BANNER",
             "payment_type": "CPM",
-            "fromDate": iso(now - timedelta(days=120)),
+            "fromDate": iso(now - timedelta(days=campaign_from_offsets[2])),
             "toDate": iso(now + timedelta(days=30)),
             "budget": "1000000000",
             "dailyBudget": "100000000",
@@ -1329,13 +1668,13 @@ def _seed(conn: sqlite3.Connection) -> None:
             "base": {"impressions": 9000, "clicks": 80, "spend": 700.0, "orders": 2, "revenue": 2500.0},
         },
         {
-            "id": "900004",
-            "title": "Nordic Home · Видеобаннер",
+            "id": profile["campaign_ids"][3],
+            "title": f"{profile['campaign_prefix']} · Видеобаннер",
             "paymentType": "CPM",
             "state": "CAMPAIGN_STATE_STOPPED",
             "advObjectType": "VIDEO_BANNER",
             "payment_type": "CPM",
-            "fromDate": iso(now - timedelta(days=90)),
+            "fromDate": iso(now - timedelta(days=campaign_from_offsets[3])),
             "toDate": iso(now + timedelta(days=30)),
             "budget": "800000000",
             "dailyBudget": "80000000",
@@ -1382,7 +1721,7 @@ def _seed(conn: sqlite3.Connection) -> None:
                 json.dumps(payload, ensure_ascii=False),
             ),
         )
-        for day_offset in range(365, -1, -1):
+        for day_offset in range(campaign_history_days, -1, -1):
             stat_day = now - timedelta(days=day_offset)
             factor = 0.5 + (0.5 * rng.random())
             base = definition["base"]
@@ -1402,7 +1741,12 @@ def _seed(conn: sqlite3.Connection) -> None:
                 """,
                 (definition["id"], day(stat_day), impressions, clicks, spend, orders, revenue),
             )
-        for product in (PRODUCT_SEEDS[:3] if definition["advObjectType"] == "SKU" else PRODUCT_SEEDS[:2]):
+        product_limit = (
+            profile["campaign_object_sku_count"]
+            if definition["advObjectType"] == "SKU"
+            else profile["campaign_object_banner_count"]
+        )
+        for product in products[:product_limit]:
             object_id = str(product["sku"]) if definition["advObjectType"] == "SKU" else f"banner-{product['product_id']}"
             conn.execute(
                 """
@@ -1423,10 +1767,14 @@ def _seed(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-def ensure_database(path: str | Path = DEFAULT_DB_PATH) -> None:
-    path = Path(path)
+def store_db_paths(path: str | Path = DEFAULT_DB_PATH) -> list[Path]:
+    base = Path(path)
+    return [base, base.with_name(f"{base.stem}-auto{base.suffix}")]
+
+
+def _ensure_profile_database(path: Path, profile: dict[str, Any]) -> None:
     if not path.exists() or path.stat().st_size == 0:
-        seed_database(path)
+        seed_database(path, force=True, profile=profile)
         return
     conn = connect(path)
     needs_seed = False
@@ -1439,10 +1787,20 @@ def ensure_database(path: str | Path = DEFAULT_DB_PATH) -> None:
     finally:
         conn.close()
     if needs_seed:
-        seed_database(path, force=True)
+        seed_database(path, force=True, profile=profile)
 
 
-def seed_database(path: str | Path = DEFAULT_DB_PATH, force: bool = True) -> None:
+def ensure_database(path: str | Path = DEFAULT_DB_PATH) -> None:
+    for store_path, profile in zip(store_db_paths(path), STORE_PROFILES, strict=True):
+        _ensure_profile_database(store_path, profile)
+
+
+def seed_database(
+    path: str | Path = DEFAULT_DB_PATH,
+    force: bool = True,
+    profile: dict[str, Any] | None = None,
+) -> None:
+    profile = profile or STORE_PROFILES[0]
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if force and path.exists():
@@ -1450,13 +1808,21 @@ def seed_database(path: str | Path = DEFAULT_DB_PATH, force: bool = True) -> Non
     conn = connect(path)
     try:
         _init_schema(conn)
-        _seed(conn)
+        _seed(conn, profile)
     finally:
         conn.close()
 
 
+def seed_all_databases(
+    path: str | Path = DEFAULT_DB_PATH,
+    force: bool = True,
+) -> None:
+    for store_path, profile in zip(store_db_paths(path), STORE_PROFILES, strict=True):
+        seed_database(store_path, force=force, profile=profile)
+
+
 def reset_database(path: str | Path = DEFAULT_DB_PATH) -> None:
-    seed_database(path, force=True)
+    seed_all_databases(path, force=True)
 
 
 def get_store(conn: sqlite3.Connection) -> sqlite3.Row | None:

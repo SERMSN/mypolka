@@ -158,6 +158,57 @@ def store_row(conn: sqlite3.Connection) -> sqlite3.Row:
     return row
 
 
+def _candidate_db_paths(db_path: Path) -> list[Path]:
+    return [path for path in db.store_db_paths(db_path) if path.exists()]
+
+
+def _select_seller_db_path(db_path: Path, headers: Any) -> Path:
+    client_id = str(headers.get("Client-Id") or "")
+    api_key = str(headers.get("Api-Key") or "")
+
+    for candidate in _candidate_db_paths(db_path):
+        conn = db.connect(candidate)
+        try:
+            store = db.get_store(conn)
+            if (
+                store is not None
+                and str(store["client_id"]) == client_id
+                and str(store["api_key"]) == api_key
+            ):
+                return candidate
+        finally:
+            conn.close()
+
+    return db_path
+
+
+def _select_performance_db_by_client(db_path: Path, body: dict[str, Any]) -> Path:
+    client_id = str(body.get("client_id") or "")
+
+    for candidate in _candidate_db_paths(db_path):
+        conn = db.connect(candidate)
+        try:
+            store = db.get_store(conn)
+            if store is not None and str(store["performance_client_id"]) == client_id:
+                return candidate
+        finally:
+            conn.close()
+
+    return db_path
+
+
+def _select_performance_db_by_token(db_path: Path, headers: Any) -> Path:
+    for candidate in _candidate_db_paths(db_path):
+        conn = db.connect(candidate)
+        try:
+            if performance_authenticated(conn, headers):
+                return candidate
+        finally:
+            conn.close()
+
+    return db_path
+
+
 def seller_authenticated(conn: sqlite3.Connection, headers: Any) -> bool:
     store = store_row(conn)
     return headers.get("Client-Id") == store["client_id"] and headers.get("Api-Key") == store["api_key"]
@@ -1418,7 +1469,10 @@ def _group_stat_rows(rows: list[sqlite3.Row], group_by: str) -> list[dict[str, A
         bucket["orders"] += int(row["orders"])
         bucket["revenue"] += float(row["revenue"])
     if not buckets:
-        buckets["Итого"] = {"date": "Итого", "impressions": 0, "clicks": 0, "spend": 0.0, "orders": 0, "revenue": 0.0}
+        if group_by == "NO_GROUP_BY":
+            buckets["Итого"] = {"date": "Итого", "impressions": 0, "clicks": 0, "spend": 0.0, "orders": 0, "revenue": 0.0}
+        else:
+            return []
     return [buckets[key] for key in sorted(buckets)]
 
 
@@ -2163,17 +2217,41 @@ def _dispatch_performance(
     return not_found("NOT_FOUND")
 
 
-def _health(conn: sqlite3.Connection) -> tuple[int, str, bytes, dict[str, str]]:
+def _health(db_path: Path) -> tuple[int, str, bytes, dict[str, str]]:
+    stores = []
+    totals = {"products": 0, "postings": 0, "returns": 0, "reviews": 0, "campaigns": 0}
+
+    for candidate in _candidate_db_paths(db_path):
+        conn = db.connect(candidate)
+        try:
+            store = db.get_store(conn)
+            if store is None:
+                continue
+            counts = {
+                "products": conn.execute("SELECT COUNT(*) FROM products").fetchone()[0],
+                "postings": conn.execute("SELECT COUNT(*) FROM postings").fetchone()[0],
+                "returns": conn.execute("SELECT COUNT(*) FROM returns").fetchone()[0],
+                "reviews": conn.execute("SELECT COUNT(*) FROM reviews").fetchone()[0],
+                "campaigns": conn.execute("SELECT COUNT(*) FROM campaigns").fetchone()[0],
+            }
+            for key, value in counts.items():
+                totals[key] += value
+            stores.append({
+                "name": store["name"],
+                "client_id": store["client_id"],
+                "database": candidate.name,
+                **counts,
+            })
+        finally:
+            conn.close()
+
     return json_response(
         {
             "status": "ok",
             "service": "mock-ozon",
-            "store": "Nordic Home Mock",
-            "products": conn.execute("SELECT COUNT(*) FROM products").fetchone()[0],
-            "postings": conn.execute("SELECT COUNT(*) FROM postings").fetchone()[0],
-            "returns": conn.execute("SELECT COUNT(*) FROM returns").fetchone()[0],
-            "reviews": conn.execute("SELECT COUNT(*) FROM reviews").fetchone()[0],
-            "campaigns": conn.execute("SELECT COUNT(*) FROM campaigns").fetchone()[0],
+            "store": stores[0]["name"] if len(stores) == 1 else ("multiple" if stores else None),
+            "stores": stores,
+            **totals,
         }
     )
 
@@ -2216,23 +2294,24 @@ def dispatch(
             }
         )
     if parsed_path == "/__mock/health":
-        conn = db.connect(db_path)
-        try:
-            return _health(conn)
-        finally:
-            conn.close()
+        return _health(db_path)
     if parsed_path == "/__mock/reset":
         if method != "POST":
             return not_found("NOT_FOUND")
         db.reset_database(db_path)
         return json_response({"status": "reset"})
     if parsed_path.startswith("/api/client/"):
-        conn = db.connect(db_path)
+        target_db = (
+            _select_performance_db_by_client(db_path, body)
+            if parsed_path == "/api/client/token"
+            else _select_performance_db_by_token(db_path, headers)
+        )
+        conn = db.connect(target_db)
         try:
             return _dispatch_performance(conn, method, parsed_path, query, body, headers)
         finally:
             conn.close()
-    conn = db.connect(db_path)
+    conn = db.connect(_select_seller_db_path(db_path, headers))
     try:
         return _dispatch_seller(conn, method, parsed_path, query, body, headers)
     finally:

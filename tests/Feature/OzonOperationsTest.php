@@ -365,7 +365,11 @@ test('the sidebar links to sync operations for the active Ozon store', function 
         ->get(route('dashboard'))
         ->assertOk()
         ->assertSee(__('mypolka.nav.sync'))
-        ->assertSee(route('stores.operations', $store, false), false);
+        ->assertSee(route('stores.operations', $store, false), false)
+        ->assertSeeInOrder([
+            __('mypolka.sidebar.tools'),
+            __('mypolka.nav.sync'),
+        ]);
 });
 
 test('the operations runs API supports filters, sorting and pagination', function () {

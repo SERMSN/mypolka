@@ -59,7 +59,7 @@
             </div>
 
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-                <x-main.dashboard.seller.goal />
+                <x-main.dashboard.seller.goal :store="$seller" />
                 <x-main.dashboard.seller.abc />
                 <x-main.dashboard.seller.change-feed />
             </div>

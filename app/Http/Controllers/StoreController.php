@@ -80,6 +80,7 @@ class StoreController extends Controller
                 'client_id' => $this->requiresClientId($marketplace) ? ($data['client_id'] ?? null) : null,
                 'performance_client_id' => $isOzon ? ($data['performance_client_id'] ?? null) : null,
                 'performance_client_secret' => $isOzon ? ($data['performance_client_secret'] ?? null) : null,
+                'monthly_goal' => $data['monthly_goal'] ?? null,
             ]);
         });
 
@@ -147,6 +148,11 @@ class StoreController extends Controller
             $newPerformanceSecret = $data['performance_client_secret'];
         }
 
+        $newMonthlyGoal = $store->monthly_goal;
+        if (array_key_exists('monthly_goal', $data)) {
+            $newMonthlyGoal = $data['monthly_goal'];
+        }
+
         $newDataSource = $oldDataSource === 'demo' ? 'demo' : $this->dataSourceFor($marketplace);
         $credentialsChanged = $newApiKey !== $oldApiKey || $newClientId !== $oldClientId;
         $performanceCredentialsChanged = $newPerformanceClientId !== $oldPerformanceClientId
@@ -160,6 +166,7 @@ class StoreController extends Controller
             $newClientId,
             $newPerformanceClientId,
             $newPerformanceSecret,
+            $newMonthlyGoal,
             $newDataSource,
             $credentialsChanged,
             $performanceCredentialsChanged,
@@ -171,6 +178,7 @@ class StoreController extends Controller
             $store->client_id = $newClientId;
             $store->performance_client_id = $newPerformanceClientId;
             $store->performance_client_secret = $newPerformanceSecret;
+            $store->monthly_goal = $newMonthlyGoal;
 
             if ($newDataSource !== 'ozon' || $credentialsChanged) {
                 $store->connection_status = 'unchecked';

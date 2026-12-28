@@ -37,4 +37,11 @@
             </span>
         </div>
     </div>
+
+    <div x-show="!loading" x-cloak class="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
+        <a href="{{ $store->isAggregate() ? route('stores.index') : route('stores.edit', $store) }}#monthly_goal"
+            class="text-xs font-medium text-brand-600 transition-colors hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300">
+            {{ __('mypolka.dashboard.overview.goal.configure') }}
+        </a>
+    </div>
 </div>

@@ -59,6 +59,10 @@
                         <input id="cost-import-file" type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                             class="sr-only" x-on:change="$el.form.submit()">
                     </form>
+                    <x-ui.button as="a" href="{{ route('products.costs.history') }}" variant="outline" size="sm">
+                        <x-svg.time class="size-4" />
+                        {{ __('mypolka.costs.actions.history') }}
+                    </x-ui.button>
                 </div>
             @endif
 
@@ -100,19 +104,21 @@
                                 <table class="min-w-full divide-y divide-gray-200 text-left text-xs dark:divide-gray-800">
                                     <thead class="bg-gray-50 dark:bg-white/[0.03]">
                                         <tr>
-                                            <th scope="col" class="px-4 py-2.5 font-medium text-gray-500 dark:text-gray-400">{{ __('mypolka.costs.import.row') }}</th>
-                                            <th scope="col" class="px-4 py-2.5 font-medium text-gray-500 dark:text-gray-400">{{ __('mypolka.fields.sku') }}</th>
-                                            <th scope="col" class="px-4 py-2.5 font-medium text-gray-500 dark:text-gray-400">{{ __('mypolka.cabinet.columns.product') }}</th>
-                                            <th scope="col" class="px-4 py-2.5 text-end font-medium text-gray-500 dark:text-gray-400">{{ __('mypolka.costs.template.new_cost') }}</th>
+                                        <th scope="col" class="px-4 py-2.5 font-medium text-gray-500 dark:text-gray-400">{{ __('mypolka.costs.import.row') }}</th>
+                                        <th scope="col" class="px-4 py-2.5 font-medium text-gray-500 dark:text-gray-400">{{ __('mypolka.fields.sku') }}</th>
+                                        <th scope="col" class="px-4 py-2.5 font-medium text-gray-500 dark:text-gray-400">{{ __('mypolka.cabinet.columns.product') }}</th>
+                                        <th scope="col" class="px-4 py-2.5 font-medium text-gray-500 dark:text-gray-400">{{ __('mypolka.costs.template.effective_from') }}</th>
+                                        <th scope="col" class="px-4 py-2.5 text-end font-medium text-gray-500 dark:text-gray-400">{{ __('mypolka.costs.template.new_cost') }}</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
                                         @foreach ($costImport['sample'] as $item)
                                             <tr>
                                                 <td class="px-4 py-2.5 text-gray-500 dark:text-gray-400">{{ $item['row'] }}</td>
-                                                <td class="px-4 py-2.5 font-mono text-gray-700 dark:text-gray-300">{{ $item['sku'] }}</td>
-                                                <td class="px-4 py-2.5 text-gray-700 dark:text-gray-300">{{ $item['name'] }}</td>
-                                                <td class="px-4 py-2.5 text-end font-medium tabular-nums text-gray-800 dark:text-white/90">{{ $item['cost'] }}</td>
+                                            <td class="px-4 py-2.5 font-mono text-gray-700 dark:text-gray-300">{{ $item['sku'] }}</td>
+                                            <td class="px-4 py-2.5 text-gray-700 dark:text-gray-300">{{ $item['name'] }}</td>
+                                            <td class="px-4 py-2.5 whitespace-nowrap text-gray-700 dark:text-gray-300">{{ $item['effective_from'] }}</td>
+                                            <td class="px-4 py-2.5 text-end font-medium tabular-nums text-gray-800 dark:text-white/90">{{ $item['cost'] }}</td>
                                             </tr>
                                         @endforeach
                                     </tbody>

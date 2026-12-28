@@ -24,23 +24,17 @@
                 'name' => 'mypolka.nav.sync',
                 'path' => route('stores.operations', $syncStore, false),
             ];
-            $items = $menuGroups[0]['items'] ?? [];
-            $storeIndex = null;
+            $toolsIndex = null;
 
-            foreach ($items as $index => $item) {
-                if (($item['path'] ?? null) === '/stores') {
-                    $storeIndex = $index;
+            foreach ($menuGroups as $groupIndex => $group) {
+                if (($group['title'] ?? null) === 'mypolka.sidebar.tools') {
+                    $toolsIndex = $groupIndex;
                     break;
                 }
             }
 
-            if ($storeIndex === null) {
-                $items[] = $syncItem;
-            } else {
-                array_splice($items, $storeIndex + 1, 0, [$syncItem]);
-            }
-
-            $menuGroups[0]['items'] = $items;
+            $toolsIndex ??= 0;
+            $menuGroups[$toolsIndex]['items'][] = $syncItem;
         }
     }
 @endphp

@@ -25,7 +25,7 @@ class MockOzonApiTest(unittest.TestCase):
         os.environ["MOCK_OZON_QUIET"] = "1"
         cls.temp_dir = tempfile.TemporaryDirectory()
         cls.db_path = Path(cls.temp_dir.name) / "ozon.sqlite"
-        db.seed_database(cls.db_path)
+        db.seed_all_databases(cls.db_path)
         cls.httpd = server.MockHTTPServer(("127.0.0.1", 0), server.MockHandler, cls.db_path)
         cls.port = cls.httpd.server_address[1]
         cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
@@ -93,6 +93,7 @@ class MockOzonApiTest(unittest.TestCase):
         self.assertEqual(health["status"], "ok")
         self.assertGreater(health["products"], 0)
         self.assertGreater(health["postings"], 0)
+        self.assertEqual({store["name"] for store in health["stores"]}, {"Nordic Home Mock", "AutoDrive Mock"})
 
         status, _, roles = self.seller("/v1/roles")
         self.assertEqual(status, 200)
@@ -106,6 +107,96 @@ class MockOzonApiTest(unittest.TestCase):
         status, _, error = self.seller("/v1/roles", headers={"Api-Key": "wrong"})
         self.assertEqual(status, 401)
         self.assertEqual(error["code"], 16)
+
+    def test_second_automotive_store_uses_its_own_credentials_and_data(self) -> None:
+        auto_profile = db.STORE_PROFILES[1]
+        auto_headers = {
+            "Client-Id": auto_profile["client_id"],
+            "Api-Key": auto_profile["api_key"],
+        }
+
+        status, _, page = self.seller(
+            "/v3/product/list",
+            {"limit": 100},
+            headers=auto_headers,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(len(page["result"]["items"]), 40)
+        self.assertTrue(all(item["offer_id"].startswith("AUTO-") for item in page["result"]["items"]))
+
+        status, _, info = self.seller("/v1/seller/info", {}, headers=auto_headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(info["company"]["legal_name"], "AutoDrive Mock LLC")
+
+        status, _, postings = self.seller(
+            "/v4/posting/fbs/list",
+            {"filter": {"since": "2026-10-01T00:00:00Z", "to": "2026-10-02T00:00:00Z"}, "limit": 100},
+            headers=auto_headers,
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(postings["postings"])
+
+        status, _, before = self.seller(
+            "/v4/posting/fbs/list",
+            {"filter": {"since": "2026-09-01T00:00:00Z", "to": "2026-09-30T23:59:59Z"}, "limit": 100},
+            headers=auto_headers,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(before["postings"], [])
+
+        status, _, returns = self.seller("/v1/returns/list", {"limit": 100}, headers=auto_headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(returns["returns"]), 15)
+
+        status, _, reviews = self.seller("/v2/review/list", {"limit": 100}, headers=auto_headers)
+        self.assertEqual(status, 200)
+        self.assertGreater(len(reviews["reviews"]), 0)
+
+        status, _, token = self.request(
+            "POST",
+            "/api/client/token",
+            {
+                "client_id": auto_profile["performance_client_id"],
+                "client_secret": auto_profile["performance_client_secret"],
+                "grant_type": "client_credentials",
+            },
+            auth=False,
+        )
+        self.assertEqual(status, 200)
+        auto_performance_headers = {"Authorization": "Bearer " + token["access_token"]}
+        status, _, campaigns = self.request(
+            "GET",
+            "/api/client/campaign",
+            auth=False,
+            headers=auto_performance_headers,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(len(campaigns["list"]), 4)
+        self.assertTrue(all("AutoDrive" in campaign["title"] for campaign in campaigns["list"]))
+
+        status, _, submitted = self.request(
+            "POST",
+            "/api/client/statistics",
+            {
+                "campaigns": ["920001"],
+                "dateFrom": "2026-09-01",
+                "dateTo": "2026-09-30",
+                "groupBy": "DATE",
+            },
+            auth=False,
+            headers=auto_performance_headers,
+        )
+        self.assertEqual(status, 200)
+        status, _, empty_report = self.request(
+            "GET",
+            f"/api/client/statistics/report?UUID={submitted['UUID']}",
+            auth=False,
+            headers=auto_performance_headers,
+        )
+        self.assertEqual(status, 200)
+        empty_report_text = empty_report.decode("utf-8-sig")
+        self.assertIn("Дата", empty_report_text)
+        self.assertNotIn("Итого", empty_report_text)
 
     def test_products_prices_stocks_and_categories(self) -> None:
         status, _, page = self.seller("/v3/product/list", {"limit": 2})
@@ -131,7 +222,7 @@ class MockOzonApiTest(unittest.TestCase):
 
         status, _, stocks = self.seller("/v4/product/info/stocks", {"filter": {"visibility": "ALL"}, "limit": 1000})
         self.assertEqual(status, 200)
-        self.assertEqual(len(stocks["items"]), 10)
+        self.assertEqual(len(stocks["items"]), 100)
         self.assertTrue(any(stock["type"] == "fbs" for stock in stocks["items"][0]["stocks"]))
 
         status, _, fbs_stocks = self.seller("/v2/product/info/stocks-by-warehouse/fbs", {"limit": 1000})
@@ -149,7 +240,7 @@ class MockOzonApiTest(unittest.TestCase):
 
         status, _, turnover = self.seller("/v1/analytics/turnover/stocks", {})
         self.assertEqual(status, 200)
-        self.assertEqual(len(turnover["items"]), 10)
+        self.assertEqual(len(turnover["items"]), 100)
 
         status, _, tree = self.seller("/v1/description-category/tree", {})
         self.assertEqual(status, 200)
@@ -234,7 +325,7 @@ class MockOzonApiTest(unittest.TestCase):
     def test_returns_and_finance(self) -> None:
         status, _, returns = self.seller("/v1/returns/list", {"limit": 10})
         self.assertEqual(status, 200)
-        self.assertEqual(len(returns["returns"]), 3)
+        self.assertEqual(len(returns["returns"]), 10)
 
         status, _, filtered_returns = self.seller("/v1/returns/list", {"filter": {"return_schema": "FBS"}})
         self.assertEqual(status, 200)

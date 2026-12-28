@@ -324,3 +324,33 @@ test('the overview API localizes its labels', function () {
         ->assertJsonPath('data.channels.segments.0.label', 'Яндекс Маркет')
         ->assertJsonPath('data.top_products.0.marketplace.label', 'Яндекс Маркет');
 });
+
+test('a configured store monthly goal overrides the automatic target', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-06-15 14:30:00', 'UTC'));
+
+    $user = seedMarketingCabinet();
+    $store = $user->ensureSeller();
+    $store->forceFill(['monthly_goal' => 55000])->save();
+
+    $this->actingAs($user)
+        ->getJson('/api/cabinet/overview?period=month')
+        ->assertOk()
+        ->assertJsonPath('data.goal.target_raw', 55000)
+        ->assertJsonPath('data.goal.has_goal', true);
+});
+
+test('configured store goals are summed in all stores mode', function () {
+    $user = User::factory()->create();
+    $first = $user->stores()->create(['store_name' => 'First Store', 'marketplace' => 'ozon']);
+    $second = $user->stores()->create(['store_name' => 'Second Store', 'marketplace' => 'wildberries']);
+    $first->forceFill(['monthly_goal' => 10000])->save();
+    $second->forceFill(['monthly_goal' => 25000])->save();
+
+    $this->actingAs($user)
+        ->post(route('stores.activate-all'))
+        ->assertRedirect(route('dashboard'));
+
+    $this->getJson('/api/cabinet/overview?period=month')
+        ->assertOk()
+        ->assertJsonPath('data.goal.target_raw', 35000);
+});

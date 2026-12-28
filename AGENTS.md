@@ -133,7 +133,8 @@ docs/ozon-integration-spec.md           # Stage 4 Ozon integration specification
 - `/product-cards` — card completeness, content rating, checklist/hints and quality filters.
 - `/reports` — report cards for orders, products and finance with CSV/XLSX exports.
 - `/stores` — account store module: list/create/edit/switch/delete stores, including “All stores”.
-- `/profile` — account details, phone, profile avatar and INN (store settings moved to `/stores`).
+- `/profile` — account name and profile avatar; email, phone and INN are shown read-only
+  (store settings moved to `/stores`).
 - `/locale/{locale}` — switches UI language (`en` or `ru`).
 
 ### Main cabinet JSON endpoints
@@ -210,7 +211,8 @@ Product cost routes:
   `marketplace`, `data_source`, connection state, `api_key`, `client_id`, and optional Performance
   credentials; Ozon stores also keep `subscription_type`, `api_key_expires_at`, `api_methods`,
   `roles_checked_at`, `reviews_synced_at`, `reviews_unavailable` and
-  `reviews_unavailable_reason`. The `users` table owns `phone`, `inn`, profile `avatar_path` and `store_limit`. The
+  `reviews_unavailable_reason`. `sellers.monthly_goal` is an optional integer target in rubles
+  (null means automatic). The `users` table owns `phone`, `inn`, profile `avatar_path` and `store_limit`. The
   old `sellers.avatar_path` column is legacy data only: store avatars are no longer editable or
   displayed.
 - `User::stores()` is the canonical relationship. `User::seller()` is kept only for legacy
@@ -315,7 +317,9 @@ Product cost routes:
   `GET /api/client/statistics/report`; `OzonPerformanceReportParser` handles both a single CSV
   and a ZIP of `<campaign_id>.csv` files (UTF-8 BOM, `;`, decimal comma, Russian or English
   headers). Daily rows go to `ad_campaign_stats` with impressions/clicks/spend/orders/revenue and
-  derived CTR/CPC/DRR. Report windows and stored report dates are Moscow-based.
+  derived CTR/CPC/DRR. Rows whose date cell is not a real date (for example the total label
+  `Итого`) are skipped so empty reporting windows cannot fail the sync. Report windows and stored
+  report dates are Moscow-based.
 - Ozon advertising defaults: hourly sync, 365-day initial lookback, 62-day report windows and
   configurable report polling (`OZON_SYNC_ADVERTISING_*`, `OZON_PERFORMANCE_REPORT_*`). The
   scheduler skips `advertising` when a store has no Performance credentials; those stores render
@@ -401,9 +405,9 @@ Product cost routes:
   it separate from marketplace sync fields.
 - The profile page manages account identity (`name`, `email`, `phone`, `inn`, profile avatar). Store name
   and marketplace live only in the stores module; store avatars are not part of the UI anymore.
-  Email is set at registration and is rendered read-only; `ProfileUpdateRequest` intentionally
-  omits it and `ProfileController` never updates it. Do not reintroduce store avatar upload
-  fields or editable email.
+  Email, phone and INN are set at registration and rendered read-only;
+  `ProfileUpdateRequest` intentionally omits them and `ProfileController` never updates them.
+  Do not reintroduce store avatar upload fields or editable email/phone/INN.
 
 ### Registration, sign-in and onboarding
 
@@ -459,28 +463,37 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 
 ### Product costs
 
-- Manual costs live in `product_costs` keyed by `seller_id + sku`; do not store the only copy in
-  `products.cost`: Ozon catalog sync writes `cost = null` and demo catalogs are generated. The
-  catalog overlay reads `ProductCost` before falling back to products.cost or demo fixture cost.
+- Manual costs live in `product_costs` keyed by `seller_id + sku + effective_from`; do not store
+  the only copy in `products.cost`: Ozon catalog sync writes `cost = null` and demo catalogs are
+  generated. The catalog overlay reads the latest cost effective on or before today, then falls
+  back to products.cost or demo fixture cost. `CabinetDataService::costAt()` resolves the version
+  effective on an order date for historical COGS; if a SKU has history but no version yet at that
+  date it returns null instead of applying a future cost retroactively.
 - Cost is editable inline in Products for the selected store; the Alpine `productCosts` component
   PATCHes `/api/cabinet/products/cost` and refreshes the table. Costs are per store and SKU, so
   the same SKU can have a different cost in another store. Inactive cells show the formatted cost
-  plus a pencil Edit button; editing opens a text field with accept/cancel buttons inside it. Enter or
+  plus a pencil icon; editing opens a text field with accept/cancel buttons inside it. Enter or
   accept saves, Escape or cancel discards, and blur never saves.
-- The XLSX template has seven columns: hidden store id, SKU, product, store, marketplace, current
-  cost and new cost. Only the new-cost column is unlocked; the server verifies the store and SKU
-  and ignores all other edited columns. Blank new cost skips the row. Imports use a preview token
-  stored under `storage/app/private/product-cost-imports`; confirm applies valid rows and cancel
-  deletes the token. Do not add a spreadsheet Composer dependency.
+- The XLSX template has eight columns: hidden store id, SKU, product, store, marketplace, current
+  cost, new cost and effective date. The new-cost and effective-date columns are unlocked; the
+  server verifies the store and SKU and ignores all other edited columns. Blank new cost skips the
+  row; a blank date means today. Imports use a preview token stored under
+  `storage/app/private/product-cost-imports`; confirm applies valid rows and cancel deletes the
+  token. Do not add a spreadsheet Composer dependency.
 - Cost import/export and inline editing require a concrete active store; in All stores mode the
   Products page disables them and shows a notice. The Prices page shows a non-editable cost column.
-- A successful cost edit or import updates margin, unit economics, product-card checks and report
-  exports through `CabinetDataService::catalog()`.
+  `/products/costs/history` lists versions with effective date, previous/new cost, update time
+  and the currently active version; inline edits create or replace today's version.
+- A successful cost edit or import updates margin, product-card checks and current catalog data
+  through `CabinetDataService::catalog()`. Analytics and unit economics use order-date costs for
+  historical orders; reports and product cards intentionally keep current catalog costs.
 
 ### Services
 
 - `CabinetDataService` — seller accounts, warehouses, marketplace metadata, listing catalog and
-  goal target. For `demo` stores catalog/accounts/warehouses are deterministic fixtures; for
+  goal target. A positive `sellers.monthly_goal` overrides the automatic target; null falls back
+  to the recent-sales calculation, and All stores sums per-store targets. For `demo` stores
+  catalog/accounts/warehouses are deterministic fixtures; for
   `ozon` stores the catalog reads present, non-archived rows from `products` and warehouses read
   current `product_stock_snapshots`; Ozon accounts expose one real store/account for Finance
   filters and store breakdowns. The other generated fixture services must not run for non-demo
@@ -583,8 +596,9 @@ follow the same deterministic-fixture approach unless the user asks for persiste
 - Reports are download cards for `orders`, `products` and `finance` with CSV (`;`, BOM) and
   XLSX (`App\Support\Export\XlsxWriter`, no external package) exports. Products export the
   current catalog regardless of period; orders and finance use the selected period and marketplace.
-- The new sections are grouped under the sidebar “Tools” (`mypolka.sidebar.tools`), separate
-  from the workspace navigation.
+- The new sections and the Ozon Sync link are grouped under the sidebar “Tools”
+  (`mypolka.sidebar.tools`), separate from the workspace navigation. Store settings expose the
+  monthly goal field; the dashboard goal card links to that setting.
 
 ### Async cabinet UI
 
@@ -800,7 +814,7 @@ Important Alpine details:
   `AuthTest` covers email/phone/INN registration uniqueness, phone/email login and no-store
   onboarding; `CabinetPagesTest` covers the Store settings
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
-  `ProfileTest` covers read-only email, phone update and `DemoDataOrderAppendTest` covers
+  `ProfileTest` covers read-only email/phone/INN, name updates, and `DemoDataOrderAppendTest` covers
   appending orders.
   `OrderApiTest`/`OrdersPageTest` cover the order table filters, sorting and pagination plus the
   four Orders KPI cards and their period/marketplace scope.
@@ -810,7 +824,10 @@ Important Alpine details:
   `$this->travelTo(...)` for deterministic period/review/price tests.
 - Do not hardcode demo data into tests; build sellers/orders through the factories and helpers.
 - Ozon integration mock: the workspace-root `mock-ozon/` service runs in the `sail` network as
-  `http://mock-ozon:8090` and has its own SQLite store. Run its tests with
+  `http://mock-ozon:8090` and has two persistent SQLite stores selected by credentials. Nordic
+  Home Mock simulates 100 products and 50 orders per day from 01.07.2026; AutoDrive Mock simulates
+  40 automotive products and 1–10 orders per day from 01.10.2026. Both include returns, finance,
+  reviews and campaign statistics. Run its tests with
   `python3 -m unittest discover -s mock-ozon/tests -v`; do not use real Ozon credentials in
   automated tests.
 - Browser QA scripts live in the workspace-root `.preview/qa-stage2/` (outside the app) and use
@@ -877,7 +894,7 @@ Important Alpine details:
 - Don't assume one store per user or use `$user->seller` for the active workspace. Use
   `ensureSeller()`, `activeStore()` or `StoreContext`; use `$user->stores()` for the collection.
 - Don't manage store name/marketplace from the profile page. Those settings belong to the Stores
-  module. Profile owns account name/email/phone/INN and the profile avatar.
+  module. Profile manages the account name and avatar and displays read-only email/phone/INN.
 - Don't add store avatar upload fields or show store avatars again. The profile avatar is the
   only editable/displayed account image; `sellers.avatar_path` is legacy data.
 - Don't offer an “All marketplaces” store option or create a store without one marketplace.
@@ -890,8 +907,8 @@ Important Alpine details:
 - Don't reintroduce the duplicate “Account settings” item in the account menu; “Edit profile”
   already reaches the same profile page. The menu item for stores is “Store settings” (no
   Support item).
-- Don't make profile email editable or accept it in `ProfileUpdateRequest`; it is fixed at
-  registration.
+- Don't make profile email, phone or INN editable or accept them in `ProfileUpdateRequest`; they
+  are fixed at registration.
 - Don't render saved API keys or Performance secrets back into the store form. Use password
   inputs, blank values on edit and blank-preserves-current update semantics.
 - Don't show demo fixtures for stores with `data_source` other than `demo`; add real DB-backed

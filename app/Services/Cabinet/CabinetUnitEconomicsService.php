@@ -309,7 +309,9 @@ class CabinetUnitEconomicsService
 
                 $metric['units'] += (int) $item->quantity;
                 $metric['revenue'] += $lineRevenue;
-                $metric['cogs'] += (float) ($catalog[$listingId]['cost'] ?? 0) * (int) $item->quantity;
+                $fallback = $catalog[$listingId]['cost'] ?? null;
+                $cost = $this->data->costAt($seller, (string) $item->sku, $order->ordered_at, $fallback);
+                $metric['cogs'] += (float) ($cost ?? 0) * (int) $item->quantity;
                 $metric['commission'] += $lineRevenue * $commissionRate;
                 $metric['logistics'] += $logisticsCost * $share;
                 $metric['storage'] += $lineRevenue * $this->analytics->storageRate();

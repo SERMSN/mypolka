@@ -23,7 +23,8 @@ primitives, dark/light theme store, and chart setup.
   - Async overview with four KPI cards (revenue, orders, average order value and net profit),
     a revenue / net profit chart with metric tabs and a previous-period overlay, an attention
     signal list, channel, advertising and stock widgets, a monthly goal, ABC analysis, a change
-    feed, top products, revenue structure and store accounts. Loading states use skeletons.
+    feed, top products, revenue structure and store accounts. The monthly goal can be set per store
+    in Store settings or left blank for automatic calculation. Loading states use skeletons.
   - KPI and summary blocks across the cabinet use the same compact dashboard-style cards with
     icon tiles, label/value/hint hierarchy and skeletons. KPI cards fill a full-width row
     (4 across; 6 for Products); below, the channel/quality donut is paired with a companion
@@ -80,14 +81,16 @@ primitives, dark/light theme store, and chart setup.
   validation messages, dates via Carbon, and numbers/currencies via `NumberFormatter`.
   Use the language switcher in the profile menu or the compact switcher on the landing/auth pages.
   The choice is stored in the session and a one-year `locale` cookie.
-- **Profile** — edit name, phone, INN and an optional profile avatar. Email is set at registration
-  and shown read-only. Store settings moved to the Stores module and store avatars are no longer
-  supported. Validation is server-side and the form uses `x-ui.field` components.
-- **Product costs** — manual cost of goods per store and SKU. Cost is editable inline in the
-  Products table, importable from a protected XLSX template (only the “New cost” column is read;
-  other columns are ignored) and shown read-only on Prices. The Products page also exposes a
-  missing-cost filter and a missing-only template. Manual costs survive Ozon catalog syncs and
-  drive margin, unit economics, product-card checks and reports.
+- **Profile** — edit name and an optional profile avatar. Email, phone and INN are set at
+  registration and shown read-only. Store settings moved to the Stores module and store avatars are
+  no longer supported. Validation is server-side and the form uses `x-ui.field` components.
+- **Product costs** — effective-dated manual cost of goods per store and SKU. A new cost starts
+  from the selected date; historical orders use the version that was effective on their order date.
+  Cost is editable inline in the Products table, importable from a protected XLSX template (only
+  the “New cost” and “Effective from” columns are read; other columns are ignored) and shown
+  read-only on Prices. The Products page also exposes a missing-cost filter, a missing-only
+  template and a cost history page. Manual costs survive Ozon catalog syncs and drive margin, unit
+  economics, product-card checks and reports.
 - **Demo data** — the database starts with the Demo Seller account and its stores; new
   registrations and new stores receive no demo data. Cabinet catalog, stock, goal and finance
   ledger fixtures are generated deterministically per seller from that workspace's orders.
@@ -143,13 +146,14 @@ See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 | `/stores/{store}/operations` | Auth | Ozon sync operations: diagnostics, runs, errors, retry and reconciliation |
 | `POST /stores/{store}/sync-runs/{run}/retry` | Auth | Retry a failed or partial sync run |
 | `POST /stores/{store}/reconcile` | Auth | Queue a full reconciliation for a selected sync type |
-| `/profile` | Auth | Account profile, phone, profile avatar and INN |
+| `/profile` | Auth | Account profile, name and profile avatar; phone, email and INN are read-only |
 | `/api/cabinet/overview` | Auth (JSON) | Filtered overview: KPI metrics, chart series and all widget data; `marketplace`, `period` |
 | `/api/cabinet/products` | Auth (JSON) | Product catalog table; `marketplace`, `period`, `search`, `status`, `sort`, `dir`, `page`, `per_page` |
 | `/api/cabinet/products/insights` | Auth (JSON) | Product summary cards and channel donut; `marketplace`, `period` |
-| `PATCH /api/cabinet/products/cost` | Auth (JSON) | Save one manual product cost; `sku`, `cost`; requires a selected store |
+| `PATCH /api/cabinet/products/cost` | Auth (JSON) | Save one manual product cost version effective today; `sku`, `cost`; requires a selected store |
+| `/products/costs/history` | Auth | Effective-dated cost versions for the active store |
 | `/products/costs/template` | Auth | Download the cost XLSX template for the active store (`missing=1` for missing costs) |
-| `/products/costs/import` | Auth | Parse and preview a cost XLSX upload (protected template, only the cost column) |
+| `/products/costs/import` | Auth | Parse and preview a cost XLSX upload (protected template, cost and effective-date columns) |
 | `/products/costs/import/confirm` | Auth | Apply the previewed cost import |
 | `/products/costs/import/cancel` | Auth | Discard the previewed cost import |
 | `/api/cabinet/advertising` | Auth (JSON) | Campaign table; `marketplace`, `period`, `search`, `status`, `type`, `sort`, `dir`, `page`, `per_page` |
@@ -391,12 +395,16 @@ API, the queue worker and the scheduler. The scheduler runs `ozon:sync-dispatch`
 `docker-compose.yml` includes a standalone `mock-ozon` service for developing the Ozon
 integration without a real seller account. It runs on the existing Sail app image (which includes
 Python 3.12) and uses its own SQLite database in the
-`mock-ozon-data` volume and its own test store with products, FBS/FBO postings, returns,
-finances, reviews and advertising campaigns.
+`mock-ozon-data` volume and two isolated test stores: Nordic Home Mock with 100 products and 50
+orders per day since 01.07.2026, and AutoDrive Mock with 40 automotive products and 1–10 orders per
+day since 01.10.2026. Each store has its own credentials, FBS/FBO postings, returns, finances,
+reviews and advertising campaigns. The volume persists across container restarts; use the explicit
+reset endpoint only when a fresh dataset is needed.
 
 - Inside the Sail network: `http://mock-ozon:8090`
 - From the host: `http://localhost:8090` (or `FORWARD_MOCK_OZON_PORT` when 8090 is occupied)
-- Seller API credentials: `Client-Id: 1000001`, `Api-Key: mock-ozon-api-key`
+- Seller API credentials: Nordic Home `Client-Id: 1000001`, `Api-Key: mock-ozon-api-key`;
+  AutoDrive `Client-Id: 1000002`, `Api-Key: mock-ozon-auto-api-key`
 - Performance API credentials and endpoint list: [mock-ozon/README.md](mock-ozon/README.md)
 - Integration specification: [docs/ozon-integration-spec.md](docs/ozon-integration-spec.md)
 - Manual catalog sync: `./vendor/bin/sail artisan ozon:sync-catalog {store?}` queues a run for
@@ -470,7 +478,7 @@ page/API (search, page sizes, sorting, filters, KPI cards and tenant isolation),
 fields and marketplace-specific field visibility, active-store scoping and ownership), demo
 order appending, one-heading page rendering, localization (session/cookie switching and Russian
 copy), marketplace color consistency, p-dot favicon assets, and profile updates including
-INN, phone, read-only email and profile-avatar upload/removal.
+read-only email/phone/INN, name and profile-avatar upload/removal, plus per-store monthly goals.
 
 ## Project structure (highlights)
 

@@ -277,6 +277,16 @@ test('the Ozon advertising sync stores campaigns and ZIP statistics and feeds th
         && str_contains($request->url(), '/api/client/statistics/report?UUID=report-uuid'));
 });
 
+test('the Ozon advertising report parser ignores rows without a valid date', function () {
+    $csv = stage43Csv('900001', [
+        ['date' => 'Итого', 'impressions' => 0, 'clicks' => 0, 'spend' => 0.0, 'orders' => 0, 'revenue' => 0.0],
+    ]);
+
+    $rows = app(\App\Services\Ozon\OzonPerformanceReportParser::class)->parseCsv($csv);
+
+    expect($rows)->toBe([]);
+});
+
 test('the Ozon advertising sync parses a single-campaign CSV report', function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-25 12:00:00', 'UTC'));
     config([

@@ -11,6 +11,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class ProductCostController extends Controller
 {
@@ -30,15 +31,16 @@ class ProductCostController extends Controller
             __('mypolka.costs.template.marketplace'),
             __('mypolka.costs.template.current_cost'),
             __('mypolka.costs.template.new_cost'),
+            __('mypolka.costs.template.effective_from'),
         ];
 
         $binary = XlsxWriter::costTemplate(
             $headers,
             $costs->templateRows($store, $request->boolean('missing')),
             __('mypolka.costs.template.sheet'),
-            6,
+            [6, 7],
             [0],
-            [12, 18, 46, 22, 18, 22, 22],
+            [12, 18, 46, 22, 18, 22, 22, 22],
         );
 
         $filename = 'sebestoimost-'.$store->id.'-'.now()->format('Y-m-d').'.xlsx';
@@ -88,6 +90,7 @@ class ProductCostController extends Controller
             'sku' => $row['sku'],
             'name' => $row['name'],
             'cost' => Format::currency($row['cost'], 2),
+            'effective_from' => $row['effective_from'],
         ], array_slice($rows, 0, 20));
 
         if ($rows !== []) {
@@ -147,6 +150,21 @@ class ProductCostController extends Controller
         }
 
         return redirect()->route('products.index');
+    }
+
+    public function history(Request $request, ProductCostService $costs): View|RedirectResponse
+    {
+        $store = $request->user()->activeStore();
+
+        if ($store === null) {
+            return redirect()->route('products.index')->with('error', __('mypolka.costs.select_store'));
+        }
+
+        return view('pages.products.cost-history', [
+            'title' => __('mypolka.meta.costHistory.title'),
+            'store' => $store,
+            'rows' => $costs->historyRows($store),
+        ]);
     }
 
     /**

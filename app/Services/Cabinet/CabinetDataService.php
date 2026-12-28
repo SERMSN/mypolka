@@ -7,6 +7,8 @@ use App\Models\Product;
 use App\Models\ProductCost;
 use App\Models\ProductStockSnapshot;
 use App\Models\Seller;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -82,6 +84,9 @@ class CabinetDataService
 
     /** @var array<int, array<string, float>> */
     private array $costs = [];
+
+    /** @var array<int, array<string, list<array{effective_from: string, cost: float}>>> */
+    private array $costHistories = [];
 
     /**
      * @return Collection<int, Order>
@@ -438,10 +443,83 @@ class CabinetDataService
      */
     private function costMap(Seller $seller): array
     {
-        return $this->costs[$seller->id] ??= ProductCost::query()
+        if (isset($this->costs[$seller->id])) {
+            return $this->costs[$seller->id];
+        }
+
+        $today = CarbonImmutable::today()->toDateString();
+        $current = [];
+
+        foreach ($this->costHistory($seller) as $sku => $versions) {
+            $cost = null;
+
+            foreach ($versions as $version) {
+                if ($version['effective_from'] > $today) {
+                    break;
+                }
+
+                $cost = $version['cost'];
+            }
+
+            if ($cost !== null) {
+                $current[$sku] = $cost;
+            }
+        }
+
+        return $this->costs[$seller->id] = $current;
+    }
+
+    /**
+     * Cost that was in effect for a store/SKU on a given date. If there is no
+     * manual history for that SKU, the fallback catalog cost is used. A history
+     * that starts later than the requested date intentionally returns null for
+     * real stores; demo catalogs keep their generated fallback cost.
+     */
+    public function costAt(Seller $seller, string $sku, CarbonInterface $date, ?float $fallback = null): ?float
+    {
+        $versions = $this->costHistory($seller)[$sku] ?? [];
+
+        if ($versions === []) {
+            return $fallback;
+        }
+
+        $day = CarbonImmutable::parse($date)->toDateString();
+        $cost = null;
+
+        foreach ($versions as $version) {
+            if ($version['effective_from'] > $day) {
+                break;
+            }
+
+            $cost = $version['cost'];
+        }
+
+        if ($cost === null && $seller->usesDemoData()) {
+            return $fallback;
+        }
+
+        return $cost;
+    }
+
+    /**
+     * @return array<string, list<array{effective_from: string, cost: float}>>
+     */
+    private function costHistory(Seller $seller): array
+    {
+        return $this->costHistories[$seller->id] ??= ProductCost::query()
             ->where('seller_id', $seller->id)
-            ->pluck('cost', 'sku')
-            ->map(fn ($cost): float => (float) $cost)
+            ->whereNotNull('effective_from')
+            ->orderBy('effective_from')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('sku')
+            ->map(fn (Collection $versions): array => $versions
+                ->map(fn (ProductCost $version): array => [
+                    'effective_from' => $version->effective_from->toDateString(),
+                    'cost' => (float) $version->cost,
+                ])
+                ->values()
+                ->all())
             ->all();
     }
 
@@ -449,6 +527,20 @@ class CabinetDataService
     {
         if (isset($this->goalTargets[$seller->id])) {
             return $this->goalTargets[$seller->id];
+        }
+
+        if ($seller->isAggregate()) {
+            $total = 0;
+
+            foreach (Seller::query()->whereIn('id', $seller->aggregateStoreIds())->orderBy('id')->get() as $store) {
+                $total += $this->goalTarget($store);
+            }
+
+            return $this->goalTargets[$seller->id] = $total;
+        }
+
+        if ($seller->monthly_goal !== null) {
+            return $this->goalTargets[$seller->id] = (int) $seller->monthly_goal;
         }
 
         $from = now()->subDays(89)->startOfDay();

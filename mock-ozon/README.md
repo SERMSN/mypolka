@@ -1,13 +1,13 @@
 # Mock Ozon API
 
-Локальный Ozon-совместимый API для разработки и браузерного QA Stage 4. Сервис работает в отдельном контейнере `mock-ozon` в сети `sail`, имеет собственную SQLite-базу и тестовый магазин.
+Локальный Ozon-совместимый API для разработки и браузерного QA Stage 4. Сервис работает в отдельном контейнере `mock-ozon` в сети `sail`, имеет собственные SQLite-базы и два тестовых магазина.
 
 Контейнер использует уже собираемый образ Sail (`sail-8.4/app`), в котором есть Python 3.12, поэтому отдельный Python-образ не требуется.
 
 ## Запуск
 
 ```bash
-cd /run/media/wrcs/docs/projects/mypolka/prj
+cd <путь-к-репозиторию>/prj
 ./vendor/bin/sail up -d
 # или только mock:
 docker compose up -d mock-ozon
@@ -24,7 +24,13 @@ docker compose up -d mock-ozon
 curl http://localhost:8090/__mock/health
 ```
 
-## Тестовый магазин
+Ответ содержит общий статус, список магазинов `stores`, их счётчики и суммарные значения. Ключи
+магазинов изолированы: запрос с ключами Nordic Home видит только Nordic Home, а с ключами
+AutoDrive — только AutoDrive.
+
+## Тестовые магазины
+
+### Nordic Home Mock
 
 | Параметр | Значение |
 |---|---|
@@ -33,11 +39,37 @@ curl http://localhost:8090/__mock/health
 | Performance API | `client_id: mock-performance@advertising.performance.ozon.ru`, `client_secret: mock-performance-secret` |
 | Валюта | RUB |
 | Подписка | Premium Pro |
-| Товары | 10 |
-| Отправления | 281 (FBS/rFBS и FBO, включая split-orders) |
-| Возвраты | 3 |
-| Отзывы | 25 |
+| Товары | 100 |
+| Отправления | ≈9 100 (50 заказов в день с 01.07.2026, FBS/rFBS и FBO, включая split-orders) |
+| Возвраты | 120 |
+| Отзывы | 400 |
 | Рекламные кампании | 4 |
+
+Симуляция работы магазина начинается **1 июля 2026 года**: ежедневно создаётся 50 заказов, часть из них
+разбивается на несколько отправлений. Для заказов генерируются финансовые начисления, возвраты,
+отзывы и комментарии, остатки по складам и статистика рекламных кампаний. Количество отправлений
+зависит от текущей даты на момент seed: в датасете на 28.12.2026 — 9 123 отправления, 58 875
+финансовых начислений, 400 отзывов и 120 возвратов.
+
+### AutoDrive Mock
+
+| Параметр | Значение |
+|---|---|
+| Магазин | AutoDrive Mock |
+| Seller API | `Client-Id: 1000002`, `Api-Key: mock-ozon-auto-api-key` |
+| Performance API | `client_id: mock-performance-auto@advertising.performance.ozon.ru`, `client_secret: mock-performance-auto-secret` |
+| Валюта | RUB |
+| Подписка | Premium Pro |
+| Товары | 40 (автомобильная тематика: масла, аксессуары, электроника, шины) |
+| Отправления | ≈520 (FBS/rFBS и FBO, включая split-orders) |
+| Возвраты | 15 |
+| Отзывы | 120 |
+| Рекламные кампании | 4 |
+
+AutoDrive Mock — свежий магазин: продажи и активность начинаются **1 октября 2026 года**, в день
+создаётся от 1 до 10 заказов. У каждого товара есть отзывы (по 3 на SKU), остатки по складам,
+финансовые начисления и рекламная статистика. Магазин авторизуется своими ключами и хранит данные
+в отдельном SQLite-файле; запросы с ключами Nordic Home не смешиваются с AutoDrive.
 
 Seller API использует заголовки `Client-Id` и `Api-Key`. Performance API использует OAuth-токен:
 
@@ -53,7 +85,7 @@ curl -X POST http://localhost:8090/api/client/token \
 
 ## База и сброс
 
-SQLite-база хранится в named volume `mock-ozon-data` в контейнере: `/app/data/ozon.sqlite`. При первом запуске она создаётся автоматически.
+SQLite-базы хранятся в named volume `mock-ozon-data` в контейнере: `/app/data/ozon.sqlite` для Nordic Home Mock и `/app/data/ozon-auto.sqlite` для AutoDrive Mock. При первом запуске они создаются автоматически. Volume переживает остановку и перезапуск контейнера (`docker compose stop`, `docker compose restart`, `docker compose down` без `-v`). Данные удаляются только при явном сбросе через `seed.py --reset` или `/__mock/reset` (либо при удалении volume командой `docker compose down -v`); сброс пересоздаёт оба магазина.
 
 Сбросить тестовые данные:
 

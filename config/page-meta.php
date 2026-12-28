@@ -29,6 +29,10 @@ return [
         'title' => 'mypolka.meta.products.title',
         'description' => 'mypolka.meta.products.description',
     ],
+    '/products/costs/history' => [
+        'title' => 'mypolka.meta.costHistory.title',
+        'description' => 'mypolka.meta.costHistory.description',
+    ],
     '/advertising' => [
         'title' => 'mypolka.meta.advertising.title',
         'description' => 'mypolka.meta.advertising.description',

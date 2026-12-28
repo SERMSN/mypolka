@@ -50,6 +50,7 @@ final class XlsxWriter
     /**
      * @param  list<string>  $header
      * @param  iterable<int, array<int, string|int|float|null>>  $rows
+     * @param  int|list<int>  $editableColumn  One column or a list of unlocked columns.
      * @param  list<int>  $hiddenColumns  Zero-based column indexes.
      * @param  array<int, int|float>  $columnWidths  Zero-based widths.
      */
@@ -57,7 +58,7 @@ final class XlsxWriter
         array $header,
         iterable $rows,
         string $sheetName,
-        int $editableColumn,
+        int|array $editableColumn,
         array $hiddenColumns = [],
         array $columnWidths = [],
     ): string {
@@ -98,6 +99,7 @@ final class XlsxWriter
     /**
      * @param  list<string>  $header
      * @param  iterable<int, array<int, string|int|float|null>>  $rows
+     * @param  int|list<int>  $editableColumn
      */
     private static function sheet(array $header, iterable $rows): string
     {
@@ -142,7 +144,7 @@ final class XlsxWriter
     private static function costTemplateSheet(
         array $header,
         iterable $rows,
-        int $editableColumn,
+        int|array $editableColumn,
         array $hiddenColumns,
         array $columnWidths,
     ): string {
@@ -176,12 +178,13 @@ final class XlsxWriter
     /**
      * @param  array<int, string|int|float|null>  $values
      */
-    private static function templateRow(array $values, int $index, int $editableColumn, bool $header = false): string
+    private static function templateRow(array $values, int $index, int|array $editableColumn, bool $header = false): string
     {
+        $editableColumns = is_array($editableColumn) ? $editableColumn : [$editableColumn];
         $xml = '<row r="'.$index.'">';
 
         foreach ($values as $column => $value) {
-            $style = $header ? 1 : ($column === $editableColumn ? 2 : 0);
+            $style = $header ? 1 : (in_array($column, $editableColumns, true) ? 2 : 0);
             $xml .= self::cell($column, $index, $value, $style);
         }
 

@@ -61,27 +61,20 @@
                             </p>
                         </x-ui.field>
 
-                        <x-ui.field data-invalid="{{ $errors->has('phone') ? 'true' : 'false' }}" class="gap-1.5">
+                        <x-ui.field class="gap-1.5">
                             <x-ui.field.label for="phone">{{ __('mypolka.profile.phone') }}</x-ui.field.label>
-                            <x-ui.input id="phone" name="phone" type="tel"
-                                value="{{ old('phone', \App\Support\PhoneNumber::format($user->phone)) }}"
-                                inputmode="tel" autocomplete="tel" placeholder="{{ __('mypolka.profile.phonePlaceholder') }}"
-                                aria-invalid="{{ $errors->has('phone') ? 'true' : 'false' }}" />
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.profile.phoneHint') }}</p>
-                            @error('phone')
-                                <x-ui.field.error>{{ $message }}</x-ui.field.error>
-                            @enderror
+                            <x-ui.input id="phone" name="phone" type="tel" readonly aria-readonly="true"
+                                value="{{ \App\Support\PhoneNumber::format($user->phone) }}"
+                                class="cursor-not-allowed bg-gray-50 text-gray-500 dark:bg-white/5 dark:text-gray-400" />
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.profile.phoneReadonlyHint') }}</p>
                         </x-ui.field>
 
-                        <x-ui.field data-invalid="{{ $errors->has('inn') ? 'true' : 'false' }}" class="gap-1.5">
+                        <x-ui.field class="gap-1.5">
                             <x-ui.field.label for="inn">{{ __('mypolka.profile.inn') }}</x-ui.field.label>
-                            <x-ui.input id="inn" name="inn" type="text" value="{{ old('inn', $user->inn) }}"
-                                inputmode="numeric" autocomplete="off" placeholder="{{ __('mypolka.profile.innPlaceholder') }}"
-                                aria-invalid="{{ $errors->has('inn') ? 'true' : 'false' }}" />
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.profile.innHint') }}</p>
-                            @error('inn')
-                                <x-ui.field.error>{{ $message }}</x-ui.field.error>
-                            @enderror
+                            <x-ui.input id="inn" name="inn" type="text" readonly aria-readonly="true"
+                                value="{{ $user->inn }}"
+                                class="cursor-not-allowed bg-gray-50 text-gray-500 dark:bg-white/5 dark:text-gray-400" />
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.profile.innReadonlyHint') }}</p>
                         </x-ui.field>
                     </div>
 

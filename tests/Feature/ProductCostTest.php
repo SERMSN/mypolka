@@ -2,7 +2,6 @@
 
 use App\Models\Product;
 use App\Models\ProductCost;
-use App\Models\Seller;
 use App\Models\User;
 use App\Support\Export\XlsxWriter;
 use App\Support\Format;
@@ -71,6 +70,7 @@ test('a product cost can be edited inline and is used by products and prices', f
         'seller_id' => $store->id,
         'sku' => 'MUG-350',
         'cost' => 123.45,
+        'effective_from' => '2026-12-28',
     ]);
 
     $products = collect($this->actingAs($user)
@@ -121,6 +121,7 @@ test('an Ozon manual cost overrides the catalog cost', function () {
         'seller_id' => $store->id,
         'sku' => 'MUG-350',
         'cost' => 640,
+        'effective_from' => '2026-01-01',
     ]);
 
     $this->actingAs($user)
@@ -134,7 +135,102 @@ test('an Ozon manual cost overrides the catalog cost', function () {
         ->assertJsonPath('meta.total', 0);
 });
 
-test('the cost template is an XLSX with a protected sheet and only the new cost column unlocked', function () {
+test('historical cogs uses the cost effective on each order date', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-28 12:00:00', 'UTC'));
+
+    [$user, $store] = productCostOzonStore();
+
+    ProductCost::query()->create([
+        'seller_id' => $store->id,
+        'sku' => 'MUG-350',
+        'cost' => 100,
+        'effective_from' => '2026-07-01',
+    ]);
+    ProductCost::query()->create([
+        'seller_id' => $store->id,
+        'sku' => 'MUG-350',
+        'cost' => 200,
+        'effective_from' => '2026-10-01',
+    ]);
+
+    createCabinetOrder($user, [
+        'marketplace' => 'ozon',
+        'total' => 1000,
+        'items_count' => 1,
+        'ordered_at' => CarbonImmutable::parse('2026-07-15 10:00:00', 'UTC'),
+    ], [
+        ['product_name' => 'Nordic Mug', 'sku' => 'MUG-350', 'quantity' => 1, 'price' => 1000],
+    ]);
+    createCabinetOrder($user, [
+        'marketplace' => 'ozon',
+        'total' => 1000,
+        'items_count' => 1,
+        'ordered_at' => CarbonImmutable::parse('2026-10-15 10:00:00', 'UTC'),
+    ], [
+        ['product_name' => 'Nordic Mug', 'sku' => 'MUG-350', 'quantity' => 1, 'price' => 1000],
+    ]);
+
+    $this->actingAs($user)
+        ->getJson('/api/cabinet/unit-economics/ozon:MUG-350?period=year&marketplace=ozon')
+        ->assertOk()
+        ->assertJsonPath('data.units_raw', 2)
+        ->assertJsonPath('data.structure.0.key', 'cost')
+        ->assertJsonPath('data.structure.0.amount_raw', 300);
+});
+
+test('inline cost edit creates a new effective version and preserves identity', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-28 12:00:00', 'UTC'));
+
+    [$user, $store] = productCostStore();
+
+    ProductCost::query()->create([
+        'seller_id' => $store->id,
+        'sku' => 'MUG-350',
+        'cost' => 100,
+        'effective_from' => '2026-07-01',
+    ]);
+
+    $this->actingAs($user)
+        ->patchJson('/api/cabinet/products/cost', ['sku' => 'MUG-350', 'cost' => 200])
+        ->assertOk()
+        ->assertJsonPath('data.effective_from', '2026-12-28');
+
+    $history = app(\App\Services\Cabinet\ProductCostService::class)->historyRows($store);
+
+    expect($history)->toHaveCount(2)
+        ->and($history[0]['effective_from'])->toBe('2026-12-28')
+        ->and($history[0]['cost'])->toBe(200.0)
+        ->and($history[0]['previous_cost'])->toBe(100.0)
+        ->and($history[0]['is_current'])->toBeTrue()
+        ->and($history[1]['is_current'])->toBeFalse();
+});
+
+test('the cost history page lists effective cost versions', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-28 12:00:00', 'UTC'));
+
+    [$user, $store] = productCostStore();
+
+    ProductCost::query()->create([
+        'seller_id' => $store->id,
+        'sku' => 'MUG-350',
+        'cost' => 100,
+        'effective_from' => '2026-07-01',
+    ]);
+    ProductCost::query()->create([
+        'seller_id' => $store->id,
+        'sku' => 'MUG-350',
+        'cost' => 200,
+        'effective_from' => '2026-10-01',
+    ]);
+
+    $this->actingAs($user)
+        ->get('/products/costs/history')
+        ->assertOk()
+        ->assertSee('MUG-350')
+        ->assertSee('Cost Store');
+});
+
+test('the cost template is an XLSX with a protected sheet and the new cost and date columns unlocked', function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-28 12:00:00', 'UTC'));
 
     [$user, $store] = productCostStore();
@@ -153,12 +249,14 @@ test('the cost template is an XLSX with a protected sheet and only the new cost 
 
     $rows = XlsxReader::rows($path);
 
-    expect($rows[0])->toHaveCount(7)
+    expect($rows[0])->toHaveCount(8)
         ->and($rows[0][1])->toBe('SKU')
         ->and($rows[0][6])->toBe('New cost')
+        ->and($rows[0][7])->toBe('Effective from')
         ->and($rows[1][0])->toBe((string) $store->id)
         ->and($rows[1][1])->toBe('MUG-350')
-        ->and($rows[1][6])->toBe('');
+        ->and($rows[1][6])->toBe('')
+        ->and($rows[1][7])->toBe('2026-12-28');
 
     $zip = new ZipArchive;
     expect($zip->open($path))->toBeTrue();
@@ -185,11 +283,12 @@ test('a cost XLSX can be previewed and confirmed', function () {
         __('mypolka.costs.template.marketplace'),
         __('mypolka.costs.template.current_cost'),
         __('mypolka.costs.template.new_cost'),
+        __('mypolka.costs.template.effective_from'),
     ];
 
     $binary = XlsxWriter::costTemplate($headers, [
-        [$store->id, 'MUG-350', 'Nordic Mug', 'Cost Store', 'Ozon', '', '321,50'],
-    ], 'Cost', 6, [0]);
+        [$store->id, 'MUG-350', 'Nordic Mug', 'Cost Store', 'Ozon', '', '321,50', '2026-12-20'],
+    ], 'Cost', [6, 7], [0]);
 
     $path = tempnam(sys_get_temp_dir(), 'cost-import');
     file_put_contents($path, $binary);
@@ -225,6 +324,7 @@ test('a cost XLSX can be previewed and confirmed', function () {
         'seller_id' => $store->id,
         'sku' => 'MUG-350',
         'cost' => 321.50,
+        'effective_from' => '2026-12-20',
     ]);
 
     $this->actingAs($user)
@@ -248,11 +348,12 @@ test('a cost import reports unmatched rows and does not apply them', function ()
         __('mypolka.costs.template.marketplace'),
         __('mypolka.costs.template.current_cost'),
         __('mypolka.costs.template.new_cost'),
+        __('mypolka.costs.template.effective_from'),
     ];
 
     $binary = XlsxWriter::costTemplate($headers, [
-        [$store->id, 'UNKNOWN-SKU', 'Unknown', 'Cost Store', 'Ozon', '', '100'],
-    ], 'Cost', 6, [0]);
+        [$store->id, 'UNKNOWN-SKU', 'Unknown', 'Cost Store', 'Ozon', '', '100', '2026-12-20'],
+    ], 'Cost', [6, 7], [0]);
 
     $path = tempnam(sys_get_temp_dir(), 'cost-import');
     file_put_contents($path, $binary);
