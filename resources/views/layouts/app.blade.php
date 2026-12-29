@@ -429,7 +429,7 @@
                                 {{ $subscriptionBanner['text'] }}
                             </p>
                         </div>
-                        <x-ui.button as="a" :href="route('profile.edit')" variant="outline" size="sm">
+                        <x-ui.button as="a" :href="route('plans.index')" variant="outline" size="sm">
                             {{ $subscriptionBanner['action'] }}
                         </x-ui.button>
                     </x-ui.alert>

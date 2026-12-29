@@ -2,6 +2,13 @@
 
 @php
     $isAuthenticated = auth()->check();
+    $publicPlans = \App\Models\SubscriptionPlan::query()
+        ->where('is_public', true)
+        ->where('is_active', true)
+        ->orderBy('sort_order')
+        ->get();
+    $annualDiscount = max(0, (int) config('subscription.annual_discount_percent', 10));
+    $trialDays = max(1, (int) config('subscription.trial_days', 14));
     $steps = ['create', 'explore', 'decide'];
     $locales = config('app.available_locales', ['en']);
     $accentOptions = ['brand', 'green', 'blue', 'purple', 'red'];
@@ -62,6 +69,7 @@
                     <a href="#features" class="is-active">{{ __('mypolka.nav.features') }}</a>
                     <a href="#chapter-summary">{{ __('mypolka.nav.dashboard') }}</a>
                     <a href="#how-it-works">{{ __('mypolka.nav.howItWorks') }}</a>
+                    <a href="#pricing">{{ __('mypolka.nav.pricing') }}</a>
                 </nav>
 
                 <div class="topbar__actions">
@@ -143,6 +151,7 @@
                     <a href="#features" x-on:click="open = false">{{ __('mypolka.nav.features') }}</a>
                     <a href="#chapter-summary" x-on:click="open = false">{{ __('mypolka.nav.dashboard') }}</a>
                     <a href="#how-it-works" x-on:click="open = false">{{ __('mypolka.nav.howItWorks') }}</a>
+                    <a href="#pricing" x-on:click="open = false">{{ __('mypolka.nav.pricing') }}</a>
                 </nav>
                 <div class="mobile-nav__actions">
                     @if ($isAuthenticated)
@@ -441,6 +450,100 @@
                 </div>
             </section>
 
+            <section class="section section--compact" id="pricing">
+                @if ($publicPlans->isNotEmpty())
+                    <div class="container" x-data="{ annual: false }">
+                        <div class="section-heading" data-reveal>
+                            <span class="eyebrow">{{ __('mypolka.landing.pricing.eyebrow') }}</span>
+                            <h2>{{ __('mypolka.landing.pricing.title') }}</h2>
+                            <p>{{ __('mypolka.landing.pricing.subtitle') }}</p>
+                        </div>
+                        <div class="pricing-head" data-reveal>
+                            <p class="pricing-trial">
+                                {{ __('mypolka.landing.pricing.trial', ['days' => $trialDays]) }}
+                            </p>
+                            <div class="billing-toggle" role="group">
+                                <button type="button" class="billing-toggle__option"
+                                    x-bind:class="{ 'is-active': ! annual }" x-on:click="annual = false">
+                                    {{ __('mypolka.subscription.billing.monthly') }}
+                                </button>
+                                <button type="button" class="billing-toggle__option"
+                                    x-bind:class="{ 'is-active': annual }" x-on:click="annual = true">
+                                    {{ __('mypolka.subscription.billing.annual') }}
+                                    @if ($annualDiscount > 0)
+                                        <span class="billing-toggle__save">−{{ $annualDiscount }}%</span>
+                                    @endif
+                                </button>
+                            </div>
+                        </div>
+                        <div class="pricing-grid">
+                            @foreach ($publicPlans as $plan)
+                                @php
+                                    $annualPrice = $plan->annualPrice($annualDiscount);
+                                    $originalAnnualPrice = round((float) $plan->price_monthly * 12, 2);
+                                @endphp
+                                <article class="pricing-card pricing-card--{{ $plan->code }}" data-reveal style="--delay: {{ $loop->index * 100 }}ms">
+                                    <div class="pricing-card__head">
+                                        <h3>{{ $plan->localizedName() }}</h3>
+                                        @if ($plan->code === 'standard')
+                                            <span class="pricing-card__badge">{{ __('mypolka.subscription.popular') }}</span>
+                                        @endif
+                                    </div>
+                                    @if ($plan->localizedDescription())
+                                        <p class="pricing-card__description">{{ $plan->localizedDescription() }}</p>
+                                    @endif
+                                    <div class="pricing-card__prices">
+                                        <div class="pricing-price" x-show="! annual">
+                                            <span class="pricing-price__amount">{{ \App\Support\Format::currency($plan->price_monthly) }}</span>
+                                            <span class="pricing-price__period">{{ __('mypolka.subscription.perMonth') }}</span>
+                                        </div>
+                                        <p class="pricing-price__equivalent" x-show="! annual">
+                                            {{ __('mypolka.subscription.billing.monthlyHint') }}
+                                        </p>
+                                        <div x-show="annual" x-cloak>
+                                            <div class="pricing-price pricing-price--old">
+                                                <span class="pricing-price__old price-old-slash">{{ \App\Support\Format::currency($originalAnnualPrice) }}</span>
+                                                @if ($annualDiscount > 0)
+                                                    <span class="pricing-price__badge">{{ __('mypolka.subscription.yearDiscount', ['discount' => $annualDiscount]) }}</span>
+                                                @endif
+                                            </div>
+                                            <div class="pricing-price">
+                                                <span class="pricing-price__amount">{{ \App\Support\Format::currency($annualPrice) }}</span>
+                                                <span class="pricing-price__period">{{ __('mypolka.subscription.perYear') }}</span>
+                                            </div>
+                                            <p class="pricing-price__equivalent">
+                                                ≈ {{ \App\Support\Format::currency(round($annualPrice / 12, 2)) }} {{ __('mypolka.subscription.perMonth') }}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <p class="pricing-card__limits">
+                                        {{ __('mypolka.subscription.card.limits', [
+                                            'stores' => \App\Support\Format::number($plan->max_stores),
+                                            'marketplaces' => \App\Support\Format::number($plan->max_marketplaces),
+                                            'products' => $plan->max_products !== null
+                                                ? \App\Support\Format::number($plan->max_products)
+                                                : __('mypolka.subscription.card.unlimited'),
+                                        ]) }}
+                                    </p>
+                                    @if ($isAuthenticated)
+                                        <a x-bind:href="annual ? '{{ route('plans.index', ['period' => 'annual']) }}' : '{{ route('plans.index') }}'"
+                                            class="btn btn--filled pricing-card__cta">
+                                            {{ __('mypolka.landing.pricing.choose') }}
+                                            <x-svg.arrow-right aria-hidden="true" />
+                                        </a>
+                                    @else
+                                        <a href="{{ route('register') }}" class="btn btn--filled pricing-card__cta">
+                                            {{ __('mypolka.landing.pricing.choose') }}
+                                            <x-svg.arrow-right aria-hidden="true" />
+                                        </a>
+                                    @endif
+                                </article>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </section>
+
             <section class="section section--compact">
                 <div class="container">
                     <div class="index-cta" data-reveal>
@@ -481,6 +584,7 @@
                     <a href="#features">{{ __('mypolka.nav.features') }}</a>
                     <a href="#chapter-summary">{{ __('mypolka.nav.dashboard') }}</a>
                     <a href="#how-it-works">{{ __('mypolka.nav.howItWorks') }}</a>
+                    <a href="#pricing">{{ __('mypolka.nav.pricing') }}</a>
 
                     @if ($isAuthenticated)
                         <a href="{{ route('dashboard') }}">{{ __('mypolka.nav.dashboard') }}</a>

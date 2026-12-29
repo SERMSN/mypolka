@@ -116,11 +116,12 @@ primitives, dark/light theme store, and chart setup.
    advertising analytics, and Stage 4.4 adds reviews/comments/replies and real Ozon product-card
    quality, and Stage 4.5 adds stock history, real Ozon alerts and sync operations.
    Wildberries/Yandex integration, production hardening and
-   tariffs/subscriptions on top of the `StoreLimit` hook remain. Stage 8.0–8.3 are closed:
+   tariffs/subscriptions on top of the `StoreLimit` hook remain. Stage 8.0–8.4 are closed:
    business settings and subscription plans are seeded in MySQL, new registrations get a
    14-day trial, existing accounts were backfilled with standard for one month and store/
    marketplace/product limits follow the current plan, and expired accounts are limited to two
-   visible products; UI and admin settings remain.
+   visible products; public pricing, the profile subscription card and the plan selection page
+   are implemented. Admin settings and payment provider integration remain.
 
 See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 
@@ -146,6 +147,7 @@ See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 | `/product-cards` | Auth | Product cards: completeness, content rating, quality filters and improvement review |
 | `/reports` | Auth | Orders, products and finance reports with CSV/XLSX downloads |
 | `/stores` | Auth | Store management: create, edit, switch/All stores, delete and inspect account stores |
+| `/plans` | Auth | Subscription plans: monthly/annual prices, immediate activation and extension without payment |
 | `/stores/{store}/operations` | Auth | Ozon sync operations: diagnostics, runs, errors, retry and reconciliation |
 | `/sync` | Auth | All-stores Ozon sync overview: latest runs and errors per store |
 | `POST /stores/{store}/sync-runs/{run}/retry` | Auth | Retry a failed or partial sync run |
@@ -505,7 +507,8 @@ read-only email/phone/INN, name and profile-avatar upload/removal. Settings cove
 the seeded business settings, subscription plans, runtime config overlay and marketplace
 disabling. Subscription coverage verifies registration trials, existing-account backfill,
 plan activation/extension/switching, plan-aware store/marketplace limits, product caps,
-stable-ID expiry teasers, API redaction and expired-mode scoping.
+stable-ID expiry teasers, API redaction, expired-mode scoping, public pricing, the profile
+subscription card and plan activation/extension without payment.
 
 ## Project structure (highlights)
 

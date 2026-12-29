@@ -105,10 +105,18 @@
 - Product tables and related tables show locked counts and a blurred locked-products preview
 - Products API exposes only visible products and returns locked/total metadata
 
+### Stage 8.4 — closed
+
+- Public landing pricing section reads public plans from MySQL
+- Monthly and annual prices with the configured annual discount and trial note
+- Profile subscription card with current plan, status, expiry, days left and plan limits
+- Plan selection page with monthly/annual activation and extension buttons
+- Immediate plan activation/extension without payment; no admin UI in this stage
+
 ### Remaining Stage 8 work
 
-- Public pricing, profile tariff card and plan selection without payment
 - Admin UI for settings and plans
+- Payment provider integration remains a future phase
 
 ### Remaining roadmap
 

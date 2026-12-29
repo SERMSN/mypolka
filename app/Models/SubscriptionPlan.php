@@ -35,4 +35,25 @@ class SubscriptionPlan extends Model
             'sort_order' => 'integer',
         ];
     }
+
+    public function localizedName(?string $locale = null): string
+    {
+        $locale ??= app()->getLocale();
+        $name = is_array($this->name) ? $this->name : [];
+
+        return (string) ($name[$locale] ?? $name['en'] ?? $name[array_key_first($name)] ?? $this->code);
+    }
+
+    public function localizedDescription(?string $locale = null): ?string
+    {
+        $locale ??= app()->getLocale();
+        $description = is_array($this->description) ? $this->description : [];
+
+        return $description[$locale] ?? $description['en'] ?? null;
+    }
+
+    public function annualPrice(int $discountPercent): float
+    {
+        return round((float) $this->price_monthly * 12 * (1 - max(0, $discountPercent) / 100), 2);
+    }
 }

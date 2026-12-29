@@ -73,6 +73,10 @@ return [
         'title' => 'mypolka.meta.stores.title',
         'description' => 'mypolka.meta.stores.description',
     ],
+    '/plans' => [
+        'title' => 'mypolka.meta.plans.title',
+        'description' => 'mypolka.meta.plans.description',
+    ],
     '/sync' => [
         'title' => 'mypolka.meta.sync.title',
         'description' => 'mypolka.meta.sync.description',

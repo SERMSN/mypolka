@@ -23,10 +23,11 @@ and Ozon alert resolutions are persisted locally.
    closed: Performance campaigns/statistics, real Advertising and actual ad spend. **Stage 4.4 —**
    closed: reviews/comments/replies and real Ozon product-card quality. **Stage 4.5 —** closed:
    stock history, real Ozon alerts and sync operations. Stage 4 for Ozon is closed; then
-   Stage 8.0–8.3 are closed: DB-backed business settings, seeded subscription plans,
+   Stage 8.0–8.4 are closed: DB-backed business settings, seeded subscription plans,
    trial creation, existing-account backfill, subscription lifecycle and store/marketplace
-   limits, product limits and expired mode. Remaining Stage 8 work is UI and admin settings.
-   Wildberries/Yandex integration and production hardening remain.
+   limits, product limits, expired mode and subscription UI. Remaining Stage 8 work is admin
+   settings; payment provider integration is a future phase. Wildberries/Yandex integration
+   and production hardening remain.
 
 Keep this list and the stage sections in `README.md` in sync when the roadmap changes.
 The detailed checklist lives in `ROADMAP.md`.
@@ -135,6 +136,7 @@ docs/ozon-integration-spec.md           # Stage 4 Ozon integration specification
 - `/product-cards` — card completeness, content rating, checklist/hints and quality filters.
 - `/reports` — report cards for orders, products and finance with CSV/XLSX exports.
 - `/stores` — account store module: list/create/edit/switch/delete stores, including “All stores”.
+- `/plans` — subscription plan selection, immediate activation/extension without payment.
 - `/profile` — account name and profile avatar; email, phone and INN are shown read-only
   (store settings moved to `/stores`).
 - `/locale/{locale}` — switches UI language (`en` or `ru`).
@@ -184,6 +186,8 @@ JSON endpoints:
 - `POST /stores/{store}/reconcile`;
 - `POST /stores/{store}/activate` (session store switch);
 - `POST /stores/activate-all` (aggregate all stores);
+- `GET /plans`, `POST /subscription/activate`, `POST /subscription/extend` (subscription UI and
+  immediate plan activation/extension; no payment provider);
 - `DELETE /stores/{store}` (cannot remove the last store).
 
 Product cost routes:
@@ -864,6 +868,8 @@ Important Alpine details:
   marketplace-limit error;
   `ProductLimitTest` covers plan product caps, stable-ID expiry teasers, API product redaction,
   order/dashboard scoping, banners and locked-count metadata;
+  `SubscriptionUiTest` covers public pricing on the landing, the profile subscription card and
+  plan activation/extension without payment;
   `AuthTest` covers email/phone/INN registration uniqueness, phone/email login and no-store
   onboarding; `CabinetPagesTest` covers the Store settings
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;

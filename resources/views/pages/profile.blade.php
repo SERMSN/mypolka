@@ -1,8 +1,17 @@
 @extends('layouts.app')
 
+@use('App\Support\Format')
+
 @section('content')
     @php
         $initial = mb_strtoupper(mb_substr($user->name, 0, 1));
+        $subscriptionPlan = $subscription?->plan;
+        $subscriptionStatusColor = match ($subscriptionStatus) {
+            'active' => 'success',
+            'trial' => 'info',
+            'expired' => 'error',
+            default => 'gray',
+        };
     @endphp
 
     <x-common.page-breadcrumb page-title="mypolka.profile.title" />
@@ -12,6 +21,56 @@
             {{ __('mypolka.profile.title') }}
         </h1>
     </div>
+
+    <x-ui.card class="mb-6 gap-5 rounded-2xl p-5 lg:p-6">
+        <div class="flex flex-wrap items-start justify-between gap-6">
+            <div class="min-w-0">
+                <p class="text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                    {{ __('mypolka.subscription.card.title') }}
+                </p>
+                <h2 class="mt-1 text-title-lg font-semibold text-gray-900 dark:text-white">
+                    {{ $subscriptionPlan?->localizedName() ?? __('mypolka.subscription.card.noPlan') }}
+                </h2>
+                <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                    <x-ui.badge variant="light" :color="$subscriptionStatusColor" size="sm">
+                        {{ __('mypolka.subscription.statuses.'.$subscriptionStatus) }}
+                    </x-ui.badge>
+                    @if ($subscription !== null)
+                        <span>{{ __('mypolka.subscription.card.until') }}: {{ Format::date($subscription->ends_at) }}</span>
+                        <span>{{ __('mypolka.subscription.card.daysLeft', ['days' => Format::number($subscriptionDaysRemaining)]) }}</span>
+                    @endif
+                </div>
+                @if ($subscriptionPlan !== null)
+                    <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                        {{ __('mypolka.subscription.card.limits', [
+                            'stores' => Format::number($subscriptionPlan->max_stores),
+                            'marketplaces' => Format::number($subscriptionPlan->max_marketplaces),
+                            'products' => $subscriptionPlan->max_products !== null
+                                ? Format::number($subscriptionPlan->max_products)
+                                : __('mypolka.subscription.card.unlimited'),
+                        ]) }}
+                    </p>
+                @endif
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <x-ui.button as="a" :href="route('plans.index')" variant="outline" size="sm">
+                    {{ $subscriptionPlan !== null ? __('mypolka.subscription.card.change') : __('mypolka.subscription.card.choose') }}
+                </x-ui.button>
+
+                @if ($subscription !== null && $subscription->period !== 'trial')
+                    <form method="POST" action="{{ route('subscription.extend') }}">
+                        @csrf
+                        <input type="hidden" name="plan" value="{{ $subscription->plan->code }}">
+                        <input type="hidden" name="period" value="{{ $subscription->period }}">
+                        <x-ui.button type="submit" size="sm">
+                            {{ __('mypolka.subscription.card.extend') }}
+                        </x-ui.button>
+                    </form>
+                @endif
+            </div>
+        </div>
+    </x-ui.card>
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div class="xl:col-span-2">

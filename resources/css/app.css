@@ -1442,3 +1442,25 @@ pre[class*='language-'].line-numbers {
   direction: rtl;
   text-align: right;
 }
+
+.price-old-slash {
+  position: relative;
+  display: inline-block;
+}
+
+.price-old-slash::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -6%;
+  width: 112%;
+  height: 2px;
+  border-radius: 999px;
+  background: #e5484d;
+  transform: rotate(-10deg);
+  pointer-events: none;
+}
+
+.dark .price-old-slash::after {
+  background: #ff7b72;
+}

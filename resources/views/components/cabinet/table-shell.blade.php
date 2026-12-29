@@ -131,7 +131,7 @@
             <p class="text-sm font-medium text-gray-700 dark:text-gray-300"
                 x-text="labels.locked.replace(':allowed', meta.allowed_count || 0).replace(':total', meta.total_products || 0).replace(':locked', meta.locked_count || 0)">
             </p>
-            <x-ui.button as="a" :href="route('profile.edit')" variant="outline" size="sm">
+            <x-ui.button as="a" :href="route('plans.index')" variant="outline" size="sm">
                 {{ __('mypolka.subscription.limit.action') }}
             </x-ui.button>
         </div>

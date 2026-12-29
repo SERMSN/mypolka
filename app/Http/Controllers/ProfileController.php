@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Services\Media\AvatarStore;
+use App\Services\Subscriptions\SubscriptionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +12,7 @@ use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
-    public function edit(Request $request): View
+    public function edit(Request $request, SubscriptionService $subscriptions): View
     {
         $user = $request->user();
 
@@ -19,6 +20,9 @@ class ProfileController extends Controller
             'title' => __('mypolka.meta.profile.title'),
             'user' => $user,
             'storeCount' => $user->stores()->count(),
+            'subscription' => $subscriptions->current($user),
+            'subscriptionStatus' => $subscriptions->status($user),
+            'subscriptionDaysRemaining' => $subscriptions->daysRemaining($user),
         ]);
     }
 

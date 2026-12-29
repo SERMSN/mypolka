@@ -35,6 +35,7 @@ use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\ReviewsController;
 use App\Http\Controllers\StocksController;
 use App\Http\Controllers\StoreController;
+use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\UnitEconomicsController;
 use App\Http\Middleware\EnsureStoreExists;
 use Illuminate\Support\Facades\Route;
@@ -84,6 +85,9 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/stores', [StoreController::class, 'index'])->name('stores.index');
+    Route::get('/plans', [SubscriptionController::class, 'index'])->name('plans.index');
+    Route::post('/subscription/activate', [SubscriptionController::class, 'activate'])->name('subscription.activate');
+    Route::post('/subscription/extend', [SubscriptionController::class, 'extend'])->name('subscription.extend');
     Route::get('/stores/create', [StoreController::class, 'create'])->name('stores.create');
     Route::post('/stores', [StoreController::class, 'store'])->name('stores.store');
     Route::get('/stores/{store}/edit', [StoreController::class, 'edit'])->name('stores.edit');
