@@ -42,6 +42,36 @@
             'enabled' => auth()->check(),
             'endpoint' => route('api.cabinet.counters'),
         ];
+        $subscriptionBanner = null;
+
+        if (auth()->check()) {
+            $subscriptionAccess = app(\App\Services\Subscriptions\ProductAccessService::class)
+                ->forUser(auth()->user());
+
+            if ($subscriptionAccess->expired) {
+                $subscriptionBanner = [
+                    'key' => 'expired',
+                    'title' => __('mypolka.subscription.expired.title'),
+                    'text' => __('mypolka.subscription.expired.text', [
+                        'visible' => $subscriptionAccess->allowedCount(),
+                        'total' => $subscriptionAccess->totalProducts,
+                        'locked' => $subscriptionAccess->lockedCount(),
+                    ]),
+                    'action' => __('mypolka.subscription.expired.action'),
+                ];
+            } elseif ($subscriptionAccess->hasLocked()) {
+                $subscriptionBanner = [
+                    'key' => 'limit',
+                    'title' => __('mypolka.subscription.limit.title'),
+                    'text' => __('mypolka.subscription.limit.text', [
+                        'visible' => $subscriptionAccess->allowedCount(),
+                        'total' => $subscriptionAccess->totalProducts,
+                        'locked' => $subscriptionAccess->lockedCount(),
+                    ]),
+                    'action' => __('mypolka.subscription.limit.action'),
+                ];
+            }
+        }
     @endphp
     <!-- Theme Store -->
     <script>
@@ -386,6 +416,22 @@
                     <x-ui.alert variant="destructive" class="mb-6 p-4">
                         <x-svg.octagon-alert class="size-5" />
                         <x-ui.alert.description>{{ session('error') }}</x-ui.alert.description>
+                    </x-ui.alert>
+                @endif
+                @if ($subscriptionBanner !== null)
+                    <x-ui.alert variant="warning" class="mb-6 p-4">
+                        <x-svg.alert-triangle class="size-5" />
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-semibold text-warning-700 dark:text-warning-400">
+                                {{ $subscriptionBanner['title'] }}
+                            </p>
+                            <p class="mt-0.5 text-sm text-warning-700 dark:text-warning-300">
+                                {{ $subscriptionBanner['text'] }}
+                            </p>
+                        </div>
+                        <x-ui.button as="a" :href="route('profile.edit')" variant="outline" size="sm">
+                            {{ $subscriptionBanner['action'] }}
+                        </x-ui.button>
                     </x-ui.alert>
                 @endif
                 @yield('content')

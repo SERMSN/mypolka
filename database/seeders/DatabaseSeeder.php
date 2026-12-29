@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use App\Services\DemoDataService;
+use App\Services\Subscriptions\SubscriptionService;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -28,5 +29,6 @@ class DatabaseSeeder extends Seeder
         ]);
 
         app(DemoDataService::class)->seedForSeller($seller);
+        app(SubscriptionService::class)->backfillExistingAccounts();
     }
 }

@@ -88,7 +88,7 @@ class CabinetAlertService
         foreach ($this->analytics->stockRows($seller, $period, $marketplace) as $row) {
             $days = $row['days_of_stock_raw'];
 
-            if ($days === null || $days >= 7) {
+            if ($days === null || $days >= (int) config('cabinet.stock.low_days', 7)) {
                 continue;
             }
 
@@ -100,7 +100,9 @@ class CabinetAlertService
             $alerts[] = $this->make(
                 $id,
                 AlertType::StockLow,
-                $days < 3 ? AlertSeverity::Critical : AlertSeverity::Warning,
+                $days < (int) config('cabinet.stock.critical_days', 3)
+                    ? AlertSeverity::Critical
+                    : AlertSeverity::Warning,
                 __('mypolka.cabinet.alerts.titles.stock_low', [
                     'product' => $row['name'],
                     'days' => Format::number((int) floor($days)),
@@ -121,7 +123,7 @@ class CabinetAlertService
         foreach ($this->advertising->rows($seller, $period, $marketplace) as $row) {
             $drr = (float) $row['drr_raw'];
 
-            if ($drr < 25) {
+            if ($drr < (float) config('cabinet.alerts.ad_drr_threshold', 25.0)) {
                 continue;
             }
 
@@ -131,7 +133,9 @@ class CabinetAlertService
             $alerts[] = $this->make(
                 $id,
                 AlertType::AdDrr,
-                $drr >= 40 ? AlertSeverity::Critical : AlertSeverity::Warning,
+                $drr >= (float) config('cabinet.alerts.ad_drr_critical_threshold', 40.0)
+                    ? AlertSeverity::Critical
+                    : AlertSeverity::Warning,
                 __('mypolka.cabinet.alerts.titles.ad_drr', [
                     'campaign' => $row['name'],
                     'drr' => $row['drr'],
@@ -159,7 +163,9 @@ class CabinetAlertService
             $alerts[] = $this->make(
                 $id,
                 AlertType::ReviewUnanswered,
-                $unanswered >= 10 ? AlertSeverity::Critical : AlertSeverity::Warning,
+                $unanswered >= (int) config('cabinet.alerts.unanswered_reviews_critical_count', 10)
+                    ? AlertSeverity::Critical
+                    : AlertSeverity::Warning,
                 __('mypolka.cabinet.alerts.titles.review_unanswered', [
                     'count' => Format::number($unanswered),
                 ]),
@@ -235,7 +241,7 @@ class CabinetAlertService
 
         $resolvedState = $real
             ? AlertResolution::query()
-                ->where('seller_id', $seller->id)
+                ->whereIn('seller_id', $seller->dataStoreIds())
                 ->get()
                 ->mapWithKeys(fn (AlertResolution $resolution): array => [$resolution->alert_id => $resolution->resolved_at])
                 ->all()
@@ -268,7 +274,10 @@ class CabinetAlertService
 
         if ($seller->data_source === 'ozon') {
             AlertResolution::query()->updateOrCreate(
-                ['seller_id' => $seller->id, 'alert_id' => $alertId],
+                [
+                    'seller_id' => $seller->dataStoreIds()[0] ?? $seller->id,
+                    'alert_id' => $alertId,
+                ],
                 ['resolved_at' => now()],
             );
         } else {
@@ -378,7 +387,7 @@ class CabinetAlertService
         }
 
         $run = SyncRun::query()
-            ->where('seller_id', $seller->id)
+            ->whereIn('seller_id', $seller->dataStoreIds())
             ->where('type', $type)
             ->whereIn('status', [SyncRun::STATUS_SUCCESS, SyncRun::STATUS_PARTIAL])
             ->orderByDesc('finished_at')
@@ -397,44 +406,49 @@ class CabinetAlertService
     private function syncErrorAlerts(Seller $seller): array
     {
         $alerts = [];
+        $stores = $seller->isAggregate()
+            ? Seller::query()->whereIn('id', $seller->dataStoreIds())->orderBy('id')->get()
+            : collect([$seller]);
 
-        foreach (array_keys((array) config('ozon.sync.types', [])) as $type) {
-            $run = SyncRun::query()
-                ->where('seller_id', $seller->id)
-                ->where('type', $type)
-                ->whereIn('status', [SyncRun::STATUS_SUCCESS, SyncRun::STATUS_PARTIAL, SyncRun::STATUS_FAILED])
-                ->with('latestError')
-                ->orderByDesc('finished_at')
-                ->orderByDesc('id')
-                ->first();
+        foreach ($stores as $store) {
+            foreach (array_keys((array) config('ozon.sync.types', [])) as $type) {
+                $run = SyncRun::query()
+                    ->where('seller_id', $store->id)
+                    ->where('type', $type)
+                    ->whereIn('status', [SyncRun::STATUS_SUCCESS, SyncRun::STATUS_PARTIAL, SyncRun::STATUS_FAILED])
+                    ->with('latestError')
+                    ->orderByDesc('finished_at')
+                    ->orderByDesc('id')
+                    ->first();
 
-            if ($run === null || ! in_array($run->status, [SyncRun::STATUS_PARTIAL, SyncRun::STATUS_FAILED], true)) {
-                continue;
+                if ($run === null || ! in_array($run->status, [SyncRun::STATUS_PARTIAL, SyncRun::STATUS_FAILED], true)) {
+                    continue;
+                }
+
+                $finishedAt = $run->finished_at ?? $run->created_at ?? CarbonImmutable::now();
+                $message = $run->error ?: __('mypolka.sync.completedWithErrors');
+                $category = $run->latestError?->categoryLabel() ?? __('mypolka.sync.error_categories.unknown');
+
+                $alerts[] = $this->make(
+                    'sync_error|run|'.$run->id,
+                    AlertType::SyncError,
+                    $run->status === SyncRun::STATUS_FAILED ? AlertSeverity::Critical : AlertSeverity::Warning,
+                    __('mypolka.cabinet.alerts.titles.sync_error_run', [
+                        'account' => $store->store_name,
+                        'type' => $run->typeLabel(),
+                    ]),
+                    __('mypolka.cabinet.alerts.descriptions.sync_error_run', [
+                        'category' => $category,
+                        'message' => Str::limit((string) $message, 180),
+                    ]),
+                    CarbonImmutable::instance($finishedAt),
+                    null,
+                    'ozon',
+                    route('stores.operations', $store),
+                    'account',
+                    (string) $store->id,
+                );
             }
-
-            $finishedAt = $run->finished_at ?? $run->created_at ?? CarbonImmutable::now();
-            $message = $run->error ?: __('mypolka.sync.completedWithErrors');
-            $category = $run->latestError?->categoryLabel() ?? __('mypolka.sync.error_categories.unknown');
-
-            $alerts[] = $this->make(
-                'sync_error|run|'.$run->id,
-                AlertType::SyncError,
-                $run->status === SyncRun::STATUS_FAILED ? AlertSeverity::Critical : AlertSeverity::Warning,
-                __('mypolka.cabinet.alerts.titles.sync_error_run', [
-                    'account' => $seller->store_name,
-                    'type' => $run->typeLabel(),
-                ]),
-                __('mypolka.cabinet.alerts.descriptions.sync_error_run', [
-                    'category' => $category,
-                    'message' => Str::limit((string) $message, 180),
-                ]),
-                CarbonImmutable::instance($finishedAt),
-                null,
-                'ozon',
-                route('stores.operations', $seller),
-                'account',
-                (string) $seller->id,
-            );
         }
 
         return $alerts;

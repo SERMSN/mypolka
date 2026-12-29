@@ -29,8 +29,10 @@ class StoreController extends Controller
             'stores' => $stores,
             'activeStore' => $context->current($user),
             'storeLimit' => $limit->limitFor($user),
+            'marketplaceLimit' => $limit->marketplaceLimitFor($user),
             'canCreate' => $limit->canCreate($user),
             'storeCount' => $stores->count(),
+            'marketplaceCount' => $limit->marketplaceCount($user),
         ]);
     }
 
@@ -48,6 +50,8 @@ class StoreController extends Controller
             'title' => __('mypolka.stores.createTitle'),
             'store' => null,
             'isEdit' => false,
+            'allowedMarketplaces' => $limit->availableMarketplaces($user),
+            'marketplaceLimit' => $limit->marketplaceLimitFor($user),
         ]);
     }
 
@@ -67,6 +71,13 @@ class StoreController extends Controller
 
         $data = $request->validated();
         $marketplace = $data['marketplace'];
+
+        if (! $limit->canUseMarketplace($user, $marketplace)) {
+            return redirect()
+                ->route('stores.index')
+                ->with('error', __('mypolka.stores.marketplaceLimitReached'));
+        }
+
         $isOzon = $marketplace === 'ozon';
         $dataSource = $this->dataSourceFor($marketplace);
 
@@ -80,7 +91,6 @@ class StoreController extends Controller
                 'client_id' => $this->requiresClientId($marketplace) ? ($data['client_id'] ?? null) : null,
                 'performance_client_id' => $isOzon ? ($data['performance_client_id'] ?? null) : null,
                 'performance_client_secret' => $isOzon ? ($data['performance_client_secret'] ?? null) : null,
-                'monthly_goal' => $data['monthly_goal'] ?? null,
             ]);
         });
 
@@ -148,11 +158,6 @@ class StoreController extends Controller
             $newPerformanceSecret = $data['performance_client_secret'];
         }
 
-        $newMonthlyGoal = $store->monthly_goal;
-        if (array_key_exists('monthly_goal', $data)) {
-            $newMonthlyGoal = $data['monthly_goal'];
-        }
-
         $newDataSource = $oldDataSource === 'demo' ? 'demo' : $this->dataSourceFor($marketplace);
         $credentialsChanged = $newApiKey !== $oldApiKey || $newClientId !== $oldClientId;
         $performanceCredentialsChanged = $newPerformanceClientId !== $oldPerformanceClientId
@@ -166,7 +171,6 @@ class StoreController extends Controller
             $newClientId,
             $newPerformanceClientId,
             $newPerformanceSecret,
-            $newMonthlyGoal,
             $newDataSource,
             $credentialsChanged,
             $performanceCredentialsChanged,
@@ -178,7 +182,6 @@ class StoreController extends Controller
             $store->client_id = $newClientId;
             $store->performance_client_id = $newPerformanceClientId;
             $store->performance_client_secret = $newPerformanceSecret;
-            $store->monthly_goal = $newMonthlyGoal;
 
             if ($newDataSource !== 'ozon' || $credentialsChanged) {
                 $store->connection_status = 'unchecked';
@@ -309,6 +312,14 @@ class StoreController extends Controller
             'title' => __('mypolka.stores.operations.title'),
             'store' => $store,
             'operations' => $operations->forStore($store),
+        ]);
+    }
+
+    public function operationsAll(Request $request, OzonOperationsService $operations): View
+    {
+        return view('pages.stores.operations-all', [
+            'title' => __('mypolka.meta.sync.title'),
+            'operations' => $operations->allStores($request->user()),
         ]);
     }
 

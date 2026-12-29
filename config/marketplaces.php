@@ -9,6 +9,7 @@
  */
 return [
     'wildberries' => [
+        'enabled' => true,
         'label' => 'mypolka.marketplaces.wildberries',
         'short_label' => 'mypolka.marketplaces.short.wildberries',
         'color' => '#CB11AB',
@@ -19,6 +20,7 @@ return [
         ],
     ],
     'ozon' => [
+        'enabled' => true,
         'label' => 'mypolka.marketplaces.ozon',
         'short_label' => 'mypolka.marketplaces.short.ozon',
         'color' => '#005BFF',
@@ -29,6 +31,7 @@ return [
         ],
     ],
     'yandex_market' => [
+        'enabled' => true,
         'label' => 'mypolka.marketplaces.yandex_market',
         'short_label' => 'mypolka.marketplaces.short.yandex_market',
         'color' => '#FFCC00',

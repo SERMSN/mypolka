@@ -68,6 +68,11 @@ test('a user can upload and remove a profile avatar', function () {
     Storage::disk('public')->assertExists($user->avatar_path);
 
     $this->actingAs($user)
+        ->get('/profile')
+        ->assertOk()
+        ->assertSee($user->avatar_url, false);
+
+    $this->actingAs($user)
         ->patch('/profile', [
             'name' => $user->name,
             'email' => $user->email,

@@ -94,7 +94,11 @@ class CabinetUnitEconomicsService
                 'label' => __('mypolka.cabinet.unit_economics.cards.drr'),
                 'value' => Format::percent($drr, 1),
                 'hint' => __('mypolka.cabinet.unit_economics.cards.drr_hint'),
-                'tone' => $drr > 25 ? 'red' : ($drr > 10 ? 'amber' : 'green'),
+                'tone' => $drr > (float) config('cabinet.unit_economics.drr_threshold', 25.0)
+                    ? 'red'
+                    : ($drr > (float) config('cabinet.unit_economics.drr_warning_threshold', 10.0)
+                        ? 'amber'
+                        : 'green'),
             ],
         ];
 
@@ -174,10 +178,16 @@ class CabinetUnitEconomicsService
                 'profit_tone' => $profit >= 0 ? 'green' : 'red',
                 'margin' => Format::percent($margin, 1),
                 'margin_raw' => $margin,
-                'margin_tone' => $margin < 0 ? 'red' : ($margin < 15 ? 'amber' : 'green'),
+                'margin_tone' => $margin < 0
+                    ? 'red'
+                    : ($margin < (float) config('cabinet.analytics.low_margin_percent', 15.0) ? 'amber' : 'green'),
                 'drr' => Format::percent($drr, 1),
                 'drr_raw' => $drr,
-                'drr_tone' => $drr > 25 ? 'red' : ($drr > 10 ? 'amber' : 'green'),
+                'drr_tone' => $drr > (float) config('cabinet.unit_economics.drr_threshold', 25.0)
+                    ? 'red'
+                    : ($drr > (float) config('cabinet.unit_economics.drr_warning_threshold', 10.0)
+                        ? 'amber'
+                        : 'green'),
                 'profit_per_unit' => Format::currency($profitPerUnit),
                 'profit_per_unit_raw' => $profitPerUnit,
             ];

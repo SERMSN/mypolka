@@ -4,6 +4,7 @@ namespace App\Services\Cabinet;
 
 use App\Models\FinanceAccrual;
 use App\Models\Seller;
+use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Cabinet\FinanceType;
 use App\Support\Format;
@@ -14,14 +15,13 @@ use Carbon\CarbonImmutable;
  */
 class CabinetFinanceService
 {
-    private const STORAGE_RATE = 0.01;
-
-    private const PAYOUT_SHARE = 0.55;
-
     /** @var array<int, list<array<string, mixed>>> */
     private array $transactions = [];
 
-    public function __construct(private readonly CabinetDataService $data) {}
+    public function __construct(
+        private readonly CabinetDataService $data,
+        private readonly ProductAccessService $products,
+    ) {}
 
     /**
      * @return array{cards: list<array<string, mixed>>, donut: array<string, mixed>}
@@ -240,7 +240,7 @@ class CabinetFinanceService
                 $bucket['amounts'][FinanceType::Sale->value] = ($bucket['amounts'][FinanceType::Sale->value] ?? 0.0) + $total * $weight;
                 $bucket['amounts'][FinanceType::Commission->value] = ($bucket['amounts'][FinanceType::Commission->value] ?? 0.0) - round($total * $rate * $weight, 2);
                 $bucket['amounts'][FinanceType::Logistics->value] = ($bucket['amounts'][FinanceType::Logistics->value] ?? 0.0) - $logistics * $weight;
-                $bucket['amounts'][FinanceType::Storage->value] = ($bucket['amounts'][FinanceType::Storage->value] ?? 0.0) - round($total * self::STORAGE_RATE * $weight, 2);
+                $bucket['amounts'][FinanceType::Storage->value] = ($bucket['amounts'][FinanceType::Storage->value] ?? 0.0) - round($total * (float) config('cabinet.finance.storage_rate', 0.01) * $weight, 2);
 
                 if ($order->status === 'returned') {
                     $bucket['amounts'][FinanceType::Refund->value] = ($bucket['amounts'][FinanceType::Refund->value] ?? 0.0) - $total * $weight;
@@ -263,7 +263,7 @@ class CabinetFinanceService
 
                 $payoutDate = $monthStart->setDay(15)->setTime(10, 0);
                 if ($payoutDate->lte($now) && $net > 0) {
-                    $amount = -round($net * self::PAYOUT_SHARE, 2);
+                    $amount = -round($net * (float) config('cabinet.finance.payout_share', 0.55), 2);
                     $this->addBucketAmount($buckets, $payoutDate, $accountId, FinanceType::Payout, $amount);
                 }
 
@@ -340,19 +340,40 @@ class CabinetFinanceService
      */
     private function ozonTransactions(Seller $seller): array
     {
-        $account = $this->data->accounts($seller)[0] ?? null;
-        $accountId = is_array($account) ? (string) ($account['id'] ?? '') : '';
-        $storeName = is_array($account) ? (string) ($account['name'] ?? '') : '';
+        $config = config('marketplaces.ozon');
+        $label = __($config['short_label'] ?? $config['label']);
+        $stores = Seller::query()
+            ->whereIn('id', $seller->dataStoreIds())
+            ->get()
+            ->keyBy('id');
 
-        return FinanceAccrual::query()
-            ->where('seller_id', $seller->id)
+        $accruals = FinanceAccrual::query()
+            ->whereIn('seller_id', $seller->dataStoreIds())
             ->where('marketplace', 'ozon')
             ->orderBy('accrual_date')
             ->orderBy('id')
-            ->get()
-            ->map(function (FinanceAccrual $accrual) use ($seller, $accountId, $storeName): array {
+            ->get();
+        $access = $this->products->forSeller($seller);
+
+        if ($access->hasLocked()) {
+            $accruals = $accruals->filter(function (FinanceAccrual $accrual) use ($access): bool {
+                if (! $accrual->sku) {
+                    return true;
+                }
+
+                return $access->allows($accrual->marketplace.':'.$accrual->sku);
+            })->values();
+        }
+
+        return $accruals
+            ->map(function (FinanceAccrual $accrual) use ($seller, $stores, $label): array {
                 $occurredAt = CarbonImmutable::instance($accrual->accrual_date)->setTime(12, 0);
                 $type = FinanceType::fromOzonTypeId($accrual->type_id);
+                $store = $stores->get($accrual->seller_id);
+                $storeName = $store !== null
+                    ? $store->store_name.' · '.$label
+                    : $seller->store_name.' · '.$label;
+                $accountId = 'ozon-'.$accrual->seller_id;
 
                 return [
                     'id' => 'ozon-accrual-'.$accrual->id,
@@ -360,8 +381,8 @@ class CabinetFinanceService
                     'date' => $occurredAt->toDateString(),
                     'type' => $type->value,
                     'amount' => round((float) $accrual->amount, 2),
-                    'account_id' => $accountId !== '' ? $accountId : 'ozon-'.$seller->id,
-                    'store' => $storeName !== '' ? $storeName : $seller->store_name,
+                    'account_id' => $accountId,
+                    'store' => $storeName,
                     'marketplace' => 'ozon',
                     'document' => sprintf(
                         'OZON-%s-%s',

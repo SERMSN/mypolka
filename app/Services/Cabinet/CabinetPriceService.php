@@ -295,8 +295,9 @@ class CabinetPriceService
         }
 
         if (! $seller->usesDemoData()) {
+            $listingSellerId = (int) ($listing['seller_id'] ?? $seller->id);
             $snapshots = ProductPriceSnapshot::query()
-                ->where('seller_id', $seller->id)
+                ->where('seller_id', $listingSellerId)
                 ->where('marketplace', $listing['marketplace'])
                 ->where('sku', $listing['sku'])
                 ->whereBetween('snapshot_date', [

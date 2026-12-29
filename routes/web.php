@@ -91,6 +91,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/stores/{store}', [StoreController::class, 'destroy'])->name('stores.destroy');
     Route::post('/stores/{store}/check', [StoreController::class, 'checkConnection'])->name('stores.check');
     Route::post('/stores/{store}/sync-catalog', [StoreController::class, 'syncCatalog'])->name('stores.sync-catalog');
+    Route::get('/sync', [StoreController::class, 'operationsAll'])->name('stores.operations.all');
     Route::get('/stores/{store}/operations', [StoreController::class, 'operations'])->name('stores.operations');
     Route::post('/stores/{store}/sync-runs/{run}/retry', [StoreController::class, 'retrySync'])->name('stores.sync-runs.retry');
     Route::post('/stores/{store}/reconcile', [StoreController::class, 'reconcile'])->name('stores.reconcile');

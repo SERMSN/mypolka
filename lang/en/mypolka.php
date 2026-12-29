@@ -742,6 +742,7 @@ return [
             'empty_products' => 'No products found',
             'empty_stocks' => 'No stock data found',
             'empty_finance' => 'No operations found',
+            'locked_products' => 'Available: :allowed of :total products. :locked products are hidden.',
             'empty_advertising' => 'No campaigns found',
             'empty_prices' => 'No prices found',
             'empty_reviews' => 'No reviews found',
@@ -1120,13 +1121,6 @@ return [
                 'title' => 'Stock',
                 'subtitle' => 'Warehouses and deficit',
             ],
-            'goal' => [
-                'title' => 'Monthly goal',
-                'of' => 'of',
-                'remaining' => 'Remaining',
-                'empty' => 'No monthly goal has been set.',
-                'configure' => 'Set goal',
-            ],
             'abc' => [
                 'title' => 'ABC analysis',
                 'subtitle' => 'SKU contribution to revenue',
@@ -1251,6 +1245,18 @@ return [
         'stores' => 'Stores',
         'orders' => 'Orders',
     ],
+    'subscription' => [
+        'expired' => [
+            'title' => 'Subscription expired',
+            'text' => 'Analysis is limited to :visible of :total products. :locked products are hidden.',
+            'action' => 'Renew',
+        ],
+        'limit' => [
+            'title' => 'Product limit for the current plan',
+            'text' => 'Available: :visible of :total products. :locked products are hidden.',
+            'action' => 'Change plan',
+        ],
+    ],
     'stores' => [
         'title' => 'Stores',
         'subtitle' => 'Manage the stores connected to your account. Each store has its own name, marketplace, API connection and data.',
@@ -1270,8 +1276,6 @@ return [
         'identityLocked' => 'The marketplace and store name are fixed after creation and cannot be changed.',
         'identityLockedApi' => 'The marketplace and store name are fixed after creation. The name is taken from the :marketplace API.',
         'storeNamePlaceholder' => 'Nordic Home',
-        'monthlyGoalPlaceholder' => 'For example, 500000',
-        'monthlyGoalHint' => 'Leave empty to calculate automatically from recent sales.',
         'connectionTitle' => 'API connection',
         'connectionSubtitle' => 'Credentials for connecting this store to the marketplace. Ozon credentials can be validated after saving; other integrations are still reserved for later.',
         'apiKeyPlaceholder' => 'API key or token',
@@ -1323,6 +1327,16 @@ return [
             'alreadyRunning' => 'A sync is already in progress for this store.',
             'lastSynced' => 'Last sync',
             'neverSynced' => 'Not synced yet',
+        ],
+        'operations_all' => [
+            'subtitle' => 'Latest runs and errors for every Ozon store in the account.',
+            'stores' => 'Ozon stores',
+            'stores_hint' => 'stores with sync operations',
+            'empty_title' => 'No Ozon stores',
+            'empty_text' => 'Add an Ozon store to see synchronization operations.',
+            'open_operations' => 'All store operations',
+            'open_store' => 'Store settings',
+            'performance' => 'Performance',
         ],
         'operations' => [
             'button' => 'Sync operations',
@@ -1416,8 +1430,12 @@ return [
         'deleteConfirm' => 'Delete this store? All orders and data of the store will be removed.',
         'cannotDeleteLast' => 'You cannot delete the last store.',
         'limitReached' => 'Store limit reached for the current plan.',
+        'marketplaceLimitReached' => 'Marketplace limit reached for the current plan.',
         'count' => 'Stores: :count of :limit',
         'countUnlimited' => 'Stores: :count',
+        'marketplaceCount' => 'Marketplaces: :count of :limit',
+        'marketplaceCountUnlimited' => 'Marketplaces: :count',
+        'marketplaceLimitHint' => 'Current plan allows :limit marketplace(s). Existing marketplaces can still receive more stores.',
         'errorTitle' => 'Please fix the highlighted fields and try again.',
     ],
     'sync' => [
@@ -1532,7 +1550,6 @@ return [
         'password' => 'Password',
         'name' => 'Full name',
         'store_name' => 'Store name',
-        'monthly_goal' => 'Monthly goal, ₽',
         'api_key' => 'API key',
         'client_id' => 'Client ID',
         'performance_client_id' => 'Performance Client ID',
@@ -1643,6 +1660,10 @@ return [
         'stores' => [
             'title' => 'Stores · myPolka',
             'description' => 'Manage the stores connected to your seller account, their marketplaces and settings.',
+        ],
+        'sync' => [
+            'title' => 'Synchronization · myPolka',
+            'description' => 'Latest Ozon sync runs and errors for every store in the account.',
         ],
     ],
     'orders' => [

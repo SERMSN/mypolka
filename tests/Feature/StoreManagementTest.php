@@ -65,30 +65,6 @@ test('the store settings form exposes connection fields and no avatar choice', f
         ->assertDontSee('All marketplaces');
 });
 
-test('a store monthly goal can be configured and cleared', function () {
-    $user = User::factory()->create();
-    $store = $user->stores()->create(['store_name' => 'Ozon Store', 'marketplace' => 'ozon']);
-
-    $this->actingAs($user)
-        ->get(route('stores.edit', $store))
-        ->assertOk()
-        ->assertSee('name="monthly_goal"', false)
-        ->assertSee(__('mypolka.stores.monthlyGoalHint'));
-
-    $this->actingAs($user)
-        ->patch(route('stores.update', $store), ['monthly_goal' => 125000])
-        ->assertRedirect(route('stores.index'))
-        ->assertSessionHas('status');
-
-    expect($store->fresh()->monthly_goal)->toBe(125000);
-
-    $this->actingAs($user)
-        ->patch(route('stores.update', $store), ['monthly_goal' => ''])
-        ->assertRedirect(route('stores.index'));
-
-    expect($store->fresh()->monthly_goal)->toBeNull();
-});
-
 test('the store settings lock the marketplace and use the API company name', function () {
     $user = User::factory()->create();
     $store = $user->stores()->create([

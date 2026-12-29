@@ -21,6 +21,7 @@
         $identityHint = $store?->marketplace === 'ozon'
             ? __('mypolka.stores.identityLockedApi', ['marketplace' => $store->marketplaceLabel()])
             : __('mypolka.stores.identityLocked');
+        $allowedMarketplaces ??= array_keys(config('marketplaces', []));
     @endphp
 
     <x-common.page-breadcrumb page-title="mypolka.stores.title" />
@@ -97,7 +98,8 @@
                                     {{ __('mypolka.stores.marketplacePlaceholder') }}
                                 </option>
                                 @foreach (config('marketplaces', []) as $key => $marketplace)
-                                    <option value="{{ $key }}" @selected($marketplaceValue === $key)>
+                                    <option value="{{ $key }}" @selected($marketplaceValue === $key)
+                                        @disabled(! in_array($key, $allowedMarketplaces, true))>
                                         {{ __($marketplace['label']) }}
                                     </option>
                                 @endforeach
@@ -105,22 +107,16 @@
                             <x-svg.chevron-down class="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
                         </span>
                         <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.stores.marketplaceHint') }}</p>
+                        @if (! $identityLocked && ($marketplaceLimit ?? null) !== null)
+                            <p class="text-xs text-gray-500 dark:text-gray-400">
+                                {{ __('mypolka.stores.marketplaceLimitHint', ['limit' => $marketplaceLimit]) }}
+                            </p>
+                        @endif
                         @error('marketplace')
                             <x-ui.field.error>{{ $message }}</x-ui.field.error>
                         @enderror
                     </x-ui.field>
 
-                    <x-ui.field data-invalid="{{ $errors->has('monthly_goal') ? 'true' : 'false' }}" class="gap-1.5">
-                        <x-ui.field.label for="monthly_goal">{{ __('mypolka.fields.monthly_goal') }}</x-ui.field.label>
-                        <x-ui.input id="monthly_goal" name="monthly_goal" type="number" min="0" step="1"
-                            value="{{ old('monthly_goal', $store?->monthly_goal) }}"
-                            inputmode="numeric" placeholder="{{ __('mypolka.stores.monthlyGoalPlaceholder') }}"
-                            aria-invalid="{{ $errors->has('monthly_goal') ? 'true' : 'false' }}" />
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.stores.monthlyGoalHint') }}</p>
-                        @error('monthly_goal')
-                            <x-ui.field.error>{{ $message }}</x-ui.field.error>
-                        @enderror
-                    </x-ui.field>
                 </div>
 
                 <div class="space-y-5 border-t border-gray-100 pt-6 dark:border-gray-800">

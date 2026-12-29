@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CabinetFilterRequest;
 use App\Http\Requests\FinanceIndexRequest;
 use App\Services\Cabinet\CabinetFinanceService;
+use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetTable;
 use App\Support\Cabinet\FinanceType;
 use App\Support\Format;
@@ -30,9 +31,13 @@ class FinanceController extends Controller
         ]);
     }
 
-    public function index(FinanceIndexRequest $request, CabinetFinanceService $finance): JsonResponse
-    {
+    public function index(
+        FinanceIndexRequest $request,
+        CabinetFinanceService $finance,
+        ProductAccessService $products,
+    ): JsonResponse {
         $seller = $request->user()->ensureSeller();
+        $access = $products->forSeller($seller);
         $validated = $request->validated();
         $period = $request->period();
         $marketplace = $request->marketplace();
@@ -91,7 +96,7 @@ class FinanceController extends Controller
 
         return response()->json([
             'data' => array_map(fn (array $row): array => $this->present($row), $paginator->items()),
-            'meta' => CabinetTable::meta($paginator),
+            'meta' => CabinetTable::meta($paginator, $access->tableMeta($paginator->total())),
             'state' => [
                 'sort' => $sort,
                 'dir' => $dir,

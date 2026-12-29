@@ -23,8 +23,10 @@ and Ozon alert resolutions are persisted locally.
    closed: Performance campaigns/statistics, real Advertising and actual ad spend. **Stage 4.4 —**
    closed: reviews/comments/replies and real Ozon product-card quality. **Stage 4.5 —** closed:
    stock history, real Ozon alerts and sync operations. Stage 4 for Ozon is closed; then
-   Wildberries/Yandex integration, production hardening and tariffs/subscriptions on top of the
-   `StoreLimit` hook.
+   Stage 8.0–8.3 are closed: DB-backed business settings, seeded subscription plans,
+   trial creation, existing-account backfill, subscription lifecycle and store/marketplace
+   limits, product limits and expired mode. Remaining Stage 8 work is UI and admin settings.
+   Wildberries/Yandex integration and production hardening remain.
 
 Keep this list and the stage sections in `README.md` in sync when the roadmap changes.
 The detailed checklist lives in `ROADMAP.md`.
@@ -175,6 +177,8 @@ JSON endpoints:
 - `POST /stores/{store}/check` (Ozon connection check);
 - `POST /stores/{store}/sync-catalog` (queues an Ozon catalog sync);
 - `GET /stores/{store}/operations` (Ozon sync diagnostics, runs, errors, retry and reconciliation);
+- `GET /sync` (All stores Ozon sync overview: latest runs and errors per Ozon store; the sidebar
+  links here when All stores is selected);
 - `GET /api/stores/{store}/operations/runs`, `/errors` (paged/filterable/sortable operations tables);
 - `POST /stores/{store}/sync-runs/{run}/retry`;
 - `POST /stores/{store}/reconcile`;
@@ -211,12 +215,20 @@ Product cost routes:
   `marketplace`, `data_source`, connection state, `api_key`, `client_id`, and optional Performance
   credentials; Ozon stores also keep `subscription_type`, `api_key_expires_at`, `api_methods`,
   `roles_checked_at`, `reviews_synced_at`, `reviews_unavailable` and
-  `reviews_unavailable_reason`. `sellers.monthly_goal` is an optional integer target in rubles
-  (null means automatic). The `users` table owns `phone`, `inn`, profile `avatar_path` and `store_limit`. The
+  `reviews_unavailable_reason`. The `users` table owns `phone`, `inn`, profile `avatar_path` and `store_limit`. The
   old `sellers.avatar_path` column is legacy data only: store avatars are no longer editable or
   displayed.
 - `User::stores()` is the canonical relationship. `User::seller()` is kept only for legacy
   compatibility and tests; do not use it to resolve the active workspace in new code.
+- In All stores mode `StoreContext::aggregate()` creates a synthetic seller with negative `id`.
+  When any underlying store has `data_source = ozon`, the aggregate seller also gets
+  `data_source = ozon` so an empty/non-Ozon store cannot blank the Ozon workspace; use
+  `Seller::dataStoreIds()` (never the negative id directly) for seller-scoped Ozon queries, and
+  return one account row per underlying store. This keeps Products, Prices, Stocks, Finance,
+  Reviews, Advertising, product cards, unit economics and alerts filtered by the shared
+  marketplace/store filters. Real non-Ozon marketplace integration is not implemented yet:
+  WB/Yandex stores created now use `data_source = none` and contribute no real data until their
+  own data source and service support are added.
 - `StoreRequest` requires exactly one marketplace for every created/edited store. The store form
   no longer offers “All marketplaces”; registration does not create a store. Existing legacy rows with `marketplace = null` remain
   readable and show “Marketplace not set” until edited; `CabinetDataService::marketplaceKeys()`
@@ -248,7 +260,8 @@ Product cost routes:
   Performance failure does not invalidate the Seller connection. The Performance token is cached
   per store and cleared when Performance credentials or the data source change. The check is
   available only for Ozon-source stores. Seller API base URL, timeout, retry and rate-limit
-  settings live in `config/ozon.php`; local `.env` points to `http://mock-ozon:8090`.
+  defaults live in `config/ozon.php` and are seeded into the `ozon` settings group; local
+  `.env` points to `http://mock-ozon:8090` before seeding.
 - Ozon catalog sync is implemented in `App\Services\Ozon\OzonCatalogSyncService`: product list
   pagination, info, attributes, descriptions, content rating and category tree are fetched,
   normalized and upserted into `products`. The sync is idempotent, marks products missing from a
@@ -387,9 +400,11 @@ Product cost routes:
   honoured. Requests that validate local filters with store accounts/warehouses
   (`StockIndexRequest`, `FinanceIndexRequest`) use `ensureSeller()` so they see the aggregate.
 - `App\Services\Stores\StoreLimit` resolves the limit from `users.store_limit`, then
-  `config('stores.default_limit')`. The current fallback is unlimited; future subscription
-  plans should populate the per-account limit instead of editing controllers. `StoreController`
-  checks it on every create path.
+  the current subscription plan's `max_stores`, then `config('stores.default_limit')` for
+  accounts without a subscription. Marketplace limits use the plan's `max_marketplaces`;
+  manual `users.store_limit` does not replace a plan marketplace limit. `StoreController`
+  checks both limits on every create path and the store form disables unavailable
+  marketplaces.
 - `StoreController` is the account-level CRUD module (`/stores`, `/stores/create`, edit/update/
   check/sync-catalog/operations/retry/reconcile/activate/activate-all/delete). Ownership is checked with
   `abort_unless($store->user_id === $request->user()->id, 404)`; there is no implicit global
@@ -408,6 +423,32 @@ Product cost routes:
   Email, phone and INN are set at registration and rendered read-only;
   `ProfileUpdateRequest` intentionally omits them and `ProfileController` never updates them.
   Do not reintroduce store avatar upload fields or editable email/phone/INN.
+
+### Settings and subscription plans
+
+- `settings` stores business settings as dot-key/value JSON rows. `SettingsService` seeds
+  missing defaults from config, applies rows over runtime config and persists overrides;
+  `SettingsServiceProvider` overlays them at boot. Seeded groups are `marketplaces`, `stores`,
+  `ozon`, `cabinet` and `subscription`. Infrastructure secrets stay in `.env`/config.
+- Keep defaults in the config files. The DB is authoritative after seeding; a missing DB row
+  falls back to the config default. `marketplaces.*.enabled = false` removes a marketplace from
+  the effective config (settings provider filters it after overlay).
+- `subscription_plans` holds the hidden `trial` plan and public `start`, `standard` and `pro`
+  plans with monthly price, store/marketplace/product limits and localized names. Seed data is
+  in migration `2026_12_30_000035_seed_subscription_plans`.
+- `subscriptions` holds one current subscription per user (`plan_id`, `period`, `source`,
+  `starts_at`, `ends_at`). `SubscriptionService` provisions a 14-day trial on registration,
+  backfills existing accounts with `standard` for one month, and implements activate/extend/
+  switch/expiry plus status and days-remaining helpers. `StoreLimit` now enforces the plan's
+  store and marketplace limits.
+- `ProductAccessService` resolves the account-wide product limit: active plans use
+  `max_products`, trial stays unlimited, and expired accounts use
+  `subscription.expired_visible_products` (2). The visible set is the first N stable listing IDs;
+  product data is never deleted. `CabinetDataService` filters catalog and orders (with per-order
+  item allocation and totals), Finance filters Ozon accruals by SKU, Reviews filter by listing,
+  and order queries/presenters/reports use the same scope. The app layout shows the expired or
+  over-limit banner; table APIs add `allowed_count`, `locked_count` and `total_products` meta,
+  and the table shell shows a blurred locked-products preview.
 
 ### Registration, sign-in and onboarding
 
@@ -490,10 +531,8 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 
 ### Services
 
-- `CabinetDataService` — seller accounts, warehouses, marketplace metadata, listing catalog and
-  goal target. A positive `sellers.monthly_goal` overrides the automatic target; null falls back
-  to the recent-sales calculation, and All stores sums per-store targets. For `demo` stores
-  catalog/accounts/warehouses are deterministic fixtures; for
+- `CabinetDataService` — seller accounts, warehouses, marketplace metadata and listing catalog.
+  For `demo` stores catalog/accounts/warehouses are deterministic fixtures; for
   `ozon` stores the catalog reads present, non-archived rows from `products` and warehouses read
   current `product_stock_snapshots`; Ozon accounts expose one real store/account for Finance
   filters and store breakdowns. The other generated fixture services must not run for non-demo
@@ -550,6 +589,11 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 - `StoreContext` — active-store resolution, all-stores mode and the synthetic aggregate store
   scope (including the `current()`/`isAll()`/`activateAll()` API).
 - `StoreLimit` — per-account store creation limit for the future subscription layer.
+- `SettingsService` — DB-backed business settings, config overlay and default seeding.
+- `SubscriptionService` — trial provisioning, existing-account backfill, plan activation,
+  extension and switch, effective status and days remaining.
+- `ProductAccessService` — account product universe, plan/expired product visibility,
+  order-query scoping and locked/total table metadata.
 - `DemoDataService` — deterministic demo-account workspace generator; for a store with a
   marketplace it only generates orders in that marketplace. `appendOrdersForSeller()` adds
   additional orders to an existing store, continuing `MP-{sellerId}-{sequence}` numbers through
@@ -597,8 +641,8 @@ follow the same deterministic-fixture approach unless the user asks for persiste
   XLSX (`App\Support\Export\XlsxWriter`, no external package) exports. Products export the
   current catalog regardless of period; orders and finance use the selected period and marketplace.
 - The new sections and the Ozon Sync link are grouped under the sidebar “Tools”
-  (`mypolka.sidebar.tools`), separate from the workspace navigation. Store settings expose the
-  monthly goal field; the dashboard goal card links to that setting.
+  (`mypolka.sidebar.tools`), separate from the workspace navigation. On the dashboard the
+  change feed sits beside the revenue chart; attention spans two columns beside ABC.
 
 ### Async cabinet UI
 
@@ -810,12 +854,23 @@ Important Alpine details:
   history; `OzonAlertsTest` covers real Ozon alert sources/timestamps, sync-error alerts and
   persisted alert resolutions; `OzonOperationsTest` covers error categories, role-method
   diagnostics, review 403 classification, reconciliation scheduling/lookback, the operations
-  page, retry/reconcile actions and credential-reset diagnostics;
+  page, the all-stores operations overview, retry/reconcile actions and credential-reset
+  diagnostics;
+  `SettingsFoundationTest` covers seeded business settings, subscription plans, runtime config
+  override, non-destructive default seeding and marketplace disabling;
+  `SubscriptionLifecycleTest` covers registration trials, existing-account backfill, activation,
+  extension, switching, expiry and days remaining;
+  `SubscriptionLimitsTest` covers plan store/marketplace limits, trial rejection and the
+  marketplace-limit error;
+  `ProductLimitTest` covers plan product caps, stable-ID expiry teasers, API product redaction,
+  order/dashboard scoping, banners and locked-count metadata;
   `AuthTest` covers email/phone/INN registration uniqueness, phone/email login and no-store
   onboarding; `CabinetPagesTest` covers the Store settings
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
   `ProfileTest` covers read-only email/phone/INN, name updates, and `DemoDataOrderAppendTest` covers
   appending orders.
+  `AllStoresOzonTest` covers two real Ozon-source stores in All stores mode: every cabinet table,
+  marketplace filters and per-store Finance filtering must stay populated.
   `OrderApiTest`/`OrdersPageTest` cover the order table filters, sorting and pagination plus the
   four Orders KPI cards and their period/marketplace scope.
   Stage 3 tests cover unit-economics summary/rows/detail, card quality filters and modal data,
@@ -1045,7 +1100,8 @@ Important Alpine details:
 
 ### Add an Ozon sync type
 
-1. Add the type to `config/ozon.php` under `sync.types` (enabled/frequency).
+1. Add the type to `config/ozon.php` under `sync.types` (enabled/frequency) and seed its
+   settings rows for existing installations (`SettingsService::seedDefaults()`).
 2. Implement the read service and map it in `OzonSyncRunner::execute()`.
 3. Add type/mode/status translations if new labels are needed.
 4. Add tests for dispatch, job success/failure/retry, scheduler due, duplicate-run protection and

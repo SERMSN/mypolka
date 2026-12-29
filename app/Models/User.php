@@ -50,6 +50,11 @@ class User extends Authenticatable
         return $this->hasMany(Seller::class);
     }
 
+    public function subscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class);
+    }
+
     /**
      * Return the seller profile, creating a placeholder one when missing.
      */

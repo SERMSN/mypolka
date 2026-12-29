@@ -33,6 +33,7 @@
             'goToPage' => __('mypolka.pagination.go_to_page'),
             'loadError' => __('mypolka.cabinet.table.load_error'),
             'sessionExpired' => __('mypolka.cabinet.table.session_expired'),
+            'locked' => __('mypolka.cabinet.table.locked_products'),
         ],
         'classes' => [
             'link' => ButtonVariants::classes('outline', 'icon'),
@@ -122,6 +123,27 @@
                 </tr>
             </tbody>
         </table>
+    </div>
+
+    <div x-show="(meta.locked_count || 0) > 0" x-cloak
+        class="border-t border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-sm font-medium text-gray-700 dark:text-gray-300"
+                x-text="labels.locked.replace(':allowed', meta.allowed_count || 0).replace(':total', meta.total_products || 0).replace(':locked', meta.locked_count || 0)">
+            </p>
+            <x-ui.button as="a" :href="route('profile.edit')" variant="outline" size="sm">
+                {{ __('mypolka.subscription.limit.action') }}
+            </x-ui.button>
+        </div>
+        <div class="mt-4 space-y-2 pointer-events-none select-none blur-sm" aria-hidden="true">
+            <template x-for="row in 3" :key="row">
+                <div class="flex items-center gap-4 py-2">
+                    <div class="size-9 shrink-0 rounded-lg bg-gray-200 dark:bg-gray-800"></div>
+                    <div class="h-3 w-1/3 rounded bg-gray-200 dark:bg-gray-800"></div>
+                    <div class="ms-auto h-3 w-20 rounded bg-gray-200 dark:bg-gray-800"></div>
+                </div>
+            </template>
+        </div>
     </div>
 
     <div x-show="!loading && !error && meta.total > 0" x-cloak

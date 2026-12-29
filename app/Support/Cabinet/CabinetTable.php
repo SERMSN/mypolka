@@ -31,13 +31,13 @@ final class CabinetTable
     /**
      * @return array<string, mixed>
      */
-    public static function meta(LengthAwarePaginator $paginator): array
+    public static function meta(LengthAwarePaginator $paginator, array $extra = []): array
     {
         $total = $paginator->total();
         $from = $paginator->firstItem();
         $to = $paginator->lastItem();
 
-        return [
+        return array_merge([
             'current_page' => $paginator->currentPage(),
             'last_page' => $paginator->lastPage(),
             'per_page' => $paginator->perPage(),
@@ -54,7 +54,7 @@ final class CabinetTable
             'pages' => self::pageItems($paginator->currentPage(), $paginator->lastPage()),
             'has_previous' => $paginator->previousPageUrl() !== null,
             'has_next' => $paginator->nextPageUrl() !== null,
-        ];
+        ], $extra);
     }
 
     /**

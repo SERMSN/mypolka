@@ -43,16 +43,6 @@ export default function cabinetOverview(config) {
             average_days: "",
             average_days_raw: 0,
         },
-        goal: {
-            target: "",
-            target_raw: 0,
-            revenue: "",
-            revenue_raw: 0,
-            percent: 0,
-            remaining: "",
-            month: "",
-            has_goal: false,
-        },
         abc: {
             a: emptyGroup(),
             b: emptyGroup(),
@@ -126,7 +116,6 @@ export default function cabinetOverview(config) {
                 this.channels = data.channels ?? { total: "", total_raw: 0, segments: [] };
                 this.ads = { ...this.ads, ...(data.ads ?? {}) };
                 this.stocks = { ...this.stocks, ...(data.stocks ?? {}) };
-                this.goal = { ...this.goal, ...(data.goal ?? {}) };
                 this.abc = {
                     ...this.abc,
                     ...(data.abc ?? {}),

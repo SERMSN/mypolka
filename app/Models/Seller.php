@@ -24,7 +24,6 @@ class Seller extends Model
         'ozon_company_name',
         'currency_code',
         'subscription_type',
-        'monthly_goal',
         'api_key_expires_at',
         'api_methods',
         'roles_checked_at',
@@ -106,6 +105,16 @@ class Seller extends Model
         return $this->aggregateStoreIds ?? [];
     }
 
+    /**
+     * Store IDs whose data belongs to this seller scope.
+     *
+     * @return list<int>
+     */
+    public function dataStoreIds(): array
+    {
+        return $this->isAggregate() ? $this->aggregateStoreIds() : [$this->getKey()];
+    }
+
     public function marketplaceLabel(): string
     {
         if (! $this->marketplace || ! config('marketplaces.'.$this->marketplace)) {
@@ -131,7 +140,6 @@ class Seller extends Model
             'performance_checked_at' => 'datetime',
             'reviews_synced_at' => 'datetime',
             'reviews_unavailable' => 'boolean',
-            'monthly_goal' => 'integer',
         ];
     }
 

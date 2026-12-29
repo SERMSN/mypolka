@@ -30,7 +30,8 @@ test('the dashboard renders the async filtered overview shell with the full widg
         ->assertSee('Everything is under control')
         ->assertSee('Channels')
         ->assertSee('Advertising')
-        ->assertSee('Monthly goal')
+        ->assertDontSee('Monthly goal')
+        ->assertSeeInOrder(['What changed', 'Requires attention'])
         ->assertSee('ABC analysis')
         ->assertSee('What changed')
         ->assertSee('Top products by revenue')
@@ -61,7 +62,7 @@ test('the dashboard shell is usable without orders', function () {
         ->assertOk()
         ->assertSee('Empty Store')
         ->assertSee('Net profit')
-        ->assertSee('Monthly goal')
-        ->assertSee('No monthly goal has been set.')
+        ->assertDontSee('Monthly goal')
+        ->assertDontSee('No monthly goal has been set.')
         ->assertSee('Revenue structure');
 });

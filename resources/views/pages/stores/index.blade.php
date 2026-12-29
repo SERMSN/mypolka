@@ -20,6 +20,11 @@
                     {{ __('mypolka.stores.countUnlimited', ['count' => Format::number($storeCount)]) }}
                 @endif
             </p>
+            @if ($marketplaceLimit !== null)
+                <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                    {{ __('mypolka.stores.marketplaceCount', ['count' => Format::number($marketplaceCount), 'limit' => Format::number($marketplaceLimit)]) }}
+                </p>
+            @endif
         </div>
 
         <div class="flex flex-col items-start gap-2 sm:items-end">

@@ -8,6 +8,7 @@ use App\Http\Requests\OrderIndexRequest;
 use App\Models\Order;
 use App\Services\Orders\OrderPresenter;
 use App\Services\Orders\OrderSummaryService;
+use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Format;
 use Illuminate\Http\JsonResponse;
@@ -38,9 +39,13 @@ class OrderController extends Controller
         ]);
     }
 
-    public function index(OrderIndexRequest $request, OrderPresenter $presenter): JsonResponse
-    {
+    public function index(
+        OrderIndexRequest $request,
+        OrderPresenter $presenter,
+        ProductAccessService $products,
+    ): JsonResponse {
         $seller = $request->user()->ensureSeller();
+        $access = $products->forSeller($seller);
         $validated = $request->validated();
 
         $sort = $validated['sort'] ?? 'date';
@@ -55,8 +60,10 @@ class OrderController extends Controller
 
         $range = $period?->range();
 
-        $query = $seller->orderQuery()
-            ->with('items')
+        $query = $products->scopeOrderQuery(
+            $seller->orderQuery()->with(['items', 'seller']),
+            $access,
+        )
             ->when($status, fn ($query) => $query->where('status', $status))
             ->when($marketplace, fn ($query) => $query->where('marketplace', $marketplace))
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search): void {
@@ -99,6 +106,7 @@ class OrderController extends Controller
                 'pages' => $this->pageItems($orders->currentPage(), $orders->lastPage()),
                 'has_previous' => $orders->previousPageUrl() !== null,
                 'has_next' => $orders->nextPageUrl() !== null,
+                ...$access->tableMeta($orders->total()),
             ],
             'state' => [
                 'sort' => $sort,

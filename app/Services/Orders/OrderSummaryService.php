@@ -4,6 +4,7 @@ namespace App\Services\Orders;
 
 use App\Models\Order;
 use App\Models\Seller;
+use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Format;
 
@@ -14,16 +15,22 @@ class OrderSummaryService
 {
     private const LOST_STATUSES = ['cancelled', 'returned'];
 
+    public function __construct(private readonly ProductAccessService $products) {}
+
     /**
      * @return array<string, mixed>
      */
     public function insights(Seller $seller, CabinetPeriod $period, ?string $marketplace): array
     {
         $range = $period->range();
+        $access = $this->products->forSeller($seller);
 
-        $query = fn () => $seller->orderQuery()
-            ->whereBetween('ordered_at', $range)
-            ->when($marketplace, fn ($query) => $query->where('marketplace', $marketplace));
+        $query = fn () => $this->products->scopeOrderQuery(
+            $seller->orderQuery()
+                ->whereBetween('ordered_at', $range)
+                ->when($marketplace, fn ($query) => $query->where('marketplace', $marketplace)),
+            $access,
+        );
 
         $totalOrders = $query()->count();
         $billableOrders = $query()->billable()->count();

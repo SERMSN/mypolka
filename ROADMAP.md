@@ -67,10 +67,52 @@
 - Sync operations page with role-method diagnostics, review API access, run metrics, error categories, retry and full reconciliation
 - Periodic reconciliation mode and error classification (`credentials`, `permission`, `subscription`, `rate_limit`, `server`, `network`, `request`)
 
+## Stage 8 — in progress
+
+### Stage 8.0 — closed
+
+- Database-backed business settings (`settings` table) with runtime config overlay
+- Settings service and provider for future admin management
+- Existing marketplace, store, Ozon sync and cabinet business settings migrated to DB
+- Subscription plans (`subscription_plans` table), seeded trial/start/standard/pro plans
+- Subscription/trial defaults in DB: trial days, expired visible products and annual discount
+
+### Stage 8.1 — closed
+
+- `subscriptions` table with one current subscription per account
+- 14-day trial created on registration with the hidden trial plan
+- Existing accounts receive `standard` for one month from the backfill migration
+- Subscription activation, extension, switching and calendar-period expiry service
+- Effective status and days-remaining helpers for trial, active and expired states
+
+### Stage 8.2 — closed
+
+- Plan-aware store limit and marketplace limit in `StoreLimit`
+- Trial: 1 store and 1 marketplace; start: 1/1; standard: 2/2; pro: 10 stores and 3 marketplaces
+- Store creation respects both limits, with distinct store/marketplace error messages
+- Store form disables marketplaces that are no longer available and shows the current limit
+- Stores page shows current store and marketplace usage
+- `users.store_limit` remains a manual override; accounts without a subscription keep the
+  legacy configured fallback
+
+### Stage 8.3 — closed
+
+- Account-wide product limit from the active plan; trial remains unlimited
+- Product visibility uses the first N products by stable listing ID; data is never deleted
+- Expired subscriptions expose only the configured two-product teaser
+- Catalog, orders, finance, reviews, reports and exports are scoped to visible products
+- Global paywall banner for expired subscriptions and a limit banner for active plans
+- Product tables and related tables show locked counts and a blurred locked-products preview
+- Products API exposes only visible products and returns locked/total metadata
+
+### Remaining Stage 8 work
+
+- Public pricing, profile tariff card and plan selection without payment
+- Admin UI for settings and plans
+
 ### Remaining roadmap
 
 - Real Wildberries and Yandex Market API integration
 - Production hardening: backups, monitoring, CI and deployment
-- Tariffs and subscriptions on top of the existing `StoreLimit` hook
 
 Keep this file, `AGENTS.md` and `README.md` in sync when the roadmap changes.

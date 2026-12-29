@@ -7,6 +7,7 @@ use App\Models\MarketplaceReviewComment;
 use App\Models\Seller;
 use App\Services\Ozon\OzonApiException;
 use App\Services\Ozon\OzonClient;
+use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Format;
 use App\Support\Ui\BadgeVariants;
@@ -33,6 +34,7 @@ class CabinetReviewService
     public function __construct(
         private readonly CabinetDataService $data,
         private readonly CabinetDemoState $state,
+        private readonly ProductAccessService $products,
     ) {}
 
     /**
@@ -140,6 +142,22 @@ class CabinetReviewService
     public function reply(Seller $seller, string $reviewId, string $answer): bool
     {
         if ($seller->data_source === 'ozon') {
+            if ($seller->isAggregate()) {
+                $review = MarketplaceReview::query()
+                    ->whereIn('seller_id', $seller->dataStoreIds())
+                    ->where('marketplace', 'ozon')
+                    ->where('external_review_id', $reviewId)
+                    ->first();
+
+                if ($review === null) {
+                    return false;
+                }
+
+                $store = Seller::query()->find($review->seller_id);
+
+                return $store !== null && $this->replyOzon($store, $reviewId, $answer);
+            }
+
             return $this->replyOzon($seller, $reviewId, $answer);
         }
 
@@ -174,7 +192,17 @@ class CabinetReviewService
         }
 
         if ($seller->data_source === 'ozon') {
-            return $this->baseReviews[$seller->id] = $this->ozonReviews($seller);
+            $reviews = $this->ozonReviews($seller);
+            $access = $this->products->forSeller($seller);
+
+            if ($access->hasLocked()) {
+                $reviews = array_values(array_filter(
+                    $reviews,
+                    fn (array $review): bool => $access->allows((string) $review['listing_id']),
+                ));
+            }
+
+            return $this->baseReviews[$seller->id] = $reviews;
         }
 
         if (! $seller->usesDemoData()) {
@@ -239,21 +267,27 @@ class CabinetReviewService
      */
     private function ozonReviews(Seller $seller): array
     {
-        $account = $this->data->accounts($seller)[0] ?? null;
-        $storeName = is_array($account)
-            ? (string) ($account['name'] ?? '')
-            : $seller->store_name;
+        $config = config('marketplaces.ozon');
+        $label = __($config['short_label'] ?? $config['label']);
+        $stores = Seller::query()
+            ->whereIn('id', $seller->dataStoreIds())
+            ->get()
+            ->keyBy('id');
 
         return MarketplaceReview::query()
-            ->where('seller_id', $seller->id)
+            ->whereIn('seller_id', $seller->dataStoreIds())
             ->where('marketplace', 'ozon')
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->get()
-            ->map(function (MarketplaceReview $review) use ($storeName): array {
+            ->map(function (MarketplaceReview $review) use ($stores, $seller, $label): array {
                 $sku = (string) ($review->sku ?? '');
                 $name = $review->product_name
                     ?: __('mypolka.cabinet.reviews.unknownProduct', ['sku' => $sku !== '' ? $sku : '—']);
+                $store = $stores->get($review->seller_id);
+                $storeName = $store !== null
+                    ? $store->store_name.' · '.$label
+                    : $seller->store_name.' · '.$label;
 
                 return [
                     'id' => $review->external_review_id,

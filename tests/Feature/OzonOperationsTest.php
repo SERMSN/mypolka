@@ -372,6 +372,51 @@ test('the sidebar links to sync operations for the active Ozon store', function 
         ]);
 });
 
+test('the all stores sync page lists latest runs and errors for every Ozon store', function () {
+    $user = User::factory()->create();
+    $first = operationsStore($user, ['store_name' => 'Nordic Operations']);
+    $second = operationsStore($user, ['store_name' => 'Auto Operations']);
+
+    $failed = operationsRun($first, 'orders', SyncRun::STATUS_FAILED, [
+        'records' => 42,
+        'error' => 'Orders sync failed',
+    ]);
+    (new SyncRecorder($failed))->error('/v4/posting/fbs/list', null, 500, 'Orders sync failed');
+    operationsRun($second, 'reviews', SyncRun::STATUS_SUCCESS, ['records' => 7]);
+
+    $this->actingAs($user)
+        ->post(route('stores.activate-all'))
+        ->assertRedirect(route('dashboard'));
+
+    $this->get(route('stores.operations.all'))
+        ->assertOk()
+        ->assertSee(__('mypolka.nav.sync'))
+        ->assertSee('Nordic Operations')
+        ->assertSee('Auto Operations')
+        ->assertSee('/v4/posting/fbs/list')
+        ->assertSee('Orders sync failed')
+        ->assertSee(route('stores.operations', $first), false)
+        ->assertSee(route('stores.operations', $second), false)
+        ->assertSeeInOrder([
+            __('mypolka.sidebar.tools'),
+            __('mypolka.nav.sync'),
+        ]);
+});
+
+test('the all stores sidebar links to the aggregate sync page', function () {
+    $user = User::factory()->create();
+    operationsStore($user);
+    operationsStore($user, ['store_name' => 'Second Ozon']);
+
+    $this->actingAs($user)
+        ->post(route('stores.activate-all'))
+        ->assertRedirect(route('dashboard'));
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee(route('stores.operations.all', [], false), false);
+});
+
 test('the operations runs API supports filters, sorting and pagination', function () {
     $user = User::factory()->create();
     $store = operationsStore($user);

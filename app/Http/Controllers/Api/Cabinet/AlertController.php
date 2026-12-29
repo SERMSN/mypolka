@@ -7,6 +7,7 @@ use App\Http\Requests\AlertIndexRequest;
 use App\Http\Requests\CabinetFilterRequest;
 use App\Services\Cabinet\CabinetAlertService;
 use App\Services\Cabinet\CabinetCounterService;
+use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetTable;
 use Illuminate\Http\JsonResponse;
 
@@ -28,9 +29,13 @@ class AlertController extends Controller
         ]);
     }
 
-    public function index(AlertIndexRequest $request, CabinetAlertService $service): JsonResponse
-    {
+    public function index(
+        AlertIndexRequest $request,
+        CabinetAlertService $service,
+        ProductAccessService $products,
+    ): JsonResponse {
         $seller = $request->user()->ensureSeller();
+        $access = $products->forSeller($seller);
         $validated = $request->validated();
         $period = $request->period();
         $marketplace = $request->marketplace();
@@ -91,7 +96,7 @@ class AlertController extends Controller
 
         return response()->json([
             'data' => $paginator->items(),
-            'meta' => CabinetTable::meta($paginator),
+            'meta' => CabinetTable::meta($paginator, $access->tableMeta($paginator->total())),
             'state' => [
                 'sort' => $sort,
                 'dir' => $dir,

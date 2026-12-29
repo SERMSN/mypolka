@@ -9,6 +9,7 @@ use App\Http\Requests\ReviewReplyRequest;
 use App\Services\Cabinet\CabinetCounterService;
 use App\Services\Cabinet\CabinetReviewService;
 use App\Services\Ozon\OzonApiException;
+use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetTable;
 use Illuminate\Http\JsonResponse;
 
@@ -30,9 +31,13 @@ class ReviewController extends Controller
         ]);
     }
 
-    public function index(ReviewIndexRequest $request, CabinetReviewService $service): JsonResponse
-    {
+    public function index(
+        ReviewIndexRequest $request,
+        CabinetReviewService $service,
+        ProductAccessService $products,
+    ): JsonResponse {
         $seller = $request->user()->ensureSeller();
+        $access = $products->forSeller($seller);
         $validated = $request->validated();
         $period = $request->period();
         $marketplace = $request->marketplace();
@@ -85,7 +90,7 @@ class ReviewController extends Controller
 
         return response()->json([
             'data' => $paginator->items(),
-            'meta' => CabinetTable::meta($paginator),
+            'meta' => CabinetTable::meta($paginator, $access->tableMeta($paginator->total())),
             'state' => [
                 'sort' => $sort,
                 'dir' => $dir,

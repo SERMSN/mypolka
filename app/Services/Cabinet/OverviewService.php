@@ -5,7 +5,6 @@ namespace App\Services\Cabinet;
 use App\Models\Seller;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Format;
-use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 /**
@@ -13,8 +12,6 @@ use Carbon\CarbonInterface;
  */
 class OverviewService
 {
-    private const ADS_THRESHOLD = 25.0;
-
     public function __construct(private readonly CabinetAnalyticsService $analytics) {}
 
     /**
@@ -36,13 +33,6 @@ class OverviewService
         $abc = $this->analytics->abcAnalysis($seller, $from, $to, $marketplace);
         $topProducts = $this->analytics->topProducts($seller, $from, $to, $marketplace);
         $structure = $this->analytics->revenueStructure($seller, $from, $to, $marketplace);
-        $goalTarget = $this->analytics->goalTarget($seller);
-        $goalRevenue = $this->analytics->aggregate(
-            $seller,
-            CarbonImmutable::now()->startOfMonth()->startOfDay(),
-            CarbonImmutable::now()->endOfDay(),
-            null,
-        )['totals']['revenue'];
 
         return [
             'data' => [
@@ -52,17 +42,6 @@ class OverviewService
                 'channels' => $this->channels($channels),
                 'ads' => $this->ads($currentTotals),
                 'stocks' => $this->stocks($stockRows),
-                'goal' => [
-                    'target' => Format::currency($goalTarget),
-                    'target_raw' => $goalTarget,
-                    'revenue' => Format::currency($goalRevenue),
-                    'revenue_raw' => $goalRevenue,
-                    'percent' => $goalTarget > 0 ? round($goalRevenue / $goalTarget * 100, 1) : 0.0,
-                    'percent_formatted' => Format::percent($goalTarget > 0 ? round($goalRevenue / $goalTarget * 100, 1) : 0.0),
-                    'remaining' => Format::currency(max(0, $goalTarget - $goalRevenue)),
-                    'month' => CarbonImmutable::now()->translatedFormat('F Y'),
-                    'has_goal' => $goalTarget > 0,
-                ],
                 'abc' => $this->abc($abc),
                 'change_feed' => $this->changeFeed($currentTotals, $previousTotals),
                 'top_products' => $this->topProducts($topProducts),
@@ -243,13 +222,13 @@ class OverviewService
         foreach ($stockRows as $row) {
             $days = $row['days_of_stock_raw'];
 
-            if ($days === null || $days >= 7) {
+            if ($days === null || $days >= (int) config('cabinet.stock.low_days', 7)) {
                 continue;
             }
 
             $available = (int) $row['available_raw'];
             $alerts[] = [
-                'severity' => $days < 3 ? 'critical' : 'warning',
+                'severity' => $days < (int) config('cabinet.stock.critical_days', 3) ? 'critical' : 'warning',
                 'title' => __('mypolka.dashboard.overview.attention.stock_title', [
                     'product' => $row['name'],
                     'days' => Format::number((int) round($days)),
@@ -308,16 +287,18 @@ class OverviewService
     private function ads(array $totals): array
     {
         $drr = (float) $totals['drr'];
-        $tone = $drr > self::ADS_THRESHOLD ? 'red' : ($drr > 15 ? 'amber' : 'green');
+        $threshold = (float) config('cabinet.overview.ads_threshold', 25.0);
+        $warningThreshold = (float) config('cabinet.overview.ads_warning_threshold', 15.0);
+        $tone = $drr > $threshold ? 'red' : ($drr > $warningThreshold ? 'amber' : 'green');
 
         return [
             'spend' => Format::currency((float) $totals['ads']),
             'spend_raw' => (float) $totals['ads'],
             'drr' => Format::percent($drr),
             'drr_raw' => $drr,
-            'threshold' => self::ADS_THRESHOLD,
+            'threshold' => $threshold,
             'tone' => $tone,
-            'gauge_percent' => round(min(100, max(0, $drr / self::ADS_THRESHOLD * 100)), 1),
+            'gauge_percent' => round(min(100, max(0, $drr / $threshold * 100)), 1),
         ];
     }
 

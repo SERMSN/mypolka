@@ -8,10 +8,12 @@
 
     if (auth()->check()) {
         $storeContext = app(StoreContext::class);
-        $syncStore = $storeContext->current(auth()->user());
+        $syncUser = auth()->user();
+        $syncStore = $storeContext->current($syncUser);
+        $syncAllStores = $storeContext->isAll($syncUser);
 
-        if ($syncStore === null) {
-            $syncStore = auth()->user()->stores()
+        if ($syncAllStores) {
+            $syncStore = $syncUser->stores()
                 ->where('marketplace', 'ozon')
                 ->where('data_source', 'ozon')
                 ->orderBy('id')
@@ -22,7 +24,9 @@
             $syncItem = [
                 'icon' => 'sync',
                 'name' => 'mypolka.nav.sync',
-                'path' => route('stores.operations', $syncStore, false),
+                'path' => $syncAllStores
+                    ? route('stores.operations.all', [], false)
+                    : route('stores.operations', $syncStore, false),
             ];
             $toolsIndex = null;
 

@@ -34,7 +34,6 @@ class StoreRequest extends FormRequest
             'client_id' => ['sometimes', 'nullable', 'string', 'max:255'],
             'performance_client_id' => ['sometimes', 'nullable', 'string', 'max:255'],
             'performance_client_secret' => ['sometimes', 'nullable', 'string', 'max:4096'],
-            'monthly_goal' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:999999999999'],
         ];
     }
 
@@ -50,7 +49,6 @@ class StoreRequest extends FormRequest
             'client_id' => __('mypolka.fields.client_id'),
             'performance_client_id' => __('mypolka.fields.performance_client_id'),
             'performance_client_secret' => __('mypolka.fields.performance_client_secret'),
-            'monthly_goal' => __('mypolka.fields.monthly_goal'),
         ];
     }
 }

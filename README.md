@@ -22,9 +22,8 @@ primitives, dark/light theme store, and chart setup.
     in `localStorage` and the URL; the selected store is kept in the session.
   - Async overview with four KPI cards (revenue, orders, average order value and net profit),
     a revenue / net profit chart with metric tabs and a previous-period overlay, an attention
-    signal list, channel, advertising and stock widgets, a monthly goal, ABC analysis, a change
-    feed, top products, revenue structure and store accounts. The monthly goal can be set per store
-    in Store settings or left blank for automatic calculation. Loading states use skeletons.
+    signal list, channel, advertising and stock widgets, ABC analysis, a change feed, top
+    products, revenue structure and store accounts. Loading states use skeletons.
   - KPI and summary blocks across the cabinet use the same compact dashboard-style cards with
     icon tiles, label/value/hint hierarchy and skeletons. KPI cards fill a full-width row
     (4 across; 6 for Products); below, the channel/quality donut is paired with a companion
@@ -92,7 +91,7 @@ primitives, dark/light theme store, and chart setup.
   template and a cost history page. Manual costs survive Ozon catalog syncs and drive margin, unit
   economics, product-card checks and reports.
 - **Demo data** — the database starts with the Demo Seller account and its stores; new
-  registrations and new stores receive no demo data. Cabinet catalog, stock, goal and finance
+  registrations and new stores receive no demo data. Cabinet catalog, stock and finance
   ledger fixtures are generated deterministically per seller from that workspace's orders.
   Existing stores can receive more randomized orders (100–500 per store, dated through today) with
   `sail artisan demo:append-orders`.
@@ -117,7 +116,11 @@ primitives, dark/light theme store, and chart setup.
    advertising analytics, and Stage 4.4 adds reviews/comments/replies and real Ozon product-card
    quality, and Stage 4.5 adds stock history, real Ozon alerts and sync operations.
    Wildberries/Yandex integration, production hardening and
-   tariffs/subscriptions on top of the `StoreLimit` hook remain.
+   tariffs/subscriptions on top of the `StoreLimit` hook remain. Stage 8.0–8.3 are closed:
+   business settings and subscription plans are seeded in MySQL, new registrations get a
+   14-day trial, existing accounts were backfilled with standard for one month and store/
+   marketplace/product limits follow the current plan, and expired accounts are limited to two
+   visible products; UI and admin settings remain.
 
 See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 
@@ -144,6 +147,7 @@ See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 | `/reports` | Auth | Orders, products and finance reports with CSV/XLSX downloads |
 | `/stores` | Auth | Store management: create, edit, switch/All stores, delete and inspect account stores |
 | `/stores/{store}/operations` | Auth | Ozon sync operations: diagnostics, runs, errors, retry and reconciliation |
+| `/sync` | Auth | All-stores Ozon sync overview: latest runs and errors per store |
 | `POST /stores/{store}/sync-runs/{run}/retry` | Auth | Retry a failed or partial sync run |
 | `POST /stores/{store}/reconcile` | Auth | Queue a full reconciliation for a selected sync type |
 | `/profile` | Auth | Account profile, name and profile avatar; phone, email and INN are read-only |
@@ -253,8 +257,23 @@ connection fields required by the selected marketplace (Client ID for Ozon; API 
 three). Store avatars are not editable or shown; the profile avatar remains editable. Profile
 email is read-only and cannot be changed after registration.
 
-The store limit is controlled by `users.store_limit`, then `config('stores.default_limit')`.
-The default is unlimited; a future subscription layer can populate the per-account limit.
+Store and marketplace limits follow the current subscription plan: trial `1/1`, start `1/1`,
+standard `2/2` and pro `10 stores / 3 marketplaces`. A manual `users.store_limit` still
+overrides the store limit; accounts without a subscription fall back to
+`config('stores.default_limit')` and no marketplace cap.
+
+Business settings live in the `settings` table and are overlaid on runtime config at boot by
+`SettingsServiceProvider`. Groups: `marketplaces`, `stores`, `ozon`, `cabinet` and
+`subscription`. Config files keep the defaults and seed initial rows; infrastructure secrets
+(`APP_KEY`, DB, mail, queue, filesystem) remain in `.env`. Subscription plans are stored in
+`subscription_plans`; the seeded hidden `trial` plan and the public `start`, `standard` and
+`pro` plans are the base for the Stage 8 subscription layer.
+
+Product visibility follows the active plan (`max_products`) and, for expired accounts, the
+configured two-product teaser. Locked products stay in the database: catalog, orders, finance,
+reviews and reports are scoped server-side, while table APIs return `allowed_count`,
+`locked_count` and `total_products`; the table shell renders a blurred locked-products preview.
+Trial accounts are not product-limited.
 
 For ongoing demo traffic, append a different random 100–500 orders to every current store
 (continued order numbering, dates up to today):
@@ -386,6 +405,9 @@ API, the queue worker and the scheduler. The scheduler runs `ozon:sync-dispatch`
 - `STORES_DEFAULT_LIMIT` is an optional fallback for the number of stores per account
   (`null`/unset means unlimited). A future subscription layer can set `users.store_limit` per
   account instead of changing the default.
+- `SUBSCRIPTION_TRIAL_DAYS`, `SUBSCRIPTION_EXPIRED_VISIBLE_PRODUCTS` and
+  `SUBSCRIPTION_ANNUAL_DISCOUNT_PERCENT` seed the initial subscription settings; after the
+  settings table is seeded, the database values are authoritative.
 - `OZON_SELLER_API_URL` and `OZON_PERFORMANCE_API_URL` default to the local `mock-ozon` service
   in `.env.example`. Use `https://api-seller.ozon.ru` and `https://api-performance.ozon.ru` for a
   real Ozon account.
@@ -467,7 +489,7 @@ The suite uses Laravel's testing environment with in-memory SQLite (as configure
 so it does not touch the MySQL database. It covers registration (email/phone/INN uniqueness and
 no-store onboarding), email and phone login/logout, password reset,
 the async overview shell and API (period ranges, marketplace filtering, previous-period comparison,
-KPI and widget payloads, low-stock attention, goal and tenant isolation), the products, stocks,
+KPI and widget payloads, low-stock attention and tenant isolation), the products, stocks,
 finance, advertising, prices, reviews and alerts pages and JSON APIs (local filters, search,
 sorting, pagination, validation, stock summary math, finance ledger consistency, returned-order
 refunds, demo reply/resolve mutations and localization), the stage 3 tools (unit-economics
@@ -475,10 +497,15 @@ summary/rows/detail, product-card quality filters and review data, report insigh
 and a readable XLSX worksheet), the period resolver, the orders
 page/API (search, page sizes, sorting, filters, KPI cards and tenant isolation), multi-store accounts
 (store CRUD, one-marketplace validation, All stores aggregation, store limits, API connection
-fields and marketplace-specific field visibility, active-store scoping and ownership), demo
+fields and marketplace-specific field visibility, active-store scoping and ownership, including
+All stores aggregation of real Ozon-source stores), demo
 order appending, one-heading page rendering, localization (session/cookie switching and Russian
 copy), marketplace color consistency, p-dot favicon assets, and profile updates including
-read-only email/phone/INN, name and profile-avatar upload/removal, plus per-store monthly goals.
+read-only email/phone/INN, name and profile-avatar upload/removal. Settings coverage verifies
+the seeded business settings, subscription plans, runtime config overlay and marketplace
+disabling. Subscription coverage verifies registration trials, existing-account backfill,
+plan activation/extension/switching, plan-aware store/marketplace limits, product caps,
+stable-ID expiry teasers, API redaction and expired-mode scoping.
 
 ## Project structure (highlights)
 

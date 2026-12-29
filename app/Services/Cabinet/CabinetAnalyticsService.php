@@ -19,12 +19,6 @@ use Carbon\CarbonInterface;
  */
 class CabinetAnalyticsService
 {
-    private const ADS_RATE = 0.074;
-
-    private const STORAGE_RATE = 0.01;
-
-    private const TAX_RATE = 0.06;
-
     private const CATEGORY_COLORS = [
         '#465FFF',
         '#12B886',
@@ -36,21 +30,27 @@ class CabinetAnalyticsService
         '#E0665F',
     ];
 
+    /** @var array<string, array<string, mixed>> */
+    private array $aggregateCache = [];
+
+    /** @var array<string, array<string, array{units: int, revenue: float}>> */
+    private array $salesCache = [];
+
     public function __construct(private readonly CabinetDataService $data) {}
 
     public function adsRate(): float
     {
-        return self::ADS_RATE;
+        return (float) config('cabinet.analytics.ads_rate', 0.074);
     }
 
     public function storageRate(): float
     {
-        return self::STORAGE_RATE;
+        return (float) config('cabinet.analytics.storage_rate', 0.01);
     }
 
     public function taxRate(): float
     {
-        return self::TAX_RATE;
+        return (float) config('cabinet.analytics.tax_rate', 0.06);
     }
 
     public function usesActualAdvertising(Seller $seller, ?string $marketplace = null): bool
@@ -70,7 +70,7 @@ class CabinetAnalyticsService
         }
 
         return round((float) AdCampaignStat::query()
-            ->where('seller_id', $seller->id)
+            ->whereIn('seller_id', $seller->dataStoreIds())
             ->where('marketplace', 'ozon')
             ->whereDate('date', '>=', $start->toDateString())
             ->whereDate('date', '<=', $end->toDateString())
@@ -93,7 +93,7 @@ class CabinetAnalyticsService
         $daily = [];
 
         AdCampaignStat::query()
-            ->where('seller_id', $seller->id)
+            ->whereIn('seller_id', $seller->dataStoreIds())
             ->where('marketplace', 'ozon')
             ->whereDate('date', '>=', $start->toDateString())
             ->whereDate('date', '<=', $end->toDateString())
@@ -130,6 +130,17 @@ class CabinetAnalyticsService
      */
     public function aggregate(Seller $seller, CarbonInterface $start, CarbonInterface $end, ?string $marketplace = null): array
     {
+        $cacheKey = implode('|', [
+            $seller->id,
+            $start->getTimestamp(),
+            $end->getTimestamp(),
+            $marketplace ?? 'all',
+        ]);
+
+        if (isset($this->aggregateCache[$cacheKey])) {
+            return $this->aggregateCache[$cacheKey];
+        }
+
         $catalog = $this->data->catalog($seller);
         $daily = [];
         $allUnits = 0;
@@ -221,7 +232,7 @@ class CabinetAnalyticsService
         $totals['revenue'] = round($totals['revenue'], 2);
         $totals['net_profit'] = round($totals['net_profit'], 2);
 
-        return [
+        return $this->aggregateCache[$cacheKey] = [
             'totals' => $totals,
             'daily' => $daily,
             'days' => (int) $start->diffInDays($end->startOfDay()) + 1,
@@ -233,6 +244,17 @@ class CabinetAnalyticsService
      */
     public function listingSales(Seller $seller, CarbonInterface $start, CarbonInterface $end, ?string $marketplace = null): array
     {
+        $cacheKey = implode('|', [
+            $seller->id,
+            $start->getTimestamp(),
+            $end->getTimestamp(),
+            $marketplace ?? 'all',
+        ]);
+
+        if (isset($this->salesCache[$cacheKey])) {
+            return $this->salesCache[$cacheKey];
+        }
+
         $sales = [];
 
         foreach ($this->data->orders($seller) as $order) {
@@ -265,7 +287,7 @@ class CabinetAnalyticsService
         }
         unset($row);
 
-        return $sales;
+        return $this->salesCache[$cacheKey] = $sales;
     }
 
     /**
@@ -275,13 +297,38 @@ class CabinetAnalyticsService
     {
         $channels = [];
         $totalRevenue = 0.0;
+        $accountMarketplaces = array_values(array_unique(array_column(
+            $this->data->accounts($seller),
+            'marketplace',
+        )));
+        $keys = $accountMarketplaces !== []
+            ? $accountMarketplaces
+            : $this->data->marketplaceKeys($seller);
+        $singleMarketplace = count($keys) === 1 ? $keys[0] : null;
+        $singleMarketplaceScope = $singleMarketplace !== null
+            && ! $seller->orderQuery()
+                ->whereBetween('ordered_at', [$start, $end])
+                ->where('marketplace', '!=', $singleMarketplace)
+                ->exists();
 
-        foreach ($this->data->marketplaceKeys($seller) as $key) {
+        foreach ($keys as $key) {
             if ($marketplace !== null && $key !== $marketplace) {
                 continue;
             }
 
-            $totals = $this->aggregate($seller, $start, $end, $key)['totals'];
+            if (! $seller->orderQuery()
+                ->where('marketplace', $key)
+                ->whereBetween('ordered_at', [$start, $end])
+                ->exists()) {
+                continue;
+            }
+
+            $totals = $this->aggregate(
+                $seller,
+                $start,
+                $end,
+                $singleMarketplaceScope ? null : $key,
+            )['totals'];
 
             if ($totals['revenue'] <= 0) {
                 continue;
@@ -317,6 +364,43 @@ class CabinetAnalyticsService
      */
     public function accountBreakdown(Seller $seller, CarbonInterface $start, CarbonInterface $end, ?string $marketplace = null): array
     {
+        if ($seller->isAggregate() && $seller->data_source === 'ozon') {
+            if ($marketplace !== null && $marketplace !== 'ozon') {
+                return ['rows' => [], 'accounts_count' => 0];
+            }
+
+            $config = config('marketplaces.ozon');
+            $label = __($config['short_label'] ?? $config['label']);
+            $rows = [];
+            $totalRevenue = 0.0;
+
+            foreach (Seller::query()->whereIn('id', $seller->aggregateStoreIds())->orderBy('id')->get() as $store) {
+                $totals = $this->aggregate($store, $start, $end, $marketplace)['totals'];
+                $revenue = round((float) $totals['revenue'], 2);
+                $profit = round((float) $totals['net_profit'], 2);
+                $totalRevenue += $revenue;
+
+                $rows[] = [
+                    'id' => 'ozon-'.$store->id,
+                    'name' => $store->store_name.' · '.$label,
+                    'code' => 'ozon',
+                    'dot_class' => $config['dot_class'],
+                    'revenue' => $revenue,
+                    'profit' => $profit,
+                    'margin' => $revenue > 0 ? round($profit / $revenue * 100, 1) : 0.0,
+                ];
+            }
+
+            usort($rows, fn (array $a, array $b): int => $b['revenue'] <=> $a['revenue']);
+
+            foreach ($rows as &$row) {
+                $row['share'] = $totalRevenue > 0 ? round($row['revenue'] / $totalRevenue * 100, 1) : 0.0;
+            }
+            unset($row);
+
+            return ['rows' => $rows, 'accounts_count' => count($rows)];
+        }
+
         $totalsByMarketplace = [];
 
         foreach ($this->data->marketplaceKeys($seller) as $key) {
@@ -463,7 +547,7 @@ class CabinetAnalyticsService
                 'revenue' => $sale['revenue'],
                 'units' => $sale['units'],
                 'margin' => $listing['margin'],
-                'drr' => round(self::ADS_RATE * 100, 1),
+                'drr' => round($this->adsRate() * 100, 1),
                 'stock_days' => $days,
                 'stock_tone' => $stockTone,
                 'stock_width' => $days !== null ? (int) min(100, max(8, round($days / 60 * 100))) : 0,
@@ -555,7 +639,8 @@ class CabinetAnalyticsService
                     : '',
                 'margin' => Format::percent($listing['margin'], 1),
                 'margin_raw' => $listing['margin'],
-                'margin_low' => $listing['margin'] !== null && $listing['margin'] < 15,
+                'margin_low' => $listing['margin'] !== null
+                    && $listing['margin'] < (float) config('cabinet.analytics.low_margin_percent', 15.0),
                 'stock' => Format::number($listing['available']).' '.__('mypolka.cabinet.units.pcs'),
                 'stock_raw' => $listing['available'],
                 'status' => [
@@ -794,7 +879,7 @@ class CabinetAnalyticsService
     private function ozonStockRows(Seller $seller, ?string $marketplace, array $sales, int $daysInPeriod): array
     {
         $snapshots = ProductStockSnapshot::query()
-            ->where('seller_id', $seller->id)
+            ->whereIn('seller_id', $seller->dataStoreIds())
             ->where('marketplace', 'ozon')
             ->current()
             ->when($marketplace !== null && $marketplace !== 'ozon', fn ($query) => $query->whereRaw('1 = 0'))
@@ -834,8 +919,8 @@ class CabinetAnalyticsService
                     'short_label' => $marketplaceData['short_label'],
                     'dot_class' => $marketplaceData['dot_class'],
                 ],
-                'store' => $seller->store_name,
-                'store_id' => $seller->id,
+                'store' => $listing['account_name'],
+                'store_id' => $listing['account_id'],
                 'listing_id' => $listingId,
                 'warehouse_id' => (string) $snapshot->warehouse_id,
                 'scheme' => (string) $snapshot->scheme,
@@ -886,8 +971,9 @@ class CabinetAnalyticsService
         if ($seller->usesDemoData()) {
             $points = $this->demoStockPoints($seller, $listingId, $warehouseId, $scheme, $from, $to, $currentAvailable, $currentInTransit);
         } else {
+            $listingSellerId = (int) ($listing['seller_id'] ?? $seller->id);
             $snapshots = ProductStockSnapshot::query()
-                ->where('seller_id', $seller->id)
+                ->where('seller_id', $listingSellerId)
                 ->where('marketplace', 'ozon')
                 ->where('sku', (string) $listing['sku'])
                 ->where('warehouse_id', $warehouseId)
@@ -899,7 +985,7 @@ class CabinetAnalyticsService
                 ->orderBy('snapshot_date')
                 ->get();
             $currentSnapshot = ProductStockSnapshot::query()
-                ->where('seller_id', $seller->id)
+                ->where('seller_id', $listingSellerId)
                 ->where('marketplace', 'ozon')
                 ->where('sku', (string) $listing['sku'])
                 ->where('warehouse_id', $warehouseId)
@@ -1153,7 +1239,8 @@ class CabinetAnalyticsService
         ));
 
         foreach ($rows as $row) {
-            if ($row['days_of_stock_raw'] !== null && $row['days_of_stock_raw'] < 7) {
+            if ($row['days_of_stock_raw'] !== null
+                && $row['days_of_stock_raw'] < (int) config('cabinet.stock.low_days', 7)) {
                 $deficit++;
             }
         }
@@ -1164,11 +1251,6 @@ class CabinetAnalyticsService
             'deficit' => $deficit,
             'average_days' => count($days) > 0 ? array_sum($days) / count($days) : 0.0,
         ];
-    }
-
-    public function goalTarget(Seller $seller): int
-    {
-        return $this->data->goalTarget($seller);
     }
 
     private function daysOfStock(array $listing, int $units, int $daysInPeriod): ?float
@@ -1193,8 +1275,8 @@ class CabinetAnalyticsService
         }
 
         return match (true) {
-            $days < 7 => 'error',
-            $days < 14 => 'warning',
+            $days < (int) config('cabinet.stock.low_days', 7) => 'error',
+            $days < (int) config('cabinet.stock.warning_days', 14) => 'warning',
             default => 'success',
         };
     }
@@ -1224,11 +1306,11 @@ class CabinetAnalyticsService
      */
     private function finalizeBucket(array $bucket, ?float $ads = null): array
     {
-        $bucket['storage'] = round($bucket['revenue'] * self::STORAGE_RATE, 2);
+        $bucket['storage'] = round($bucket['revenue'] * $this->storageRate(), 2);
         $bucket['ads'] = $ads !== null
             ? round($ads, 2)
-            : round($bucket['revenue'] * self::ADS_RATE, 2);
-        $bucket['tax'] = round($bucket['revenue'] * self::TAX_RATE, 2);
+            : round($bucket['revenue'] * $this->adsRate(), 2);
+        $bucket['tax'] = round($bucket['revenue'] * $this->taxRate(), 2);
         $bucket['net_profit'] = round(
             $bucket['revenue'] - $bucket['cogs'] - $bucket['commission'] - $bucket['logistics'] - $bucket['storage'] - $bucket['ads'] - $bucket['tax'],
             2,

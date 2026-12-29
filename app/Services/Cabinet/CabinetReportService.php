@@ -4,6 +4,7 @@ namespace App\Services\Cabinet;
 
 use App\Models\Order;
 use App\Models\Seller;
+use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Cabinet\FinanceType;
 use App\Support\Cabinet\ReportType;
@@ -19,6 +20,7 @@ class CabinetReportService
     public function __construct(
         private readonly CabinetDataService $data,
         private readonly CabinetFinanceService $finance,
+        private readonly ProductAccessService $products,
     ) {}
 
     /**
@@ -189,9 +191,12 @@ class CabinetReportService
      */
     private function ordersQuery(Seller $seller, CarbonImmutable $from, CarbonImmutable $to, ?string $marketplace)
     {
-        return $seller->orderQuery()
-            ->whereBetween('ordered_at', [$from, $to])
-            ->when($marketplace !== null, fn ($query) => $query->where('marketplace', $marketplace));
+        return $this->products->scopeOrderQuery(
+            $seller->orderQuery()
+                ->whereBetween('ordered_at', [$from, $to])
+                ->when($marketplace !== null, fn ($query) => $query->where('marketplace', $marketplace)),
+            $this->products->forSeller($seller),
+        );
     }
 
     /**

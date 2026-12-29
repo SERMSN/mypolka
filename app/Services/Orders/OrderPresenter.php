@@ -3,6 +3,7 @@
 namespace App\Services\Orders;
 
 use App\Models\Order;
+use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Format;
 use App\Support\Ui\BadgeVariants;
 
@@ -11,13 +12,26 @@ use App\Support\Ui\BadgeVariants;
  */
 class OrderPresenter
 {
+    public function __construct(private readonly ProductAccessService $products) {}
+
     /**
      * @return array<string, mixed>
      */
     public function present(Order $order): array
     {
-        $firstItem = $order->items->first();
-        $more = max(0, $order->items->count() - 1);
+        $items = $order->items;
+        $access = $order->seller !== null ? $this->products->forSeller($order->seller) : null;
+
+        if ($access?->hasLocked()) {
+            $items = $items
+                ->filter(fn ($item): bool => $item->sku !== null
+                    && $item->sku !== ''
+                    && $access->allows($order->marketplace.':'.$item->sku))
+                ->values();
+        }
+
+        $firstItem = $items->first();
+        $more = max(0, $items->count() - 1);
 
         return [
             'id' => $order->id,

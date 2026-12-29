@@ -243,34 +243,43 @@ class CabinetAdvertisingService
      */
     private function ozonCampaigns(Seller $seller): array
     {
-        $account = $this->data->accounts($seller)[0] ?? null;
-
-        if (! is_array($account)) {
-            return [];
-        }
+        $config = config('marketplaces.ozon');
+        $label = __($config['short_label'] ?? $config['label']);
+        $stores = Seller::query()
+            ->whereIn('id', $seller->dataStoreIds())
+            ->get()
+            ->keyBy('id');
 
         return AdCampaign::query()
-            ->where('seller_id', $seller->id)
+            ->whereIn('seller_id', $seller->dataStoreIds())
             ->where('marketplace', 'ozon')
             ->orderBy('name')
             ->get()
-            ->map(fn (AdCampaign $campaign): array => [
-                'id' => $campaign->external_campaign_id,
-                'db_id' => $campaign->getKey(),
-                'name' => $campaign->name,
-                'account_id' => $account['id'],
-                'account_name' => $account['name'],
-                'marketplace' => 'ozon',
-                'type' => $campaign->type,
-                'status' => $campaign->status,
-                'daily_budget' => $campaign->daily_budget !== null ? (float) $campaign->daily_budget : 0.0,
-                'budget' => $campaign->budget !== null ? (float) $campaign->budget : null,
-                'payment_type' => $campaign->payment_type,
-                'raw_type' => $campaign->raw_type,
-                'raw_status' => $campaign->raw_status,
-                'starts_at' => $campaign->starts_at,
-                'ends_at' => $campaign->ends_at,
-            ])
+            ->map(function (AdCampaign $campaign) use ($stores, $seller, $label): array {
+                $store = $stores->get($campaign->seller_id);
+                $storeName = $store !== null
+                    ? $store->store_name.' · '.$label
+                    : $seller->store_name.' · '.$label;
+
+                return [
+                    'id' => $campaign->external_campaign_id,
+                    'db_id' => $campaign->getKey(),
+                    'name' => $campaign->name,
+                    'seller_id' => (int) $campaign->seller_id,
+                    'account_id' => 'ozon-'.$campaign->seller_id,
+                    'account_name' => $storeName,
+                    'marketplace' => 'ozon',
+                    'type' => $campaign->type,
+                    'status' => $campaign->status,
+                    'daily_budget' => $campaign->daily_budget !== null ? (float) $campaign->daily_budget : 0.0,
+                    'budget' => $campaign->budget !== null ? (float) $campaign->budget : null,
+                    'payment_type' => $campaign->payment_type,
+                    'raw_type' => $campaign->raw_type,
+                    'raw_status' => $campaign->raw_status,
+                    'starts_at' => $campaign->starts_at,
+                    'ends_at' => $campaign->ends_at,
+                ];
+            })
             ->values()
             ->all();
     }
@@ -518,7 +527,10 @@ class CabinetAdvertisingService
 
     private function tone(float $drr): string
     {
-        return $drr > 25 ? 'red' : ($drr > 15 ? 'amber' : 'green');
+        $critical = (float) config('cabinet.advertising.drr_threshold', 25.0);
+        $warning = (float) config('cabinet.advertising.drr_warning_threshold', 15.0);
+
+        return $drr > $critical ? 'red' : ($drr > $warning ? 'amber' : 'green');
     }
 
     private function toneColor(float $drr): string

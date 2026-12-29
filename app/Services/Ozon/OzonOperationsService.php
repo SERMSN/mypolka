@@ -5,6 +5,7 @@ namespace App\Services\Ozon;
 use App\Models\Seller;
 use App\Models\SyncError;
 use App\Models\SyncRun;
+use App\Models\User;
 use App\Support\Cabinet\CabinetTable;
 use App\Support\Format;
 use App\Support\Sync\SyncErrorCategory;
@@ -18,6 +19,80 @@ use Illuminate\Support\Collection;
  */
 class OzonOperationsService
 {
+    /**
+     * Latest runs and errors for every Ozon store of the account.
+     *
+     * @return array{summary: array<string, mixed>, stores: list<array<string, mixed>>}
+     */
+    public function allStores(User $user): array
+    {
+        $stores = $user->stores()
+            ->where('marketplace', 'ozon')
+            ->where('data_source', 'ozon')
+            ->orderBy('id')
+            ->get();
+
+        $rows = [];
+        $failed24h = 0;
+        $errorsCount = 0;
+
+        foreach ($stores as $store) {
+            $summary = $this->forStore($store)['summary'];
+            $failed24h += (int) $summary['failed_24h'] + (int) $summary['partial_24h'];
+            $errorsCount += (int) $summary['errors_count'];
+
+            $runs = SyncRun::query()
+                ->where('seller_id', $store->id)
+                ->with('latestError')
+                ->orderByDesc('id')
+                ->limit(5)
+                ->get();
+            $errors = SyncError::query()
+                ->where('seller_id', $store->id)
+                ->with('syncRun')
+                ->orderByDesc('occurred_at')
+                ->orderByDesc('id')
+                ->limit(5)
+                ->get();
+
+            $rows[] = [
+                'id' => $store->id,
+                'name' => $store->store_name,
+                'company' => $store->ozon_company_name,
+                'connection_status' => $store->connection_status,
+                'connection_status_label' => $store->connectionStatusLabel(),
+                'connection_status_color' => $store->connectionStatusColor(),
+                'performance_status_label' => $store->performanceConnectionStatusLabel(),
+                'performance_status_color' => $store->performanceConnectionStatusColor(),
+                'last_success' => $summary['last_success'],
+                'failed_24h' => (int) $summary['failed_24h'] + (int) $summary['partial_24h'],
+                'errors_count' => (int) $summary['errors_count'],
+                'runs' => $runs->map(fn (SyncRun $run): array => $this->presentRun($run))->all(),
+                'errors' => $errors->map(fn (SyncError $error): array => $this->presentError($error))->all(),
+                'operations_url' => route('stores.operations', $store),
+                'stores_url' => route('stores.edit', $store),
+            ];
+        }
+
+        $lastSuccess = SyncRun::query()
+            ->whereIn('seller_id', $stores->pluck('id'))
+            ->where('status', SyncRun::STATUS_SUCCESS)
+            ->whereNotNull('finished_at')
+            ->max('finished_at');
+
+        return [
+            'summary' => [
+                'stores' => count($rows),
+                'failed_24h' => $failed24h,
+                'errors_count' => $errorsCount,
+                'last_success' => $lastSuccess !== null
+                    ? Format::dateTime(\Carbon\CarbonImmutable::parse($lastSuccess))
+                    : null,
+            ],
+            'stores' => $rows,
+        ];
+    }
+
     /**
      * @return array<string, mixed>
      */

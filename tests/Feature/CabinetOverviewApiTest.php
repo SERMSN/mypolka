@@ -139,14 +139,6 @@ test('the overview API returns filtered metrics, chart series and overview widge
         ->and($response->json('data.stocks.deficit_raw'))->toBeInt()
         ->and($response->json('data.stocks.average_days_raw'))->toBeNumeric();
 
-    expect($response->json('data.goal.target_raw'))->toBe(10000)
-        ->and($response->json('data.goal.revenue_raw'))->toEqual(3000)
-        ->and($response->json('data.goal.percent'))->toEqual(30.0)
-        ->and($response->json('data.goal.percent_formatted'))->toBe(Format::percent(30.0))
-        ->and($response->json('data.goal.remaining'))->toBe(Format::currency(7000))
-        ->and($response->json('data.goal.month'))->toBe('June 2026')
-        ->and($response->json('data.goal.has_goal'))->toBeTrue();
-
     expect($response->json('data.abc.a.count'))->toBe(Format::number(1))
         ->and($response->json('data.abc.b.count'))->toBe(Format::number(0))
         ->and($response->json('data.abc.c.count'))->toBe(Format::number(1))
@@ -323,34 +315,4 @@ test('the overview API localizes its labels', function () {
         ->assertJsonPath('data.revenue_chart.labels.previous', 'Прошлый период')
         ->assertJsonPath('data.channels.segments.0.label', 'Яндекс Маркет')
         ->assertJsonPath('data.top_products.0.marketplace.label', 'Яндекс Маркет');
-});
-
-test('a configured store monthly goal overrides the automatic target', function () {
-    $this->travelTo(CarbonImmutable::parse('2026-06-15 14:30:00', 'UTC'));
-
-    $user = seedMarketingCabinet();
-    $store = $user->ensureSeller();
-    $store->forceFill(['monthly_goal' => 55000])->save();
-
-    $this->actingAs($user)
-        ->getJson('/api/cabinet/overview?period=month')
-        ->assertOk()
-        ->assertJsonPath('data.goal.target_raw', 55000)
-        ->assertJsonPath('data.goal.has_goal', true);
-});
-
-test('configured store goals are summed in all stores mode', function () {
-    $user = User::factory()->create();
-    $first = $user->stores()->create(['store_name' => 'First Store', 'marketplace' => 'ozon']);
-    $second = $user->stores()->create(['store_name' => 'Second Store', 'marketplace' => 'wildberries']);
-    $first->forceFill(['monthly_goal' => 10000])->save();
-    $second->forceFill(['monthly_goal' => 25000])->save();
-
-    $this->actingAs($user)
-        ->post(route('stores.activate-all'))
-        ->assertRedirect(route('dashboard'));
-
-    $this->getJson('/api/cabinet/overview?period=month')
-        ->assertOk()
-        ->assertJsonPath('data.goal.target_raw', 35000);
 });

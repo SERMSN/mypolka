@@ -43,6 +43,9 @@ export default function cabinetTable(config) {
             pages: [],
             has_previous: false,
             has_next: false,
+            allowed_count: 0,
+            locked_count: 0,
+            total_products: 0,
         },
 
         loading: true,

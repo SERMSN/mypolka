@@ -7,6 +7,8 @@ use App\Models\Product;
 use App\Models\ProductCost;
 use App\Models\ProductStockSnapshot;
 use App\Models\Seller;
+use App\Services\Subscriptions\ProductAccessService;
+use App\Support\Subscriptions\ProductAccess;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -19,6 +21,8 @@ use Illuminate\Support\Collection;
  */
 class CabinetDataService
 {
+    public function __construct(private readonly ProductAccessService $products) {}
+
     private const CATEGORY_BY_SKU = [
         'MUG-350' => 'home',
         'TMG-450' => 'home',
@@ -43,30 +47,6 @@ class CabinetDataService
         'BAG-20L' => 'Trailhead',
     ];
 
-    private const MARKETPLACE_ACCOUNT_COUNTS = [
-        'ozon' => 2,
-        'wildberries' => 2,
-        'yandex_market' => 1,
-    ];
-
-    private const MARKETPLACE_ACCOUNT_WEIGHTS = [
-        'ozon' => [0.58, 0.42],
-        'wildberries' => [0.55, 0.45],
-        'yandex_market' => [1.0],
-    ];
-
-    private const COMMISSION_RATES = [
-        'wildberries' => 0.19,
-        'ozon' => 0.15,
-        'yandex_market' => 0.14,
-    ];
-
-    private const LOGISTICS_COSTS = [
-        'wildberries' => 95.0,
-        'ozon' => 80.0,
-        'yandex_market' => 75.0,
-    ];
-
     /** @var array<int, Collection<int, Order>> */
     private array $orders = [];
 
@@ -79,9 +59,6 @@ class CabinetDataService
     /** @var array<int, array<string, array<string, mixed>>> */
     private array $warehouses = [];
 
-    /** @var array<int, int> */
-    private array $goalTargets = [];
-
     /** @var array<int, array<string, float>> */
     private array $costs = [];
 
@@ -93,11 +70,13 @@ class CabinetDataService
      */
     public function orders(Seller $seller): Collection
     {
-        return $this->orders[$seller->id] ??= $seller->orderQuery()
+        $orders = $this->orders[$seller->id] ??= $seller->orderQuery()
             ->with('items')
             ->orderBy('ordered_at')
             ->orderBy('id')
             ->get();
+
+        return $this->filterOrders($orders, $this->products->forSeller($seller));
     }
 
     /**
@@ -133,13 +112,19 @@ class CabinetDataService
         if ($seller->data_source === 'ozon') {
             $marketplaceConfig = config('marketplaces.ozon');
             $label = __($marketplaceConfig['short_label'] ?? $marketplaceConfig['label']);
+            $stores = $seller->isAggregate()
+                ? Seller::query()->whereIn('id', $seller->aggregateStoreIds())->orderBy('id')->get()
+                : collect([$seller]);
 
-            return $this->accounts[$seller->id] = [[
-                'id' => 'ozon-'.$seller->id,
-                'marketplace' => 'ozon',
-                'name' => $seller->store_name.' · '.$label,
-                'weight' => 1.0,
-            ]];
+            return $this->accounts[$seller->id] = $stores
+                ->map(fn (Seller $store): array => [
+                    'id' => 'ozon-'.$store->id,
+                    'marketplace' => 'ozon',
+                    'name' => $store->store_name.' · '.$label,
+                    'weight' => 1.0,
+                ])
+                ->values()
+                ->all();
         }
 
         if (! $seller->usesDemoData()) {
@@ -151,8 +136,8 @@ class CabinetDataService
         foreach ($this->marketplaceKeys($seller) as $marketplace) {
             $marketplaceConfig = config('marketplaces.'.$marketplace);
             $label = __($marketplaceConfig['short_label'] ?? $marketplaceConfig['label']);
-            $count = self::MARKETPLACE_ACCOUNT_COUNTS[$marketplace] ?? 1;
-            $weights = self::MARKETPLACE_ACCOUNT_WEIGHTS[$marketplace] ?? [1.0];
+            $count = (int) config('cabinet.demo.marketplace_account_counts.'.$marketplace, 1);
+            $weights = (array) config('cabinet.demo.marketplace_account_weights.'.$marketplace, [1.0]);
 
             for ($index = 0; $index < $count; $index++) {
                 $accounts[] = [
@@ -178,7 +163,7 @@ class CabinetDataService
 
         if ($seller->data_source === 'ozon') {
             return $this->warehouses[$seller->id] = ProductStockSnapshot::query()
-                ->where('seller_id', $seller->id)
+                ->whereIn('seller_id', $seller->dataStoreIds())
                 ->where('marketplace', 'ozon')
                 ->current()
                 ->select('warehouse_id', 'warehouse_name')
@@ -240,7 +225,10 @@ class CabinetDataService
         }
 
         if ($seller->data_source === 'ozon') {
-            return $this->catalogs[$seller->id] = $this->ozonCatalog($seller);
+            return $this->catalogs[$seller->id] = $this->filterCatalog(
+                $seller,
+                $this->ozonCatalog($seller),
+            );
         }
 
         if (! $seller->usesDemoData()) {
@@ -351,7 +339,67 @@ class CabinetDataService
 
         uasort($listings, fn (array $a, array $b): int => [$a['name'], $a['marketplace']] <=> [$b['name'], $b['marketplace']]);
 
-        return $this->catalogs[$seller->id] = $listings;
+        return $this->catalogs[$seller->id] = $this->filterCatalog($seller, $listings);
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $listings
+     * @return array<string, array<string, mixed>>
+     */
+    private function filterCatalog(Seller $seller, array $listings): array
+    {
+        $access = $this->products->forSeller($seller);
+
+        if (! $access->hasLocked()) {
+            return $listings;
+        }
+
+        return array_filter(
+            $listings,
+            fn (string $listingId): bool => $access->allows($listingId),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
+    /**
+     * @param  Collection<int, Order>  $orders
+     * @return Collection<int, Order>
+     */
+    private function filterOrders(Collection $orders, ProductAccess $access): Collection
+    {
+        if (! $access->hasLocked()) {
+            return $orders;
+        }
+
+        return $orders->map(function (Order $order) use ($access): ?Order {
+            $allItems = $order->items;
+            $allowedItems = $allItems
+                ->filter(fn ($item): bool => $item->sku !== null
+                    && $item->sku !== ''
+                    && $access->allows($order->marketplace.':'.$item->sku))
+                ->values();
+
+            if ($allowedItems->isEmpty()) {
+                return null;
+            }
+
+            if ($allowedItems->count() === $allItems->count()) {
+                return $order;
+            }
+
+            $allValue = $allItems->sum(fn ($item): float => (float) $item->price * (int) $item->quantity);
+            $allowedValue = $allowedItems->sum(fn ($item): float => (float) $item->price * (int) $item->quantity);
+            $ratio = $allValue > 0
+                ? $allowedValue / $allValue
+                : ($allItems->isEmpty() ? 0.0 : $allowedItems->count() / $allItems->count());
+
+            $scoped = clone $order;
+            $scoped->setRelation('items', $allowedItems);
+            $scoped->setAttribute('total', round((float) $order->total * $ratio, 2));
+            $scoped->setAttribute('items_count', (int) $allowedItems->sum('quantity'));
+
+            return $scoped;
+        })->filter()->values();
     }
 
     /**
@@ -359,8 +407,9 @@ class CabinetDataService
      */
     private function ozonCatalog(Seller $seller): array
     {
+        $storeIds = $seller->dataStoreIds();
         $products = Product::query()
-            ->where('seller_id', $seller->id)
+            ->whereIn('seller_id', $storeIds)
             ->where('marketplace', 'ozon')
             ->where('is_present', true)
             ->where('archived', false)
@@ -374,6 +423,7 @@ class CabinetDataService
         $marketplace = 'ozon';
         $marketplaceConfig = config('marketplaces.'.$marketplace);
         $costOverrides = $this->costMap($seller);
+        $storesById = Seller::query()->whereIn('id', $storeIds)->get()->keyBy('id');
         $listings = [];
 
         foreach ($products as $product) {
@@ -391,6 +441,7 @@ class CabinetDataService
                 : null;
             $category = $product->type_name ?: ($product->category_name ?: '—');
             $categoryKey = $product->category_id ? 'ozon-'.$product->category_id : 'ozon-other';
+            $productStore = $storesById->get($product->seller_id);
 
             $listings[$listingId] = [
                 'id' => $listingId,
@@ -404,8 +455,9 @@ class CabinetDataService
                 'short_label' => __($marketplaceConfig['short_label'] ?? $marketplaceConfig['label']),
                 'dot_class' => $marketplaceConfig['dot_class'],
                 'color' => $marketplaceConfig['color'],
-                'account_id' => $seller->id,
-                'account_name' => $seller->store_name,
+                'seller_id' => (int) $product->seller_id,
+                'account_id' => 'ozon-'.$product->seller_id,
+                'account_name' => $productStore?->store_name ?? $seller->store_name,
                 'warehouse_id' => null,
                 'warehouse_name' => '',
                 'price' => $price,
@@ -507,7 +559,7 @@ class CabinetDataService
     private function costHistory(Seller $seller): array
     {
         return $this->costHistories[$seller->id] ??= ProductCost::query()
-            ->where('seller_id', $seller->id)
+            ->whereIn('seller_id', $seller->dataStoreIds())
             ->whereNotNull('effective_from')
             ->orderBy('effective_from')
             ->orderBy('id')
@@ -523,48 +575,14 @@ class CabinetDataService
             ->all();
     }
 
-    public function goalTarget(Seller $seller): int
-    {
-        if (isset($this->goalTargets[$seller->id])) {
-            return $this->goalTargets[$seller->id];
-        }
-
-        if ($seller->isAggregate()) {
-            $total = 0;
-
-            foreach (Seller::query()->whereIn('id', $seller->aggregateStoreIds())->orderBy('id')->get() as $store) {
-                $total += $this->goalTarget($store);
-            }
-
-            return $this->goalTargets[$seller->id] = $total;
-        }
-
-        if ($seller->monthly_goal !== null) {
-            return $this->goalTargets[$seller->id] = (int) $seller->monthly_goal;
-        }
-
-        $from = now()->subDays(89)->startOfDay();
-        $revenue = $this->orders($seller)
-            ->filter(fn (Order $order): bool => $order->ordered_at->gte($from)
-                && $order->ordered_at->lte(now())
-                && in_array($order->status, Order::BILLABLE_STATUSES, true))
-            ->sum(fn (Order $order): float => (float) $order->total);
-
-        $target = $revenue > 0
-            ? max(10_000, (int) (ceil(($revenue / 3 * 1.2) / 1000) * 1000))
-            : 0;
-
-        return $this->goalTargets[$seller->id] = $target;
-    }
-
     public function commissionRate(string $marketplace): float
     {
-        return self::COMMISSION_RATES[$marketplace] ?? 0.15;
+        return (float) config('cabinet.demo.commission_rates.'.$marketplace, 0.15);
     }
 
     public function logisticsCost(string $marketplace): float
     {
-        return self::LOGISTICS_COSTS[$marketplace] ?? 80.0;
+        return (float) config('cabinet.demo.logistics_costs.'.$marketplace, 80.0);
     }
 
     private function initials(string $name): string

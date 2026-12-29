@@ -48,7 +48,7 @@
                     <x-main.dashboard.seller.revenue-chart />
                 </div>
                 <div class="xl:col-span-1">
-                    <x-main.dashboard.seller.attention />
+                    <x-main.dashboard.seller.change-feed />
                 </div>
             </div>
 
@@ -58,10 +58,13 @@
                 <x-main.dashboard.seller.stocks />
             </div>
 
-            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-                <x-main.dashboard.seller.goal :store="$seller" />
-                <x-main.dashboard.seller.abc />
-                <x-main.dashboard.seller.change-feed />
+            <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+                <div class="md:col-span-2">
+                    <x-main.dashboard.seller.attention />
+                </div>
+                <div class="md:col-span-1">
+                    <x-main.dashboard.seller.abc />
+                </div>
             </div>
 
             <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">

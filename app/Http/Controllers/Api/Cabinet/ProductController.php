@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CabinetFilterRequest;
 use App\Http\Requests\ProductIndexRequest;
 use App\Services\Cabinet\CabinetAnalyticsService;
+use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetTable;
 use Illuminate\Http\JsonResponse;
 
@@ -27,9 +28,13 @@ class ProductController extends Controller
         ]);
     }
 
-    public function index(ProductIndexRequest $request, CabinetAnalyticsService $analytics): JsonResponse
-    {
+    public function index(
+        ProductIndexRequest $request,
+        CabinetAnalyticsService $analytics,
+        ProductAccessService $products,
+    ): JsonResponse {
         $seller = $request->user()->ensureSeller();
+        $access = $products->forSeller($seller);
         $validated = $request->validated();
         $period = $request->period();
         $marketplace = $request->marketplace();
@@ -83,7 +88,7 @@ class ProductController extends Controller
 
         return response()->json([
             'data' => $paginator->items(),
-            'meta' => CabinetTable::meta($paginator),
+            'meta' => CabinetTable::meta($paginator, $access->tableMeta($paginator->total())),
             'state' => [
                 'sort' => $sort,
                 'dir' => $dir,
