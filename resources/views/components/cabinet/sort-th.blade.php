@@ -1,6 +1,6 @@
 @props(['label', 'sortKey' => null, 'align' => 'start'])
 
-<th scope="col" class="px-4 py-3 text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400 {{ $align === 'end' ? 'text-end' : 'text-start' }} whitespace-nowrap"
+<th scope="col" class="px-4 py-3 text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400 {{ $align === 'end' ? 'text-end' : 'text-start' }} whitespace-nowrap"
     @if ($sortKey) x-bind:aria-sort="sort === '{{ $sortKey }}' ? (dir === 'asc' ? 'ascending' : 'descending') : null" @endif>
     @if ($sortKey)
         <button type="button" class="inline-flex items-center gap-1.5 transition-colors hover:text-brand-500 dark:hover:text-brand-400"

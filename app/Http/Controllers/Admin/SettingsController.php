@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Services\Admin\AdminAuditLogger;
+use App\Services\Cabinet\CabinetReadCache;
 use App\Services\Settings\SettingsCatalog;
 use App\Services\Settings\SettingsService;
 use Illuminate\Http\RedirectResponse;
@@ -91,6 +92,7 @@ class SettingsController extends Controller
         SettingsService $settings,
         SettingsCatalog $catalog,
         AdminAuditLogger $audit,
+        CabinetReadCache $cache,
     ): RedirectResponse {
         abort_unless(in_array($group, SettingsService::GROUPS, true), 404);
         $groupSettings = Setting::query()
@@ -122,6 +124,7 @@ class SettingsController extends Controller
         }
 
         if ($before !== []) {
+            $cache->invalidateAll();
             $audit->log($request->user('admin'), 'admin.settings.update', null, [
                 'group' => $group,
                 'old' => $before,
@@ -139,10 +142,12 @@ class SettingsController extends Controller
         Setting $setting,
         SettingsService $settings,
         AdminAuditLogger $audit,
+        CabinetReadCache $cache,
     ): RedirectResponse {
         $old = $setting->value;
         $default = $settings->configDefault($setting->key);
         $settings->set($setting->key, $default);
+        $cache->invalidateAll();
 
         $audit->log($request->user('admin'), 'admin.settings.reset', $setting, [
             'old' => $old,

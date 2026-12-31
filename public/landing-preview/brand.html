@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>my.polka — новый знак и фавикон</title>
+    <link rel="icon" href="assets/p-dot.svg" type="image/svg+xml">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap');
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 48px; background: #e7e9ee; font-family: Inter, sans-serif; color: #111827; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 1180px; margin: 0 auto; }
+        .panel { border-radius: 28px; padding: 28px; display: grid; gap: 28px; }
+        .panel--light { background: #fbfbfd; border: 1px solid #dfe3ea; }
+        .panel--dark { background: #171a21; color: #f8fafc; }
+        .label { font-family: Manrope, sans-serif; font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #6b7280; }
+        .panel--dark .label { color: #9ca3af; }
+        .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: .24em;
+            font-family: Manrope, sans-serif;
+            font-size: clamp(48px, 5.4vw, 92px);
+            letter-spacing: -.06em;
+            line-height: .9;
+        }
+        .logo img { width: 100%; height: auto; }
+        .panel--light .logo img { height: auto; width: min(100%, 500px); }
+        .panel--dark .logo img { width: min(100%, 500px); }
+        .marks { display: flex; align-items: center; gap: 18px; }
+        .marks img { width: 80px; height: 80px; border-radius: 19px; box-shadow: 0 12px 26px rgba(15, 23, 42, .18); }
+        .marks img:nth-child(2) { width: 48px; height: 48px; border-radius: 12px; }
+        .marks img:nth-child(3) { width: 32px; height: 32px; border-radius: 8px; }
+        .marks img:nth-child(4) { width: 16px; height: 16px; border-radius: 4px; }
+        .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+        .swatch { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 999px; border: 1px solid rgba(17, 24, 39, .12); font-size: 12px; font-weight: 500; }
+        .panel--dark .swatch { border-color: rgba(255, 255, 255, .14); }
+        .swatch i { width: 16px; height: 16px; border-radius: 50%; background: var(--dot); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+        .note { margin: 28px auto 0; max-width: 1180px; font-size: 13px; color: #5f6670; }
+        @media (max-width: 760px) { body { padding: 24px; } .grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="grid">
+        <section class="panel panel--light">
+            <span class="label">Светлая тема</span>
+            <div class="logo"><img src="assets/wordmark-light.svg" alt="my.polka"></div>
+            <div class="marks">
+                <img src="assets/p-dot.svg" alt="p-dot favicon">
+                <img src="assets/p-dot.svg" alt="">
+                <img src="assets/p-dot.svg" alt="">
+                <img src="assets/p-dot.svg" alt="">
+            </div>
+            <div class="swatches">
+                <span class="swatch"><i style="--dot:#465FFF"></i> Текущий</span>
+                <span class="swatch"><i style="--dot:#047857"></i> Зелёный</span>
+                <span class="swatch"><i style="--dot:#0369A1"></i> Синий</span>
+                <span class="swatch"><i style="--dot:#6D28D9"></i> Фиолетовый</span>
+                <span class="swatch"><i style="--dot:#B91C1C"></i> Красный</span>
+            </div>
+        </section>
+        <section class="panel panel--dark">
+            <span class="label">Тёмная тема</span>
+            <div class="logo"><img src="assets/wordmark-dark.svg" alt="my.polka"></div>
+            <div class="marks">
+                <img src="assets/p-dot.svg" alt="p-dot favicon">
+                <img src="assets/p-dot.svg" alt="">
+                <img src="assets/p-dot.svg" alt="">
+                <img src="assets/p-dot.svg" alt="">
+            </div>
+            <div class="swatches">
+                <span class="swatch"><i style="--dot:#A5B4FC"></i> Текущий</span>
+                <span class="swatch"><i style="--dot:#34D399"></i> Зелёный</span>
+                <span class="swatch"><i style="--dot:#7DD3FC"></i> Синий</span>
+                <span class="swatch"><i style="--dot:#A78BFA"></i> Фиолетовый</span>
+                <span class="swatch"><i style="--dot:#F87171"></i> Красный</span>
+            </div>
+        </section>
+    </div>
+    <p class="note">Словесный знак: my.polka · фавикон: p с точкой акцента. Выбор акцента меняет точку и все акцентные элементы интерфейса.</p>
+</body>
+</html>

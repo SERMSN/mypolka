@@ -19,11 +19,47 @@ class OverviewService
      */
     public function build(Seller $seller, CabinetPeriod $period, ?string $marketplace): array
     {
+        $core = $this->core($seller, $period, $marketplace);
+        $widgets = $this->widgets($seller, $period, $marketplace);
+
+        return [
+            'data' => array_merge($core['data'], $widgets['data']),
+            'meta' => $core['meta'],
+        ];
+    }
+
+    /**
+     * The fast part of the overview. It renders the KPI row, chart and change
+     * feed before the heavier secondary widgets are requested.
+     *
+     * @return array<string, mixed>
+     */
+    public function core(Seller $seller, CabinetPeriod $period, ?string $marketplace): array
+    {
         $comparison = $this->analytics->comparison($seller, $period, $marketplace);
-        $current = $comparison['current'];
-        $previous = $comparison['previous'];
-        $currentTotals = $current['totals'];
-        $previousTotals = $previous['totals'];
+        $currentTotals = $comparison['current']['totals'];
+        $previousTotals = $comparison['previous']['totals'];
+
+        return [
+            'data' => [
+                'metrics' => $this->metrics($currentTotals, $previousTotals),
+                'revenue_chart' => $this->revenueChart($comparison, $period),
+                'change_feed' => $this->changeFeed($currentTotals, $previousTotals),
+            ],
+            'meta' => $this->meta($period, $marketplace, $comparison),
+        ];
+    }
+
+    /**
+     * Secondary overview widgets. The comparison aggregates are shared with
+     * the core request through the persistent analytics cache.
+     *
+     * @return array<string, mixed>
+     */
+    public function widgets(Seller $seller, CabinetPeriod $period, ?string $marketplace): array
+    {
+        $comparison = $this->analytics->comparison($seller, $period, $marketplace);
+        $currentTotals = $comparison['current']['totals'];
         $from = $comparison['from'];
         $to = $comparison['to'];
         $stockRows = $this->analytics->stockRows($seller, $period, $marketplace);
@@ -36,14 +72,11 @@ class OverviewService
 
         return [
             'data' => [
-                'metrics' => $this->metrics($currentTotals, $previousTotals),
-                'revenue_chart' => $this->revenueChart($comparison),
                 'attention' => $this->attention($stockRows),
                 'channels' => $this->channels($channels),
                 'ads' => $this->ads($currentTotals),
                 'stocks' => $this->stocks($stockRows),
                 'abc' => $this->abc($abc),
-                'change_feed' => $this->changeFeed($currentTotals, $previousTotals),
                 'top_products' => $this->topProducts($topProducts),
                 'revenue_structure' => $this->revenueStructure($structure),
                 'stores' => [
@@ -51,19 +84,32 @@ class OverviewService
                     'rows' => $this->stores($accounts['rows']),
                 ],
             ],
-            'meta' => [
-                'period' => $period->value,
-                'period_label' => $period->label(),
-                'marketplace' => $marketplace,
-                'marketplace_label' => $marketplace
-                    ? __(config('marketplaces.'.$marketplace.'.label'))
-                    : null,
-                'from' => $from->toDateString(),
-                'to' => $to->toDateString(),
-                'previous_from' => $comparison['previous_from']->toDateString(),
-                'previous_to' => $comparison['previous_to']->toDateString(),
-                'locale' => str_replace('_', '-', app()->getLocale()),
-            ],
+            'meta' => $this->meta($period, $marketplace, $comparison),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $comparison
+     * @return array<string, mixed>
+     */
+    private function meta(CabinetPeriod $period, ?string $marketplace, array $comparison): array
+    {
+        $from = $comparison['from'];
+        $to = $comparison['to'];
+
+        return [
+            'period' => $period->value,
+            'period_label' => $period->label(),
+            'marketplace' => $marketplace,
+            'marketplace_label' => $marketplace
+                ? __(config('marketplaces.'.$marketplace.'.label'))
+                : null,
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'previous_from' => $comparison['previous_from']->toDateString(),
+            'previous_to' => $comparison['previous_to']->toDateString(),
+            'locale' => str_replace('_', '-', app()->getLocale()),
+            'granularity' => $period->granularity(),
         ];
     }
 
@@ -146,7 +192,7 @@ class OverviewService
      * @param  array<string, mixed>  $comparison
      * @return array<string, mixed>
      */
-    private function revenueChart(array $comparison): array
+    private function revenueChart(array $comparison, CabinetPeriod $period): array
     {
         $current = $comparison['current'];
         $previous = $comparison['previous'];
@@ -154,20 +200,34 @@ class OverviewService
         $to = $comparison['to'];
         $previousFrom = $comparison['previous_from'];
         $previousTo = $comparison['previous_to'];
+        $hourly = $period->isHourly();
 
-        $categories = [];
-        $cursor = $from->startOfDay();
-        $last = $to->startOfDay();
+        if ($hourly) {
+            $categories = [];
 
-        while ($cursor->lte($last)) {
-            $categories[] = Format::dayMonth($cursor);
-            $cursor = $cursor->addDay();
+            for ($hour = 0; $hour < 24; $hour++) {
+                $categories[] = sprintf('%02d:00', $hour);
+            }
+
+            $currentRevenue = $this->hourlyValues($current, $from->toDateString(), 'revenue');
+            $currentProfit = $this->hourlyValues($current, $from->toDateString(), 'net_profit');
+            $previousRevenue = $this->hourlyValues($previous, $previousFrom->toDateString(), 'revenue');
+            $previousProfit = $this->hourlyValues($previous, $previousFrom->toDateString(), 'net_profit');
+        } else {
+            $categories = [];
+            $cursor = $from->startOfDay();
+            $last = $to->startOfDay();
+
+            while ($cursor->lte($last)) {
+                $categories[] = Format::dayMonth($cursor);
+                $cursor = $cursor->addDay();
+            }
+
+            $currentRevenue = $this->dailyValues($current, $from, $to, 'revenue');
+            $currentProfit = $this->dailyValues($current, $from, $to, 'net_profit');
+            $previousRevenue = $this->dailyValues($previous, $previousFrom, $previousTo, 'revenue');
+            $previousProfit = $this->dailyValues($previous, $previousFrom, $previousTo, 'net_profit');
         }
-
-        $currentRevenue = $this->dailyValues($current, $from, $to, 'revenue');
-        $currentProfit = $this->dailyValues($current, $from, $to, 'net_profit');
-        $previousRevenue = $this->dailyValues($previous, $previousFrom, $previousTo, 'revenue');
-        $previousProfit = $this->dailyValues($previous, $previousFrom, $previousTo, 'net_profit');
 
         $hasData = array_sum($currentRevenue) > 0
             || array_sum($currentProfit) != 0
@@ -190,6 +250,7 @@ class OverviewService
                 'previous' => __('mypolka.dashboard.overview.chart.previous'),
             ],
             'locale' => str_replace('_', '-', app()->getLocale()),
+            'granularity' => $hourly ? 'hour' : 'day',
             'has_data' => $hasData,
         ];
     }
@@ -206,6 +267,21 @@ class OverviewService
         while ($cursor->lte($last)) {
             $values[] = (float) ($aggregate['daily'][$cursor->toDateString()][$field] ?? 0.0);
             $cursor = $cursor->addDay();
+        }
+
+        return $values;
+    }
+
+    /**
+     * @return list<float>
+     */
+    private function hourlyValues(array $aggregate, string $date, string $field): array
+    {
+        $values = [];
+
+        for ($hour = 0; $hour < 24; $hour++) {
+            $key = $date.' '.sprintf('%02d', $hour);
+            $values[] = (float) ($aggregate['hourly'][$key][$field] ?? 0.0);
         }
 
         return $values;

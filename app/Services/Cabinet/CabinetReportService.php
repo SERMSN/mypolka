@@ -21,6 +21,7 @@ class CabinetReportService
         private readonly CabinetDataService $data,
         private readonly CabinetFinanceService $finance,
         private readonly ProductAccessService $products,
+        private readonly CabinetReadCache $cache,
     ) {}
 
     /**
@@ -28,12 +29,6 @@ class CabinetReportService
      */
     public function insights(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
     {
-        [$from, $to] = $period->range();
-        $counts = [
-            ReportType::Orders->value => $this->ordersQuery($seller, $from, $to, $marketplace)->count(),
-            ReportType::Products->value => count($this->listings($seller, $marketplace)),
-            ReportType::Finance->value => count($this->financeRows($seller, $from, $to, $marketplace)),
-        ];
         $lastExports = [];
 
         foreach (ReportType::cases() as $type) {
@@ -43,14 +38,31 @@ class CabinetReportService
                 : null;
         }
 
-        return [
-            'counts' => $counts,
-            'last_exports' => $lastExports,
-            'period_label' => $period->label(),
-            'marketplace_label' => $marketplace
-                ? __(config('marketplaces.'.$marketplace.'.label'))
-                : __('mypolka.cabinet.filter.all'),
-        ];
+        $fingerprint = sha1((string) json_encode($lastExports));
+
+        return $this->cache->rememberPeriodRows(
+            'report_insights_'.$fingerprint,
+            $seller,
+            $period,
+            $marketplace,
+            function () use ($seller, $period, $marketplace, $lastExports): array {
+                [$from, $to] = $period->range();
+                $counts = [
+                    ReportType::Orders->value => $this->ordersQuery($seller, $from, $to, $marketplace)->count(),
+                    ReportType::Products->value => count($this->listings($seller, $marketplace)),
+                    ReportType::Finance->value => count($this->financeRows($seller, $period, $marketplace)),
+                ];
+
+                return [
+                    'counts' => $counts,
+                    'last_exports' => $lastExports,
+                    'period_label' => $period->label(),
+                    'marketplace_label' => $marketplace
+                        ? __(config('marketplaces.'.$marketplace.'.label'))
+                        : __('mypolka.cabinet.filter.all'),
+                ];
+            },
+        );
     }
 
     /**
@@ -63,7 +75,7 @@ class CabinetReportService
         return match ($type) {
             ReportType::Orders => $this->orderRows($seller, $from, $to, $marketplace),
             ReportType::Products => $this->productRows($seller, $marketplace),
-            ReportType::Finance => $this->financeExportRows($seller, $from, $to, $marketplace),
+            ReportType::Finance => $this->financeExportRows($seller, $period, $marketplace),
         };
     }
 
@@ -154,9 +166,9 @@ class CabinetReportService
     /**
      * @return array{header: list<string>, rows: iterable<int, array<int, string|int|float|null>>}
      */
-    private function financeExportRows(Seller $seller, CarbonImmutable $from, CarbonImmutable $to, ?string $marketplace): array
+    private function financeExportRows(Seller $seller, CabinetPeriod $period, ?string $marketplace): array
     {
-        $rows = $this->financeRows($seller, $from, $to, $marketplace);
+        $rows = $this->financeRows($seller, $period, $marketplace);
 
         return [
             'header' => [
@@ -213,12 +225,11 @@ class CabinetReportService
     /**
      * @return list<array<string, mixed>>
      */
-    private function financeRows(Seller $seller, CarbonImmutable $from, CarbonImmutable $to, ?string $marketplace): array
+    private function financeRows(Seller $seller, CabinetPeriod $period, ?string $marketplace): array
     {
         return array_values(array_filter(
-            $this->finance->transactions($seller),
-            static fn (array $row): bool => $row['occurred_at']->betweenIncluded($from, $to)
-                && ($marketplace === null || $row['marketplace'] === $marketplace),
+            $this->finance->transactions($seller, $period),
+            static fn (array $row): bool => $marketplace === null || $row['marketplace'] === $marketplace,
         ));
     }
 

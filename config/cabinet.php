@@ -20,6 +20,12 @@ return [
         'ads_threshold' => 25.0,
         'ads_warning_threshold' => 15.0,
     ],
+    'cache' => [
+        'enabled' => (bool) env('CABINET_CACHE_ENABLED', true),
+        'overview_ttl' => (int) env('CABINET_OVERVIEW_CACHE_TTL', 300),
+        'counters_ttl' => (int) env('CABINET_COUNTERS_CACHE_TTL', 120),
+        'analytics_ttl' => (int) env('CABINET_ANALYTICS_CACHE_TTL', 300),
+    ],
     'advertising' => [
         'drr_threshold' => 25.0,
         'drr_warning_threshold' => 15.0,

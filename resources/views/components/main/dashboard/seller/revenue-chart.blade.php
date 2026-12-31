@@ -8,7 +8,8 @@
             <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
                 {{ __('mypolka.dashboard.overview.chart.title') }}
             </h3>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400"
+                x-text="meta.period === '1d' ? labels.chartHourlySubtitle : labels.chartSubtitle">
                 {{ __('mypolka.dashboard.overview.chart.subtitle') }}
             </p>
         </div>

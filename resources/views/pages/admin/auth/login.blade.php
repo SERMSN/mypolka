@@ -51,7 +51,8 @@
                         <x-ui.field.label for="email">
                             {{ __('mypolka.admin.login.email') }} <span class="text-error-500">*</span>
                         </x-ui.field.label>
-                        <x-ui.input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus
+                        <x-form.icon-input icon="envelope" id="email" name="email" type="email"
+                            value="{{ old('email') }}" required autofocus
                             autocomplete="username" placeholder="{{ __('mypolka.admin.login.emailPlaceholder') }}"
                             aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}" />
                         @error('email')
@@ -63,7 +64,7 @@
                         <x-ui.field.label for="password">
                             {{ __('mypolka.admin.login.password') }} <span class="text-error-500">*</span>
                         </x-ui.field.label>
-                        <x-ui.input id="password" name="password" type="password" required
+                        <x-form.icon-input icon="lock" id="password" name="password" type="password" required
                             autocomplete="current-password" placeholder="{{ __('mypolka.admin.login.passwordPlaceholder') }}"
                             aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}" />
                         @error('password')

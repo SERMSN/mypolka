@@ -14,7 +14,10 @@ use RuntimeException;
 
 class ProductCostService
 {
-    public function __construct(private readonly CabinetDataService $data) {}
+    public function __construct(
+        private readonly CabinetDataService $data,
+        private readonly CabinetReadCache $cache,
+    ) {}
 
     /**
      * @return list<array{0: int, 1: string, 2: string, 3: string, 4: string, 5: string, 6: string, 7: string}>
@@ -207,6 +210,8 @@ class ProductCostService
             }
         });
 
+        $this->cache->invalidateStores(array_column($rows, 'store_id'));
+
         return $updated;
     }
 
@@ -220,7 +225,7 @@ class ProductCostService
             ? CarbonImmutable::parse($effectiveFrom)
             : CarbonImmutable::today())->toDateString();
 
-        return ProductCost::query()->updateOrCreate(
+        $entry = ProductCost::query()->updateOrCreate(
             [
                 'seller_id' => $store->id,
                 'sku' => $sku,
@@ -228,6 +233,10 @@ class ProductCostService
             ],
             ['cost' => $cost],
         );
+
+        $this->cache->invalidateStore($store->id);
+
+        return $entry;
     }
 
     /**
@@ -245,67 +254,74 @@ class ProductCostService
      */
     public function historyRows(Seller $store): array
     {
-        $names = [];
+        return $this->cache->rememberCurrentRows(
+            'cost_history',
+            $store,
+            null,
+            function () use ($store): array {
+                $names = [];
 
-        foreach ($this->data->catalog($store) as $listing) {
-            $sku = trim((string) ($listing['sku'] ?? ''));
+                foreach ($this->data->catalog($store) as $listing) {
+                    $sku = trim((string) ($listing['sku'] ?? ''));
 
-            if ($sku !== '' && ! isset($names[$sku])) {
-                $names[$sku] = (string) ($listing['name'] ?? '');
-            }
-        }
+                    if ($sku !== '' && ! isset($names[$sku])) {
+                        $names[$sku] = (string) ($listing['name'] ?? '');
+                    }
+                }
 
-        $today = CarbonImmutable::today()->toDateString();
-        $previous = [];
-        $current = [];
-        $rows = [];
+                $today = CarbonImmutable::today()->toDateString();
+                $previous = [];
+                $current = [];
+                $rows = [];
 
-        $costs = ProductCost::query()
-            ->where('seller_id', $store->id)
-            ->whereNotNull('effective_from')
-            ->orderBy('sku')
-            ->orderBy('effective_from')
-            ->orderBy('id')
-            ->get();
+                $costs = ProductCost::query()
+                    ->where('seller_id', $store->id)
+                    ->whereNotNull('effective_from')
+                    ->orderBy('sku')
+                    ->orderBy('effective_from')
+                    ->orderBy('id')
+                    ->get();
 
-        foreach ($costs as $cost) {
-            $sku = (string) $cost->sku;
-            $effectiveFrom = $cost->effective_from->toDateString();
-            $previousCost = $previous[$sku] ?? null;
+                foreach ($costs as $cost) {
+                    $sku = (string) $cost->sku;
+                    $effectiveFrom = $cost->effective_from->toDateString();
+                    $previousCost = $previous[$sku] ?? null;
 
-            if ($effectiveFrom <= $today) {
-                $current[$sku] = $cost->id;
-            }
+                    if ($effectiveFrom <= $today) {
+                        $current[$sku] = $cost->id;
+                    }
 
-            $rows[] = [
-                'id' => (int) $cost->id,
-                'sku' => $sku,
-                'name' => $names[$sku] ?? '—',
-                'effective_from' => $effectiveFrom,
-                'cost' => (float) $cost->cost,
-                'previous_cost' => $previousCost['cost'] ?? null,
-                'previous_effective_from' => $previousCost['effective_from'] ?? null,
-                'created_at' => $cost->created_at,
-                'is_current' => false,
-            ];
+                    $rows[] = [
+                        'id' => (int) $cost->id,
+                        'sku' => $sku,
+                        'name' => $names[$sku] ?? '—',
+                        'effective_from' => $effectiveFrom,
+                        'cost' => (float) $cost->cost,
+                        'previous_cost' => $previousCost['cost'] ?? null,
+                        'previous_effective_from' => $previousCost['effective_from'] ?? null,
+                        'created_at' => $cost->created_at,
+                        'is_current' => false,
+                    ];
 
-            $previous[$sku] = ['cost' => (float) $cost->cost, 'effective_from' => $effectiveFrom];
-        }
+                    $previous[$sku] = ['cost' => (float) $cost->cost, 'effective_from' => $effectiveFrom];
+                }
 
-        foreach ($rows as &$row) {
-            $row['is_current'] = ($current[$row['sku']] ?? null) === $row['id'];
-        }
-        unset($row);
+                foreach ($rows as &$row) {
+                    $row['is_current'] = ($current[$row['sku']] ?? null) === $row['id'];
+                }
+                unset($row);
 
-        usort($rows, fn (array $left, array $right): int => [
-            $right['effective_from'],
-            $right['id'],
-        ] <=> [
-            $left['effective_from'],
-            $left['id'],
-        ]);
+                usort($rows, fn (array $left, array $right): int => [
+                    $right['effective_from'],
+                    $right['id'],
+                ] <=> [
+                    $left['effective_from'],
+                    $left['id'],
+                ]);
 
-        return $rows;
+                return $rows;
+            },
+        );
     }
 
     /**

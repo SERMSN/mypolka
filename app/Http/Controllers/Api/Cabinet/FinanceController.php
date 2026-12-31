@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CabinetFilterRequest;
 use App\Http\Requests\FinanceIndexRequest;
 use App\Services\Cabinet\CabinetFinanceService;
+use App\Services\Cabinet\CabinetReadCache;
 use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetTable;
 use App\Support\Cabinet\FinanceType;
@@ -15,14 +16,24 @@ use Illuminate\Http\JsonResponse;
 
 class FinanceController extends Controller
 {
-    public function insights(CabinetFilterRequest $request, CabinetFinanceService $finance): JsonResponse
-    {
+    public function insights(
+        CabinetFilterRequest $request,
+        CabinetFinanceService $finance,
+        CabinetReadCache $cache,
+    ): JsonResponse {
         $seller = $request->user()->ensureSeller();
         $period = $request->period();
         $marketplace = $request->marketplace();
+        $data = $cache->rememberPeriodRows(
+            'finance_insights',
+            $seller,
+            $period,
+            $marketplace,
+            fn (): array => $finance->insights($seller, $period, $marketplace),
+        );
 
         return response()->json([
-            'data' => $finance->insights($seller, $period, $marketplace),
+            'data' => $data,
             'meta' => $request->filterMeta(),
             'state' => [
                 'period' => $period->value,
@@ -43,7 +54,7 @@ class FinanceController extends Controller
         $marketplace = $request->marketplace();
         [$from, $to] = $period->range();
 
-        $rows = collect($finance->transactions($seller))
+        $rows = collect($finance->transactions($seller, $period))
             ->filter(fn (array $row): bool => $row['occurred_at']->betweenIncluded($from, $to)
                 && ($marketplace === null || $row['marketplace'] === $marketplace));
 

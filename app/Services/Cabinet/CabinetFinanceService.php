@@ -2,13 +2,13 @@
 
 namespace App\Services\Cabinet;
 
-use App\Models\FinanceAccrual;
 use App\Models\Seller;
 use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Cabinet\FinanceType;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Cash-flow ledger derived from demo orders or Ozon accrual rows.
@@ -21,6 +21,7 @@ class CabinetFinanceService
     public function __construct(
         private readonly CabinetDataService $data,
         private readonly ProductAccessService $products,
+        private readonly CabinetReadCache $cache,
     ) {}
 
     /**
@@ -30,7 +31,7 @@ class CabinetFinanceService
     {
         [$from, $to] = $period->range();
         $transactions = array_values(array_filter(
-            $this->transactions($seller),
+            $this->transactions($seller, $period),
             fn (array $row): bool => $row['occurred_at']->betweenIncluded($from, $to)
                 && ($marketplace === null || $row['marketplace'] === $marketplace),
         ));
@@ -156,7 +157,9 @@ class CabinetFinanceService
         if (count($byStore) <= 1) {
             $operationItems = [];
 
-            foreach ($transactions as $transaction) {
+            foreach (collect($transactions)->sortByDesc(
+                static fn (array $transaction): float => abs((float) $transaction['amount']),
+            )->take(5) as $transaction) {
                 $type = FinanceType::from($transaction['type']);
                 $amount = abs((float) $transaction['amount']);
                 $percent = $total > 0 ? round($amount / $total * 100, 1) : 0.0;
@@ -171,10 +174,9 @@ class CabinetFinanceService
                 ];
             }
 
-            usort($operationItems, fn (array $a, array $b): int => $b['raw'] <=> $a['raw']);
             $detailsTitle = __('mypolka.cabinet.finance.details.operations_title');
             $detailsSubtitle = __('mypolka.cabinet.finance.details.operations_subtitle');
-            $detailsItems = array_slice($operationItems, 0, 5);
+            $detailsItems = $operationItems;
         }
 
         return [
@@ -200,14 +202,36 @@ class CabinetFinanceService
     /**
      * @return list<array<string, mixed>>
      */
-    public function transactions(Seller $seller): array
+    public function transactions(Seller $seller, ?CabinetPeriod $period = null): array
     {
-        if (isset($this->transactions[$seller->id])) {
-            return $this->transactions[$seller->id];
+        $cacheKey = $seller->id.'|'.($period?->value ?? 'all').'|'.now()->toDateString();
+
+        if (isset($this->transactions[$cacheKey])) {
+            return $this->transactions[$cacheKey];
         }
 
+        $build = fn (): array => $this->buildTransactions($seller, $period);
+
+        if ($period === null) {
+            return $this->transactions[$cacheKey] = $build();
+        }
+
+        return $this->transactions[$cacheKey] = $this->cache->rememberPeriodRows(
+            'finance_transactions',
+            $seller,
+            $period,
+            null,
+            $build,
+        );
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function buildTransactions(Seller $seller, ?CabinetPeriod $period): array
+    {
         if ($seller->data_source === 'ozon') {
-            return $this->transactions[$seller->id] = $this->ozonTransactions($seller);
+            return $this->ozonTransactions($seller, $period);
         }
 
         $accounts = $this->data->accounts($seller);
@@ -332,13 +356,22 @@ class CabinetFinanceService
 
         usort($rows, fn (array $a, array $b): int => [$a['occurred_at'], $a['id']] <=> [$b['occurred_at'], $b['id']]);
 
-        return $this->transactions[$seller->id] = $rows;
+        if ($period === null) {
+            return $rows;
+        }
+
+        [$from, $to] = $period->range();
+
+        return array_values(array_filter(
+            $rows,
+            fn (array $row): bool => $row['occurred_at']->betweenIncluded($from, $to),
+        ));
     }
 
     /**
      * @return list<array<string, mixed>>
      */
-    private function ozonTransactions(Seller $seller): array
+    private function ozonTransactions(Seller $seller, ?CabinetPeriod $period = null): array
     {
         $config = config('marketplaces.ozon');
         $label = __($config['short_label'] ?? $config['label']);
@@ -347,16 +380,30 @@ class CabinetFinanceService
             ->get()
             ->keyBy('id');
 
-        $accruals = FinanceAccrual::query()
+        $accruals = DB::table('finance_accruals')
             ->whereIn('seller_id', $seller->dataStoreIds())
             ->where('marketplace', 'ozon')
+            ->when($period !== null, function ($query) use ($period): void {
+                [$from, $to] = $period->range();
+                $query->whereBetween('accrual_date', [$from->toDateString(), $to->toDateString()]);
+            })
             ->orderBy('accrual_date')
             ->orderBy('id')
-            ->get();
+            ->get([
+                'id',
+                'seller_id',
+                'marketplace',
+                'accrual_id',
+                'accrual_date',
+                'type_id',
+                'type_name',
+                'amount',
+                'sku',
+            ]);
         $access = $this->products->forSeller($seller);
 
         if ($access->hasLocked()) {
-            $accruals = $accruals->filter(function (FinanceAccrual $accrual) use ($access): bool {
+            $accruals = $accruals->filter(function (object $accrual) use ($access): bool {
                 if (! $accrual->sku) {
                     return true;
                 }
@@ -366,9 +413,9 @@ class CabinetFinanceService
         }
 
         return $accruals
-            ->map(function (FinanceAccrual $accrual) use ($seller, $stores, $label): array {
-                $occurredAt = CarbonImmutable::instance($accrual->accrual_date)->setTime(12, 0);
-                $type = FinanceType::fromOzonTypeId($accrual->type_id);
+            ->map(function (object $accrual) use ($seller, $stores, $label): array {
+                $occurredAt = CarbonImmutable::parse($accrual->accrual_date)->setTime(12, 0);
+                $type = FinanceType::fromOzonTypeId((int) $accrual->type_id);
                 $store = $stores->get($accrual->seller_id);
                 $storeName = $store !== null
                     ? $store->store_name.' · '.$label

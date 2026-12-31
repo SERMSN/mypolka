@@ -13,7 +13,7 @@ class AppendDemoOrders extends Command
         {--min=100 : Minimum number of orders to add per store}
         {--max=500 : Maximum number of orders to add per store}';
 
-    protected $description = 'Append randomized demo orders, dated up to today, to every current store';
+    protected $description = 'Append randomized demo orders, dated up to today, to demo-source stores only';
 
     public function handle(DemoDataService $demoData): int
     {
@@ -26,10 +26,10 @@ class AppendDemoOrders extends Command
             return self::FAILURE;
         }
 
-        $stores = Seller::query()->with('user')->orderBy('id')->get();
+        $stores = Seller::query()->where('data_source', 'demo')->with('user')->orderBy('id')->get();
 
         if ($stores->isEmpty()) {
-            $this->warn('No stores found.');
+            $this->warn('No demo stores found.');
 
             return self::SUCCESS;
         }

@@ -2227,6 +2227,9 @@ def _health(db_path: Path) -> tuple[int, str, bytes, dict[str, str]]:
             store = db.get_store(conn)
             if store is None:
                 continue
+
+            db.extend_activity(conn)
+
             counts = {
                 "products": conn.execute("SELECT COUNT(*) FROM products").fetchone()[0],
                 "postings": conn.execute("SELECT COUNT(*) FROM postings").fetchone()[0],
@@ -2288,6 +2291,7 @@ def dispatch(
             {
                 "service": "mock-ozon",
                 "health": "/__mock/health",
+                "extend": "/__mock/extend",
                 "description": "Local Ozon Seller API + Performance API mock",
                 "seller_auth": "Client-Id + Api-Key",
                 "performance_auth": "POST /api/client/token",
@@ -2300,6 +2304,11 @@ def dispatch(
             return not_found("NOT_FOUND")
         db.reset_database(db_path)
         return json_response({"status": "reset"})
+    if parsed_path == "/__mock/extend":
+        if method != "POST":
+            return not_found("NOT_FOUND")
+        results = db.extend_all_databases(db_path)
+        return json_response({"status": "extended", "stores": results})
     if parsed_path.startswith("/api/client/"):
         target_db = (
             _select_performance_db_by_client(db_path, body)
@@ -2308,11 +2317,13 @@ def dispatch(
         )
         conn = db.connect(target_db)
         try:
+            db.extend_activity(conn)
             return _dispatch_performance(conn, method, parsed_path, query, body, headers)
         finally:
             conn.close()
     conn = db.connect(_select_seller_db_path(db_path, headers))
     try:
+        db.extend_activity(conn)
         return _dispatch_seller(conn, method, parsed_path, query, body, headers)
     finally:
         conn.close()

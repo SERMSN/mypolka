@@ -7,6 +7,7 @@ use App\Http\Requests\CabinetFilterRequest;
 use App\Http\Requests\ReviewIndexRequest;
 use App\Http\Requests\ReviewReplyRequest;
 use App\Services\Cabinet\CabinetCounterService;
+use App\Services\Cabinet\CabinetReadCache;
 use App\Services\Cabinet\CabinetReviewService;
 use App\Services\Ozon\OzonApiException;
 use App\Services\Subscriptions\ProductAccessService;
@@ -15,14 +16,25 @@ use Illuminate\Http\JsonResponse;
 
 class ReviewController extends Controller
 {
-    public function insights(CabinetFilterRequest $request, CabinetReviewService $service): JsonResponse
-    {
+    public function insights(
+        CabinetFilterRequest $request,
+        CabinetReviewService $service,
+        CabinetReadCache $cache,
+    ): JsonResponse {
         $seller = $request->user()->ensureSeller();
         $period = $request->period();
         $marketplace = $request->marketplace();
+        $data = $cache->rememberPeriodRows(
+            'review_insights',
+            $seller,
+            $period,
+            $marketplace,
+            fn (): array => $service->insights($seller, $period, $marketplace),
+            $seller->data_source !== 'ozon',
+        );
 
         return response()->json([
-            'data' => $service->insights($seller, $period, $marketplace),
+            'data' => $data,
             'meta' => $request->filterMeta(),
             'state' => [
                 'period' => $period->value,

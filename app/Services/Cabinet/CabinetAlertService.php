@@ -18,6 +18,9 @@ use Illuminate\Support\Str;
  */
 class CabinetAlertService
 {
+    /** @var array<string, CarbonImmutable> */
+    private array $observedAtCache = [];
+
     public function __construct(
         private readonly CabinetDataService $data,
         private readonly CabinetAnalyticsService $analytics,
@@ -25,6 +28,7 @@ class CabinetAlertService
         private readonly CabinetPriceService $prices,
         private readonly CabinetReviewService $reviews,
         private readonly CabinetDemoState $state,
+        private readonly CabinetReadCache $cache,
     ) {}
 
     /**
@@ -79,8 +83,30 @@ class CabinetAlertService
     /**
      * @return list<array<string, mixed>>
      */
-    public function alerts(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
-    {
+    public function alerts(
+        Seller $seller,
+        CabinetPeriod $period,
+        ?string $marketplace = null,
+        bool $present = true,
+    ): array {
+        return $this->cache->rememberPeriodRows(
+            $present ? 'alerts' : 'alerts_raw',
+            $seller,
+            $period,
+            $marketplace,
+            function () use ($seller, $period, $marketplace, $present): array {
+                return $this->buildAlerts($seller, $period, $marketplace, $present);
+            },
+            $seller->data_source !== 'ozon',
+        );
+    }
+
+    private function buildAlerts(
+        Seller $seller,
+        CabinetPeriod $period,
+        ?string $marketplace = null,
+        bool $present = true,
+    ): array {
         [$from, $to] = $period->range();
         $alerts = [];
         $real = $seller->data_source === 'ozon';
@@ -153,8 +179,7 @@ class CabinetAlertService
             );
         }
 
-        $reviewRows = $this->reviews->rows($seller, $period, $marketplace);
-        $unanswered = count(array_filter($reviewRows, fn (array $row): bool => ! $row['answered']));
+        $unanswered = $this->reviews->unansweredCountInPeriod($seller, $period, $marketplace);
 
         if ($unanswered > 0) {
             $id = 'review_unanswered|'.($marketplace ?? 'all').'|'.$unanswered;
@@ -255,13 +280,37 @@ class CabinetAlertService
                     : CarbonImmutable::parse($resolvedAt);
             }
 
-            return $this->present($alert);
+            return $alert;
         }, $alerts);
 
-        return array_values(array_filter(
+        $alerts = array_values(array_filter(
             $alerts,
             fn (array $alert): bool => CarbonImmutable::parse($alert['created_at'])->betweenIncluded($from, $to),
         ));
+
+        if (! $present) {
+            return $alerts;
+        }
+
+        return array_map(fn (array $alert): array => $this->present($alert), $alerts);
+    }
+
+    /**
+     * Lightweight counts used by the global navigation counters.
+     *
+     * @return array{reviews: int, alerts: int}
+     */
+    public function counts(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
+    {
+        $alerts = $this->alerts($seller, $period, $marketplace, false);
+
+        return [
+            'reviews' => $this->reviews->unansweredCountInPeriod($seller, $period, $marketplace),
+            'alerts' => count(array_filter(
+                $alerts,
+                fn (array $alert): bool => $alert['resolved_at'] === null,
+            )),
+        ];
     }
 
     public function resolve(Seller $seller, string $alertId, CabinetPeriod $period, ?string $marketplace = null): bool
@@ -283,6 +332,8 @@ class CabinetAlertService
         } else {
             $this->state->resolveAlert($seller, $alertId);
         }
+
+        $this->cache->invalidateSeller($seller);
 
         return true;
     }
@@ -386,6 +437,12 @@ class CabinetAlertService
             return $this->generatedAt($seller, $id);
         }
 
+        $key = $seller->id.'|'.$type;
+
+        if (isset($this->observedAtCache[$key])) {
+            return $this->observedAtCache[$key];
+        }
+
         $run = SyncRun::query()
             ->whereIn('seller_id', $seller->dataStoreIds())
             ->where('type', $type)
@@ -395,7 +452,7 @@ class CabinetAlertService
             ->first();
         $observedAt = $run?->finished_at ?? $run?->created_at;
 
-        return $observedAt !== null
+        return $this->observedAtCache[$key] = $observedAt !== null
             ? CarbonImmutable::instance($observedAt)
             : CarbonImmutable::now();
     }

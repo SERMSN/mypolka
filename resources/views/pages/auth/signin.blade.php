@@ -22,7 +22,7 @@
                 <x-ui.field.label for="identifier">
                     {{ __('mypolka.auth.signin.identifier') }} <span class="text-error-500">*</span>
                 </x-ui.field.label>
-                <x-ui.input id="identifier" name="identifier" type="text" value="{{ old('identifier') }}" required autofocus
+                <x-form.phone-input id="identifier" name="identifier" value="{{ old('identifier') }}" allow-email required autofocus
                     autocomplete="username" placeholder="{{ __('mypolka.auth.signin.identifierPlaceholder') }}"
                     aria-invalid="{{ $errors->has('identifier') ? 'true' : 'false' }}" />
                 @error('identifier')
@@ -40,19 +40,9 @@
                         {{ __('mypolka.auth.signin.forgot') }}
                     </a>
                 </div>
-                <div x-data="{ showPassword: false }" class="relative">
-                    <x-ui.input id="password" name="password" type="password" required
-                        x-bind:type="showPassword ? 'text' : 'password'"
-                        autocomplete="current-password" placeholder="{{ __('mypolka.auth.signin.passwordPlaceholder') }}"
-                        class="pe-11" aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}" />
-                    <button type="button"
-                        class="absolute end-4 top-1/2 z-30 -translate-y-1/2 cursor-pointer text-gray-500 dark:text-gray-400"
-                        x-on:click="showPassword = !showPassword"
-                        x-bind:aria-label="showPassword ? {{ \Illuminate\Support\Js::from(__('mypolka.common.hidePassword')) }} : {{ \Illuminate\Support\Js::from(__('mypolka.common.showPassword')) }}">
-                        <x-svg.eye x-show="!showPassword" class="size-5" />
-                        <x-svg.eye-close x-show="showPassword" class="size-5" />
-                    </button>
-                </div>
+                <x-form.icon-input icon="lock" id="password" name="password" type="password" required
+                    autocomplete="current-password" placeholder="{{ __('mypolka.auth.signin.passwordPlaceholder') }}"
+                    aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}" />
                 @error('password')
                     <x-ui.field.error>{{ $message }}</x-ui.field.error>
                 @enderror

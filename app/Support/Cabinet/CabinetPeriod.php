@@ -13,6 +13,7 @@ use Carbon\CarbonInterface;
  */
 enum CabinetPeriod: string
 {
+    case Day = '1d';
     case Week7 = '7d';
     case Week14 = '14d';
     case Month = 'month';
@@ -45,6 +46,16 @@ enum CabinetPeriod: string
         return __('mypolka.cabinet.periods.'.$this->value);
     }
 
+    public function isHourly(): bool
+    {
+        return $this === self::Day;
+    }
+
+    public function granularity(): string
+    {
+        return $this->isHourly() ? 'hour' : 'day';
+    }
+
     /**
      * @return array{0: CarbonImmutable, 1: CarbonImmutable}
      */
@@ -54,6 +65,7 @@ enum CabinetPeriod: string
         $end = $now->endOfDay();
 
         $start = match ($this) {
+            self::Day => $now->startOfDay(),
             self::Week7 => $now->subDays(6)->startOfDay(),
             self::Week14 => $now->subDays(13)->startOfDay(),
             self::Month => $now->startOfMonth()->startOfDay(),

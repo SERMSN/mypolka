@@ -35,6 +35,7 @@ class CabinetReviewService
         private readonly CabinetDataService $data,
         private readonly CabinetDemoState $state,
         private readonly ProductAccessService $products,
+        private readonly CabinetReadCache $cache,
     ) {}
 
     /**
@@ -126,16 +127,49 @@ class CabinetReviewService
      */
     public function rows(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
     {
+        return $this->cache->rememberPeriodRows(
+            'reviews',
+            $seller,
+            $period,
+            $marketplace,
+            function () use ($seller, $period, $marketplace): array {
+                [$from, $to] = $period->range();
+                $replies = $seller->data_source === 'ozon' ? [] : $this->state->reviewReplies($seller);
+
+                return array_values(array_map(
+                    fn (array $review): array => $this->present($review, $replies[$review['id']] ?? null),
+                    array_filter(
+                        $this->baseReviews($seller),
+                        fn (array $review): bool => $review['published_at']->betweenIncluded($from, $to)
+                            && ($marketplace === null || $review['marketplace'] === $marketplace),
+                    ),
+                ));
+            },
+            $seller->data_source !== 'ozon',
+        );
+    }
+
+    public function unansweredCountInPeriod(
+        Seller $seller,
+        CabinetPeriod $period,
+        ?string $marketplace = null,
+    ): int {
         [$from, $to] = $period->range();
         $replies = $seller->data_source === 'ozon' ? [] : $this->state->reviewReplies($seller);
 
-        return array_values(array_map(
-            fn (array $review): array => $this->present($review, $replies[$review['id']] ?? null),
-            array_filter(
-                $this->baseReviews($seller),
-                fn (array $review): bool => $review['published_at']->betweenIncluded($from, $to)
-                    && ($marketplace === null || $review['marketplace'] === $marketplace),
-            ),
+        return count(array_filter(
+            $this->baseReviews($seller),
+            function (array $review) use ($from, $to, $marketplace, $replies): bool {
+                if (! $review['published_at']->betweenIncluded($from, $to)) {
+                    return false;
+                }
+
+                if ($marketplace !== null && $review['marketplace'] !== $marketplace) {
+                    return false;
+                }
+
+                return ! $review['answered'] && ! isset($replies[$review['id']]);
+            },
         ));
     }
 
@@ -168,6 +202,7 @@ class CabinetReviewService
         }
 
         $this->state->saveReviewReply($seller, $reviewId, trim($answer));
+        $this->cache->invalidateSeller($seller);
 
         return true;
     }
@@ -332,6 +367,7 @@ class CabinetReviewService
         } catch (OzonApiException $exception) {
             if ($exception->status === 403) {
                 $seller->forceFill(['reviews_unavailable' => true])->save();
+                $this->cache->invalidateStore($seller->getKey());
             }
 
             throw $exception;
@@ -377,6 +413,8 @@ class CabinetReviewService
             'comments_amount' => $review->comments()->count(),
             'synced_at' => $now,
         ])->save();
+
+        $this->cache->invalidateStore($seller->getKey());
 
         return true;
     }

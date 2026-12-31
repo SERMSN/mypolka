@@ -42,6 +42,7 @@
         $cabinetCounterConfig = [
             'enabled' => auth()->check(),
             'endpoint' => route('api.cabinet.counters'),
+            'defer' => request()->routeIs('dashboard'),
         ];
         $subscriptionBanner = null;
 
@@ -306,8 +307,19 @@
                         return;
                     }
 
-                    window.addEventListener('cabinet-filter-changed', () => this.refresh());
-                    this.refresh();
+                    const start = () => {
+                        this.config.defer = false;
+                        window.addEventListener('cabinet-filter-changed', () => this.refresh());
+                        this.refresh();
+                    };
+
+                    if (this.config.defer) {
+                        window.addEventListener('cabinet-overview-core-settled', start, { once: true });
+
+                        return;
+                    }
+
+                    start();
                 },
 
                 async refresh() {

@@ -73,6 +73,13 @@
                         <x-svg.database class="size-5" />
                         {{ __('mypolka.admin.nav.system') }}
                     </a>
+                    @if ($currentAdmin?->hasPermission('admin.cache.view'))
+                        <a href="{{ route('admin.cache.index') }}"
+                            class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('admin.cache.*') ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white' }}">
+                            <x-svg.layers class="size-5" />
+                            {{ __('mypolka.admin.nav.cache') }}
+                        </a>
+                    @endif
                     <a href="{{ route('admin.admins.index') }}"
                         class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('admin.admins.*') ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white' }}">
                         <x-svg.user class="size-5" />

@@ -18,7 +18,13 @@ class CabinetPriceService
     /** @var array<int, array<string, array<string, mixed>>> */
     private array $points = [];
 
-    public function __construct(private readonly CabinetDataService $data) {}
+    /** @var array<string, array<string, list<array{date: CarbonImmutable, price: float}>>> */
+    private array $snapshotSeries = [];
+
+    public function __construct(
+        private readonly CabinetDataService $data,
+        private readonly CabinetReadCache $cache,
+    ) {}
 
     /**
      * @return array{cards: list<array<string, mixed>>, donut: array<string, mixed>}
@@ -166,11 +172,19 @@ class CabinetPriceService
      */
     public function rows(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
     {
-        [$from, $to] = $period->range();
+        return $this->cache->rememberPeriodRows(
+            'price_rows',
+            $seller,
+            $period,
+            $marketplace,
+            function () use ($seller, $period, $marketplace): array {
+                [$from, $to] = $period->range();
 
-        return array_map(
-            fn (array $listing): array => $this->present($seller, $listing, $from, $to),
-            $this->listings($seller, $marketplace),
+                return array_map(
+                    fn (array $listing): array => $this->present($seller, $listing, $from, $to),
+                    $this->listings($seller, $marketplace),
+                );
+            },
         );
     }
 
@@ -296,24 +310,12 @@ class CabinetPriceService
 
         if (! $seller->usesDemoData()) {
             $listingSellerId = (int) ($listing['seller_id'] ?? $seller->id);
-            $snapshots = ProductPriceSnapshot::query()
-                ->where('seller_id', $listingSellerId)
-                ->where('marketplace', $listing['marketplace'])
-                ->where('sku', $listing['sku'])
-                ->whereBetween('snapshot_date', [
-                    CarbonImmutable::parse($from)->startOfDay(),
-                    CarbonImmutable::parse($to)->endOfDay(),
-                ])
-                ->orderBy('snapshot_date')
-                ->get();
+            $snapshots = $this->snapshotSeries($seller, $from, $to)[
+                $listingSellerId.'|'.$listing['marketplace'].'|'.$listing['sku']
+            ] ?? [];
 
-            if ($snapshots->isNotEmpty()) {
-                return $this->points[$seller->id][$cacheKey] = $snapshots
-                    ->map(fn (ProductPriceSnapshot $snapshot): array => [
-                        'date' => CarbonImmutable::parse($snapshot->snapshot_date->toDateString()),
-                        'price' => (float) $snapshot->price,
-                    ])
-                    ->all();
+            if ($snapshots !== []) {
+                return $this->points[$seller->id][$cacheKey] = $snapshots;
             }
 
             return $this->points[$seller->id][$cacheKey] = [[
@@ -351,6 +353,42 @@ class CabinetPriceService
         }
 
         return $this->points[$seller->id][$cacheKey] = $points;
+    }
+
+    /**
+     * Load the price snapshots for the whole period once instead of querying
+     * them per catalog listing.
+     *
+     * @return array<string, list<array{date: CarbonImmutable, price: float}>>
+     */
+    private function snapshotSeries(
+        Seller $seller,
+        CarbonInterface $from,
+        CarbonInterface $to,
+    ): array {
+        $key = $seller->id.'|'.$from->toDateString().'|'.$to->toDateString();
+
+        if (isset($this->snapshotSeries[$key])) {
+            return $this->snapshotSeries[$key];
+        }
+
+        return $this->snapshotSeries[$key] = ProductPriceSnapshot::query()
+            ->whereIn('seller_id', $seller->dataStoreIds())
+            ->whereBetween('snapshot_date', [
+                CarbonImmutable::parse($from)->startOfDay(),
+                CarbonImmutable::parse($to)->endOfDay(),
+            ])
+            ->orderBy('snapshot_date')
+            ->get()
+            ->groupBy(fn (ProductPriceSnapshot $snapshot): string => $snapshot->seller_id.'|'.$snapshot->marketplace.'|'.$snapshot->sku)
+            ->map(fn ($rows): array => $rows
+                ->map(fn (ProductPriceSnapshot $snapshot): array => [
+                    'date' => CarbonImmutable::parse($snapshot->snapshot_date->toDateString()),
+                    'price' => (float) $snapshot->price,
+                ])
+                ->values()
+                ->all())
+            ->all();
     }
 
     private function changeTone(float $change): string

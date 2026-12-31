@@ -151,6 +151,7 @@ test('the advertising page renders summary, campaign table and detail modal', fu
         ->assertSee('CPC')
         ->assertSee('Orders')
         ->assertSee('All statuses')
+        ->assertSee('pathLength="100"', false)
         ->assertSee('All types')
         ->assertSee('Campaign details')
         ->assertSee('Daily budget')

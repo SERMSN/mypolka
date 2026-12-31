@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CabinetFilterRequest;
 use App\Http\Requests\PriceIndexRequest;
 use App\Services\Cabinet\CabinetPriceService;
+use App\Services\Cabinet\CabinetReadCache;
 use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetTable;
 use Carbon\CarbonImmutable;
@@ -13,14 +14,24 @@ use Illuminate\Http\JsonResponse;
 
 class PriceController extends Controller
 {
-    public function insights(CabinetFilterRequest $request, CabinetPriceService $service): JsonResponse
-    {
+    public function insights(
+        CabinetFilterRequest $request,
+        CabinetPriceService $service,
+        CabinetReadCache $cache,
+    ): JsonResponse {
         $seller = $request->user()->ensureSeller();
         $period = $request->period();
         $marketplace = $request->marketplace();
+        $data = $cache->rememberPeriodRows(
+            'price_insights',
+            $seller,
+            $period,
+            $marketplace,
+            fn (): array => $service->insights($seller, $period, $marketplace),
+        );
 
         return response()->json([
-            'data' => $service->insights($seller, $period, $marketplace),
+            'data' => $data,
             'meta' => $request->filterMeta(),
             'state' => [
                 'period' => $period->value,

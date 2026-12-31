@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SubscriptionPlan;
 use App\Services\Admin\AdminAuditLogger;
+use App\Services\Cabinet\CabinetReadCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -102,8 +103,12 @@ class PlanController extends Controller
         ]);
     }
 
-    public function update(Request $request, SubscriptionPlan $plan, AdminAuditLogger $audit): RedirectResponse
-    {
+    public function update(
+        Request $request,
+        SubscriptionPlan $plan,
+        AdminAuditLogger $audit,
+        CabinetReadCache $cache,
+    ): RedirectResponse {
         $data = $this->validated($request, $plan);
         $data['name'] = [
             'ru' => $data['name']['ru'],
@@ -118,6 +123,7 @@ class PlanController extends Controller
 
         $plan->forceFill($data)->save();
         $after = $this->snapshot($plan->fresh());
+        $cache->invalidateAll();
 
         $audit->log($request->user('admin'), 'admin.plans.update', $plan, [
             'old' => $before,
@@ -129,8 +135,12 @@ class PlanController extends Controller
             ->with('status', __('mypolka.admin.plans.updated'));
     }
 
-    public function destroy(Request $request, SubscriptionPlan $plan, AdminAuditLogger $audit): RedirectResponse
-    {
+    public function destroy(
+        Request $request,
+        SubscriptionPlan $plan,
+        AdminAuditLogger $audit,
+        CabinetReadCache $cache,
+    ): RedirectResponse {
         if ($plan->subscriptions()->exists()) {
             return redirect()
                 ->route('admin.plans.index')
@@ -145,6 +155,7 @@ class PlanController extends Controller
 
         $snapshot = $this->snapshot($plan);
         $plan->delete();
+        $cache->invalidateAll();
         $audit->log($request->user('admin'), 'admin.plans.delete', null, [
             'plan' => $snapshot,
         ], null, $request);

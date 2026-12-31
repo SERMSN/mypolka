@@ -5,7 +5,7 @@
                 <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
                     {{ __('mypolka.dashboard.overview.stores.title') }}
                 </h3>
-                <x-ui.badge color="gray" x-show="!loading" x-cloak x-text="stores.accounts_count"></x-ui.badge>
+                <x-ui.badge color="gray" x-show="!widgetsLoading" x-cloak x-text="stores.accounts_count"></x-ui.badge>
             </div>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {{ __('mypolka.dashboard.overview.stores.subtitle') }}
@@ -17,7 +17,7 @@
         </x-ui.button>
     </div>
 
-    <div x-show="loading" class="overflow-hidden" aria-hidden="true">
+    <div x-show="widgetsLoading" class="overflow-hidden" aria-hidden="true">
         @for ($i = 0; $i < 4; $i++)
             <div class="flex items-center gap-4 border-b border-gray-100 py-3 last:border-b-0 dark:border-gray-800">
                 <div class="flex flex-1 items-center gap-3">
@@ -31,7 +31,7 @@
         @endfor
     </div>
 
-    <div x-show="!loading" x-cloak>
+    <div x-show="!widgetsLoading" x-cloak>
         <div x-show="stores.rows.length === 0" class="flex flex-col items-center justify-center py-10 text-center">
             <div class="flex size-12 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
                 <x-svg.box class="size-6" />

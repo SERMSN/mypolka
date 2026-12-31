@@ -2,13 +2,13 @@
     <div class="mb-3 flex items-start justify-between gap-3">
         <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
-                <x-ui.skeleton x-show="loading" class="h-5 w-36" />
-                <h3 x-show="!loading && attention.total > 0" x-cloak
+                <x-ui.skeleton x-show="widgetsLoading" class="h-5 w-36" />
+                <h3 x-show="!widgetsLoading && attention.total > 0" x-cloak
                     class="truncate text-base font-semibold whitespace-nowrap text-gray-800 dark:text-white/90">
                     {{ __('mypolka.dashboard.overview.attention.title') }}
                 </h3>
-                <x-ui.badge x-show="!loading && attention.total > 0" x-cloak color="error" size="sm" x-text="attention.total"></x-ui.badge>
-                <h3 x-show="!loading && attention.total === 0" x-cloak
+                <x-ui.badge x-show="!widgetsLoading && attention.total > 0" x-cloak color="error" size="sm" x-text="attention.total"></x-ui.badge>
+                <h3 x-show="!widgetsLoading && attention.total === 0" x-cloak
                     class="truncate text-base font-semibold whitespace-nowrap text-gray-800 dark:text-white/90">
                     {{ __('mypolka.dashboard.overview.attention.all_clear') }}
                 </h3>
@@ -19,13 +19,13 @@
         </div>
 
         <x-ui.button as="a" href="{{ route('stocks.index') }}" variant="ghost" size="xs"
-            x-show="!loading && attention.total > 0" x-cloak class="-mt-0.5 shrink-0 px-2">
+            x-show="!widgetsLoading && attention.total > 0" x-cloak class="-mt-0.5 shrink-0 px-2">
             {{ __('mypolka.dashboard.overview.attention.view_stocks') }}
             <x-svg.arrow-right class="size-3.5 rtl:rotate-180" />
         </x-ui.button>
     </div>
 
-    <div x-show="loading" class="flex flex-1 flex-col justify-center gap-3 py-1" aria-hidden="true">
+    <div x-show="widgetsLoading" class="flex flex-1 flex-col justify-center gap-3 py-1" aria-hidden="true">
         @for ($i = 0; $i < 3; $i++)
             <div class="flex items-start gap-2.5">
                 <x-ui.skeleton class="size-7 rounded-lg" />
@@ -37,7 +37,7 @@
         @endfor
     </div>
 
-    <div x-show="!loading && attention.total > 0" x-cloak class="flex-1">
+    <div x-show="!widgetsLoading && attention.total > 0" x-cloak class="flex-1">
         <div class="divide-y divide-gray-100 dark:divide-gray-800">
             <template x-for="item in attention.items" :key="item.title">
                 <div class="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
@@ -59,7 +59,7 @@
         </div>
     </div>
 
-    <div x-show="!loading && attention.total === 0" x-cloak class="flex flex-1 flex-col items-center justify-center py-3 text-center">
+    <div x-show="!widgetsLoading && attention.total === 0" x-cloak class="flex flex-1 flex-col items-center justify-center py-3 text-center">
         <div class="flex size-10 items-center justify-center rounded-full bg-green-50 text-success-500 dark:bg-green-500/10 dark:text-success-500">
             <x-svg.check-circle class="size-5" />
         </div>

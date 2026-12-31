@@ -10,7 +10,7 @@
         </div>
     </div>
 
-    <div x-show="loading" class="flex flex-1 flex-col items-center justify-center gap-4 py-2" aria-hidden="true">
+    <div x-show="widgetsLoading" class="flex flex-1 flex-col items-center justify-center gap-4 py-2" aria-hidden="true">
         <x-ui.skeleton class="size-28 rounded-full" />
         <div class="w-full max-w-64 space-y-3">
             @for ($i = 0; $i < 4; $i++)
@@ -25,7 +25,7 @@
         </div>
     </div>
 
-    <div x-show="!loading && revenueStructure.segments.length > 0" x-cloak
+    <div x-show="!widgetsLoading && revenueStructure.segments.length > 0" x-cloak
         class="flex flex-1 flex-col items-center justify-center gap-5 py-1">
         <div class="relative flex size-28 shrink-0 items-center justify-center rounded-full p-2.5"
             x-bind:style="donutStyle(revenueStructure.segments)">
@@ -52,7 +52,7 @@
         </div>
     </div>
 
-    <div x-show="!loading && revenueStructure.segments.length === 0" x-cloak
+    <div x-show="!widgetsLoading && revenueStructure.segments.length === 0" x-cloak
         class="flex flex-1 items-center justify-center py-8 text-center text-sm text-gray-500 dark:text-gray-400">
         {{ __('mypolka.dashboard.overview.structure.empty') }}
     </div>

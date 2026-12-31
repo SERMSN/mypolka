@@ -47,7 +47,7 @@
     x-on:popstate.window="readUrl(); fetchItems('none')"
     x-on:cabinet-filter-changed.window="onCabinetFilterChanged()"
     x-on:cabinet-data-changed.window="retry()"
-    class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+    class="relative overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
     <div class="flex flex-col gap-3 px-5 pt-5 pb-4 sm:px-6 lg:flex-row lg:items-center">
         <div class="relative w-full lg:max-w-xs">
             <x-svg.search class="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
@@ -70,6 +70,11 @@
         </div>
     </div>
 
+    <div x-show="loading" aria-hidden="true"
+        class="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-brand-100 dark:bg-brand-500/20">
+        <div class="h-full w-1/3 animate-pulse rounded-full bg-brand-500"></div>
+    </div>
+
     <span class="sr-only" role="status" x-show="loading">{{ __('mypolka.cabinet.table.loading') }}</span>
 
     <div x-show="error" x-cloak class="px-5 pb-4 sm:px-6">
@@ -90,7 +95,7 @@
                 {{ $head }}
             </thead>
 
-            <tbody x-show="loading" class="divide-y divide-gray-100 dark:divide-gray-800" aria-hidden="true">
+            <tbody x-show="loading && rows.length === 0" class="divide-y divide-gray-100 dark:divide-gray-800" aria-hidden="true">
                 @for ($row = 0; $row < 8; $row++)
                     <tr>
                         <td class="px-4 py-4">
@@ -106,7 +111,9 @@
                 @endfor
             </tbody>
 
-            <tbody x-show="!loading && rows.length > 0" x-cloak class="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody x-show="rows.length > 0" x-cloak
+                class="divide-y divide-gray-100 transition-opacity dark:divide-gray-800"
+                x-bind:class="loading ? 'opacity-60' : 'opacity-100'">
                 {{ $rows }}
             </tbody>
 
@@ -146,8 +153,9 @@
         </div>
     </div>
 
-    <div x-show="!loading && !error && meta.total > 0" x-cloak
-        class="flex flex-col gap-3 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-gray-800">
+    <div x-show="!error && meta.total > 0" x-cloak
+        class="flex flex-col gap-3 border-t border-gray-100 px-5 py-4 transition-opacity sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-gray-800"
+        x-bind:class="loading ? 'opacity-60' : 'opacity-100'">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
             <p class="text-sm text-gray-500 dark:text-gray-400" x-text="meta.summary"></p>
 

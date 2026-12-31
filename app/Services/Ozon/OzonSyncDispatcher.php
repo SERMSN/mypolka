@@ -5,6 +5,7 @@ namespace App\Services\Ozon;
 use App\Jobs\RunOzonSync;
 use App\Models\Seller;
 use App\Models\SyncRun;
+use App\Services\Cabinet\CabinetReadCache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -13,6 +14,8 @@ use Throwable;
  */
 class OzonSyncDispatcher
 {
+    public function __construct(private readonly CabinetReadCache $cache) {}
+
     public function dispatch(Seller $store, string $type = 'catalog', string $mode = 'manual'): ?SyncRun
     {
         if ($store->marketplace !== 'ozon' || $store->data_source !== 'ozon') {
@@ -71,6 +74,7 @@ class OzonSyncDispatcher
                 'finished_at' => now(),
             ])->save();
 
+            $this->cache->invalidateStore($store->getKey());
             report($exception);
 
             throw new OzonApiException(0, __('mypolka.sync.queueFailed'));

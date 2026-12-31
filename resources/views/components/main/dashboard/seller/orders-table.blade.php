@@ -38,13 +38,13 @@
         ['key' => 'status', 'label' => __('mypolka.dashboard.orders.columns.status')],
     ];
 
-    $headClass = 'px-4 py-3 text-start text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400';
+    $headClass = 'px-4 py-3 text-start text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400';
 @endphp
 
 <div x-data="ordersTable({{ Js::from($tableConfig) }})" x-init="boot()"
     x-on:popstate.window="readUrl(); fetchOrders('none')"
     x-on:cabinet-filter-changed.window="onCabinetFilterChanged()"
-    class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+    class="relative overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
     <div class="flex flex-col gap-3 px-5 pt-5 pb-4 sm:px-6">
         @if ($showHeading)
             <div>
@@ -125,6 +125,11 @@
         </div>
     </div>
 
+    <div x-show="loading" aria-hidden="true"
+        class="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-brand-100 dark:bg-brand-500/20">
+        <div class="h-full w-1/3 animate-pulse rounded-full bg-brand-500"></div>
+    </div>
+
     <span class="sr-only" role="status" x-show="loading">{{ __('mypolka.dashboard.orders.loading') }}</span>
 
     <div x-show="error" x-cloak class="px-5 pb-4 sm:px-6">
@@ -163,7 +168,7 @@
                 </tr>
             </thead>
 
-            <tbody x-show="loading" class="divide-y divide-gray-100 dark:divide-gray-800" aria-hidden="true">
+            <tbody x-show="loading && orders.length === 0" class="divide-y divide-gray-100 dark:divide-gray-800" aria-hidden="true">
                 @for ($row = 0; $row < 8; $row++)
                     <tr>
                         <td class="px-4 py-4 text-start">
@@ -192,7 +197,9 @@
                 @endfor
             </tbody>
 
-            <tbody x-show="!loading" x-cloak class="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody x-show="!loading || orders.length > 0" x-cloak
+                class="divide-y divide-gray-100 transition-opacity dark:divide-gray-800"
+                x-bind:class="loading ? 'opacity-60' : 'opacity-100'">
                 <template x-for="order in orders" :key="order.id">
                     <tr class="transition-colors hover:bg-gray-50/70 dark:hover:bg-white/[0.02]">
                         <td class="px-4 py-4 text-start">
@@ -201,7 +208,7 @@
                                 x-show="order.customer" x-text="order.customer"></p>
                         </td>
                         <td class="px-4 py-4 text-start text-sm whitespace-nowrap text-gray-500 dark:text-gray-400"
-                            x-text="order.date"></td>
+                            x-text="$store.cabinetFilter.period === '1d' ? (order.date_time ?? order.date) : order.date"></td>
                         <td class="px-4 py-4 text-start text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">
                             <span class="inline-flex items-center gap-2">
                                 <span class="size-2 shrink-0 rounded-full" :class="order.marketplace.dot_class"></span>
@@ -241,8 +248,9 @@
         </table>
     </div>
 
-    <div x-show="!loading && !error && meta.total > 0" x-cloak
-        class="flex flex-col gap-3 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-gray-800">
+    <div x-show="!error && meta.total > 0" x-cloak
+        class="flex flex-col gap-3 border-t border-gray-100 px-5 py-4 transition-opacity sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-gray-800"
+        x-bind:class="loading ? 'opacity-60' : 'opacity-100'">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
             <p class="text-sm text-gray-500 dark:text-gray-400" x-text="meta.summary"></p>
 

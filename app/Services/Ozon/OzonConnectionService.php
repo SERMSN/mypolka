@@ -3,12 +3,15 @@
 namespace App\Services\Ozon;
 
 use App\Models\Seller;
+use App\Services\Cabinet\CabinetReadCache;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Throwable;
 
 class OzonConnectionService
 {
+    public function __construct(private readonly CabinetReadCache $cache) {}
+
     /**
      * @return array{ok: bool, message: string, performance_ok?: bool|null}
      */
@@ -66,6 +69,7 @@ class OzonConnectionService
         ])->save();
 
         $performanceOk = $this->checkPerformance($store);
+        $this->cache->invalidateStore($store->getKey());
 
         return [
             'ok' => true,
@@ -123,5 +127,7 @@ class OzonConnectionService
             'connection_error' => Str::limit($message, 1000),
             'connection_checked_at' => now(),
         ])->save();
+
+        $this->cache->invalidateStore($store->getKey());
     }
 }

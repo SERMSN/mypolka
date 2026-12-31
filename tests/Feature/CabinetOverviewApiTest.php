@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\AdCampaign;
+use App\Models\AdCampaignStat;
 use App\Models\User;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
@@ -253,6 +255,11 @@ test('the overview API resolves rolling and calendar periods', function () {
         ];
     };
 
+    expect($revenue('1d'))->toMatchArray([
+        'revenue' => Format::currency(100),
+        'categories' => 24,
+        'state' => '1d',
+    ]);
     expect($revenue('7d'))->toMatchArray([
         'revenue' => Format::currency(300),
         'categories' => 7,
@@ -280,6 +287,108 @@ test('the overview API resolves rolling and calendar periods', function () {
     ]);
 });
 
+test('the overview chart is hourly for the one-day period', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-06-15 14:30:00', 'UTC'));
+
+    $user = User::factory()->create();
+    $user->seller()->create(['store_name' => 'Hourly Store']);
+
+    foreach ([
+        ['H-10-A', '2026-06-15 10:15:00', 1000],
+        ['H-10-B', '2026-06-15 10:45:00', 2000],
+        ['H-14', '2026-06-15 14:05:00', 3000],
+        ['H-PREV', '2026-06-14 11:00:00', 500],
+    ] as [$number, $date, $total]) {
+        createCabinetOrder($user, [
+            'order_number' => $number,
+            'marketplace' => 'ozon',
+            'status' => 'delivered',
+            'total' => $total,
+            'items_count' => 1,
+            'ordered_at' => CarbonImmutable::parse($date, 'UTC'),
+        ]);
+    }
+
+    $response = $this->actingAs($user)
+        ->getJson('/api/cabinet/overview?period=1d')
+        ->assertOk()
+        ->assertJsonPath('meta.period', '1d')
+        ->assertJsonPath('meta.period_label', '1 day')
+        ->assertJsonPath('meta.from', '2026-06-15')
+        ->assertJsonPath('meta.to', '2026-06-15')
+        ->assertJsonPath('meta.previous_from', '2026-06-14')
+        ->assertJsonPath('meta.previous_to', '2026-06-14')
+        ->assertJsonPath('meta.granularity', 'hour')
+        ->assertJsonPath('data.revenue_chart.granularity', 'hour')
+        ->assertJsonPath('data.revenue_chart.categories.0', '00:00')
+        ->assertJsonPath('data.revenue_chart.categories.23', '23:00');
+
+    expect(collect($response->json('data.revenue_chart.categories'))->count())->toBe(24)
+        ->and($response->json('data.revenue_chart.current.revenue.10'))->toEqual(3000)
+        ->and($response->json('data.revenue_chart.current.revenue.14'))->toEqual(3000)
+        ->and(collect($response->json('data.revenue_chart.current.revenue'))->sum())->toEqual(6000)
+        ->and($response->json('data.revenue_chart.previous.revenue.11'))->toEqual(500)
+        ->and(collect($response->json('data.revenue_chart.previous.revenue'))->sum())->toEqual(500)
+        ->and($response->json('data.revenue_chart.has_data'))->toBeTrue();
+});
+
+test('hourly profit includes actual advertising spend', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-06-15 14:30:00', 'UTC'));
+
+    $user = User::factory()->create();
+    $store = $user->stores()->create([
+        'store_name' => 'Hourly Ads Store',
+        'marketplace' => 'ozon',
+        'data_source' => 'ozon',
+    ]);
+    $campaign = AdCampaign::query()->create([
+        'seller_id' => $store->id,
+        'marketplace' => 'ozon',
+        'external_campaign_id' => 'hourly-campaign',
+        'name' => 'Hourly campaign',
+        'type' => 'search',
+        'status' => 'active',
+        'currency' => 'RUB',
+        'daily_budget' => 1000,
+    ]);
+    AdCampaignStat::query()->create([
+        'seller_id' => $store->id,
+        'campaign_id' => $campaign->id,
+        'marketplace' => 'ozon',
+        'date' => '2026-06-15',
+        'impressions' => 1000,
+        'clicks' => 10,
+        'spend' => 1000,
+        'orders' => 1,
+        'revenue' => 2000,
+        'ctr' => 1,
+        'cpc' => 100,
+        'drr' => 50,
+    ]);
+
+    foreach ([['H-10', '2026-06-15 10:00:00', 1000], ['H-12', '2026-06-15 12:00:00', 1000]] as [$number, $date, $total]) {
+        createCabinetOrder($user, [
+            'order_number' => $number,
+            'marketplace' => 'ozon',
+            'status' => 'delivered',
+            'total' => $total,
+            'items_count' => 1,
+            'ordered_at' => CarbonImmutable::parse($date, 'UTC'),
+        ]);
+    }
+
+    $response = $this->actingAs($user)
+        ->getJson('/api/cabinet/overview?period=1d')
+        ->assertOk()
+        ->assertJsonPath('meta.granularity', 'hour');
+
+    $profit = $response->json('data.revenue_chart.current.profit');
+
+    expect(collect($profit)->sum())->toEqual($response->json('data.metrics.net_profit.raw'))
+        ->and($profit[10])->toEqual(200)
+        ->and($profit[12])->toEqual(200);
+});
+
 test('the overview API rejects values outside the filter whitelists', function (array $query, string $field) {
     $user = User::factory()->create();
     $user->seller()->create(['store_name' => 'Validation Store']);
@@ -291,6 +400,7 @@ test('the overview API rejects values outside the filter whitelists', function (
 })->with([
     'unknown period' => [['period' => '30d'], 'period'],
     'unknown marketplace' => [['marketplace' => 'amazon'], 'marketplace'],
+    'unknown section' => [['section' => 'legacy'], 'section'],
 ]);
 
 test('the overview API localizes its labels', function () {

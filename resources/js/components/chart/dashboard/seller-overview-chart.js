@@ -23,7 +23,7 @@ export default (el) => {
     }
 
     mountChart(el, (dark) => {
-        const previousLineColor = dark ? '#CBD5E1' : '#64748B';
+        const previousLineColor = dark ? '#64748B' : '#94A3B8';
         const accentColor = currentColor === 'accent' || ! currentColor
             ? cssColor(dark ? '--color-brand-400' : '--color-brand-500', dark ? '#7592FF' : '#465FFF')
             : currentColor;
@@ -42,8 +42,8 @@ export default (el) => {
         dataLabels: { enabled: false },
         stroke: {
             curve: 'smooth',
-            width: hasPrevious ? [2.5, 2.25] : 2.5,
-            dashArray: hasPrevious ? [0, 6] : [0],
+            width: hasPrevious ? [2.5, 1.25] : 2.5,
+            dashArray: hasPrevious ? [0, 5] : [0],
         },
         fill: {
             // A chart-level fill type is applied to stroke colors too. Keep the

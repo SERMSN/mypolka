@@ -100,7 +100,8 @@
                             <x-ui.field.label for="name">
                                 {{ __('mypolka.profile.name') }} <span class="text-error-500">*</span>
                             </x-ui.field.label>
-                            <x-ui.input id="name" name="name" type="text" value="{{ old('name', $user->name) }}" required
+                            <x-form.icon-input icon="user" id="name" name="name" type="text"
+                                value="{{ old('name', $user->name) }}" required
                                 autocomplete="name" placeholder="{{ __('mypolka.profile.namePlaceholder') }}"
                                 aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}" />
                             @error('name')
@@ -109,31 +110,39 @@
                         </x-ui.field>
 
                         <x-ui.field class="gap-1.5">
-                            <x-ui.field.label for="email">
-                                {{ __('mypolka.profile.email') }}
-                            </x-ui.field.label>
-                            <x-ui.input id="email" name="email" type="email" value="{{ $user->email }}" readonly
+                            <div class="flex items-center gap-2">
+                                <x-ui.field.label for="email">
+                                    {{ __('mypolka.profile.email') }}
+                                </x-ui.field.label>
+                                <x-ui.info-tip :text="__('mypolka.profile.emailReadonlyHint')" />
+                            </div>
+                            <x-form.icon-input icon="envelope" id="email" name="email" type="email"
+                                group-class="bg-gray-50 dark:bg-white/5"
+                                value="{{ $user->email }}" readonly
                                 aria-readonly="true" autocomplete="email"
                                 class="cursor-not-allowed bg-gray-50 text-gray-500 dark:bg-white/5 dark:text-gray-400" />
-                            <p class="text-xs text-gray-500 dark:text-gray-400">
-                                {{ __('mypolka.profile.emailReadonlyHint') }}
-                            </p>
                         </x-ui.field>
 
                         <x-ui.field class="gap-1.5">
-                            <x-ui.field.label for="phone">{{ __('mypolka.profile.phone') }}</x-ui.field.label>
-                            <x-ui.input id="phone" name="phone" type="tel" readonly aria-readonly="true"
+                            <div class="flex items-center gap-2">
+                                <x-ui.field.label for="phone">{{ __('mypolka.profile.phone') }}</x-ui.field.label>
+                                <x-ui.info-tip :text="__('mypolka.profile.phoneReadonlyHint')" />
+                            </div>
+                            <x-form.phone-input id="phone" name="phone" readonly aria-readonly="true"
+                                group-class="bg-gray-50 dark:bg-white/5"
                                 value="{{ \App\Support\PhoneNumber::format($user->phone) }}"
                                 class="cursor-not-allowed bg-gray-50 text-gray-500 dark:bg-white/5 dark:text-gray-400" />
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.profile.phoneReadonlyHint') }}</p>
                         </x-ui.field>
 
                         <x-ui.field class="gap-1.5">
-                            <x-ui.field.label for="inn">{{ __('mypolka.profile.inn') }}</x-ui.field.label>
-                            <x-ui.input id="inn" name="inn" type="text" readonly aria-readonly="true"
+                            <div class="flex items-center gap-2">
+                                <x-ui.field.label for="inn">{{ __('mypolka.profile.inn') }}</x-ui.field.label>
+                                <x-ui.info-tip :text="__('mypolka.profile.innReadonlyHint')" />
+                            </div>
+                            <x-form.icon-input icon="file" id="inn" name="inn" type="text" readonly aria-readonly="true"
+                                group-class="bg-gray-50 dark:bg-white/5"
                                 value="{{ $user->inn }}"
                                 class="cursor-not-allowed bg-gray-50 text-gray-500 dark:bg-white/5 dark:text-gray-400" />
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.profile.innReadonlyHint') }}</p>
                         </x-ui.field>
                     </div>
 
@@ -142,9 +151,6 @@
                             <h2 class="text-title-lg font-semibold text-gray-900 dark:text-white">
                                 {{ __('mypolka.profile.avatarTitle') }}
                             </h2>
-                            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                                {{ __('mypolka.profile.avatarSubtitle') }}
-                            </p>
                         </div>
 
                         <x-ui.field data-invalid="{{ $errors->has('avatar') ? 'true' : 'false' }}" class="gap-2">

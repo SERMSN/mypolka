@@ -95,96 +95,35 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
                 @foreach ($plans as $plan)
                     @php
                         $isCurrent = $currentPlan !== null && $currentPlan->id === $plan->id;
-                        $annualPrice = $plan->annualPrice($annualDiscount);
-                        $originalAnnualPrice = round((float) $plan->price_monthly * 12, 2);
-                        $monthlyEquivalent = round($annualPrice / 12, 2);
-                        $limits = __('mypolka.subscription.card.limits', [
-                            'stores' => Format::number($plan->max_stores),
-                            'marketplaces' => Format::number($plan->max_marketplaces),
-                            'products' => $plan->max_products !== null
-                                ? Format::number($plan->max_products)
-                                : __('mypolka.subscription.card.unlimited'),
-                        ]);
+                        $badge = $isCurrent
+                            ? __('mypolka.subscription.card.title')
+                            : ($plan->code === 'standard' ? __('mypolka.subscription.popular') : null);
+                        $highlighted = $isCurrent || ($currentPlan === null && $plan->code === 'standard');
                     @endphp
 
-                    <x-ui.card class="flex h-full flex-col gap-5 rounded-2xl p-6 {{ $isCurrent ? 'border-brand-300 ring-2 ring-brand-500/10 dark:border-brand-500/50' : '' }}">
-                        <div>
-                            <div class="flex items-start justify-between gap-3">
-                                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                                    {{ $plan->localizedName() }}
-                                </h2>
-                                @if ($isCurrent)
-                                    <x-ui.badge variant="light" color="primary" size="sm">
-                                        {{ __('mypolka.subscription.card.title') }}
-                                    </x-ui.badge>
-                                @elseif ($plan->code === 'standard')
-                                    <x-ui.badge variant="light" color="warning" size="sm">
-                                        {{ __('mypolka.subscription.popular') }}
-                                    </x-ui.badge>
-                                @endif
-                            </div>
-                            @if ($plan->localizedDescription())
-                                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                                    {{ $plan->localizedDescription() }}
-                                </p>
-                            @endif
-                            <p class="mt-4 text-sm text-gray-600 dark:text-gray-300">{{ $limits }}</p>
-                        </div>
+                    <x-pricing.plan-card :plan="$plan" :annual-discount="$annualDiscount"
+                        :highlighted="$highlighted" :badge="$badge" :badge-color="$isCurrent ? 'primary' : 'warning'">
+                        <x-slot:cta>
+                            <form method="POST"
+                                action="{{ $isCurrent ? route('subscription.extend') : route('subscription.activate') }}"
+                                class="space-y-4">
+                                @csrf
+                                <input type="hidden" name="plan" value="{{ $plan->code }}">
+                                <input type="hidden" name="period" value="monthly" x-bind:value="annual ? 'annual' : 'monthly'">
 
-                        <form method="POST"
-                            action="{{ $isCurrent ? route('subscription.extend') : route('subscription.activate') }}"
-                            class="relative mt-auto space-y-4">
-                            @csrf
-                            <input type="hidden" name="plan" value="{{ $plan->code }}">
-                            <input type="hidden" name="period" value="monthly" x-bind:value="annual ? 'annual' : 'monthly'">
-
-                            <div class="min-h-[6.5rem] rounded-2xl border border-gray-200 bg-gray-50/60 p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-                                <div x-show="!annual">
-                                    <div class="flex flex-wrap items-baseline gap-2">
-                                        <span class="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
-                                            {{ Format::currency($plan->price_monthly) }}
-                                        </span>
-                                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.subscription.perMonth') }}</span>
-                                    </div>
-                                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                                        {{ __('mypolka.subscription.billing.monthlyHint') }}
-                                    </p>
-                                </div>
-
-                                <div x-show="annual" x-cloak>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span class="price-old-slash text-sm text-gray-400">
-                                            {{ Format::currency($originalAnnualPrice) }}
-                                        </span>
-                                        @if ($annualDiscount > 0)
-                                            <x-ui.badge variant="light" color="success" size="sm">
-                                                {{ __('mypolka.subscription.yearDiscount', ['discount' => $annualDiscount]) }}
-                                            </x-ui.badge>
-                                        @endif
-                                    </div>
-                                    <div class="mt-1 flex flex-wrap items-baseline gap-2">
-                                        <span class="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
-                                            {{ Format::currency($annualPrice) }}
-                                        </span>
-                                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.subscription.perYear') }}</span>
-                                    </div>
-                                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                                        ≈ {{ Format::currency($monthlyEquivalent) }} {{ __('mypolka.subscription.perMonth') }}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <x-ui.button type="submit" class="w-full">
-                                {{ $isCurrent
-                                    ? __('mypolka.subscription.extendAction')
-                                    : __('mypolka.subscription.choose') }}
-                            </x-ui.button>
-                        </form>
-                    </x-ui.card>
+                                <x-ui.button type="submit"
+                                    class="w-full bg-gray-800 text-white hover:bg-brand-500 dark:bg-white/10 dark:hover:bg-brand-600">
+                                    {{ $isCurrent
+                                        ? __('mypolka.subscription.extendAction')
+                                        : __('mypolka.subscription.choose') }}
+                                </x-ui.button>
+                            </form>
+                        </x-slot:cta>
+                    </x-pricing.plan-card>
                 @endforeach
             </div>
         </div>

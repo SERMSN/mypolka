@@ -146,12 +146,31 @@
                     <div class="sm:col-span-2">
                         <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.apiKey') }}</p>
                         @if ($store->hasApiKey())
-                            <div class="mt-1 flex flex-wrap items-start gap-2" x-data="{ show: false }">
-                                <span x-show="!show" class="font-mono text-sm text-gray-800 dark:text-white/90">••••••••••••••••</span>
-                                <code x-show="show" x-cloak class="break-all font-mono text-sm text-gray-800 dark:text-white/90">{{ $store->api_key }}</code>
-                                <button type="button" x-on:click="show = !show"
-                                    class="text-xs font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400 dark:hover:text-brand-300"
-                                    x-text="show ? '{{ __('mypolka.admin.stores.connection.hide') }}' : '{{ __('mypolka.admin.stores.connection.show') }}'"></button>
+                            <div class="mt-1 flex items-start gap-2"
+                                x-data="{ show: false, copied: false }">
+                                <div class="flex min-w-0 flex-1 items-start gap-2 rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 dark:border-gray-700 dark:bg-white/[0.03]">
+                                    <x-svg.key class="mt-0.5 size-4 shrink-0 text-gray-500 dark:text-gray-400" />
+                                    <span x-show="!show" class="font-mono text-sm leading-5 text-gray-800 dark:text-white/90">••••••••••••••••</span>
+                                    <code x-show="show" x-ref="secret" x-cloak
+                                        class="break-all font-mono text-sm leading-5 text-gray-800 dark:text-white/90">{{ $store->api_key }}</code>
+                                </div>
+                                <div class="flex shrink-0 items-center gap-1">
+                                    <button type="button" x-on:click="show = !show"
+                                        class="inline-flex size-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 transition hover:bg-gray-50 hover:text-gray-700 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white/90"
+                                        aria-label="{{ __('mypolka.admin.stores.connection.show') }}"
+                                        x-bind:aria-label="show ? {{ \Illuminate\Support\Js::from(__('mypolka.admin.stores.connection.hide')) }} : {{ \Illuminate\Support\Js::from(__('mypolka.admin.stores.connection.show')) }}">
+                                        <x-svg.eye x-show="!show" class="size-4" />
+                                        <x-svg.eye-close x-show="show" x-cloak class="size-4" />
+                                    </button>
+                                    <button type="button"
+                                        x-on:click="navigator.clipboard.writeText($refs.secret.textContent).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"
+                                        class="inline-flex size-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 transition hover:bg-gray-50 hover:text-gray-700 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white/90"
+                                        aria-label="{{ __('mypolka.admin.stores.connection.copy') }}"
+                                        x-bind:aria-label="copied ? {{ \Illuminate\Support\Js::from(__('mypolka.admin.stores.connection.copied')) }} : {{ \Illuminate\Support\Js::from(__('mypolka.admin.stores.connection.copy')) }}">
+                                        <x-svg.copy x-show="!copied" class="size-4" />
+                                        <x-svg.check x-show="copied" x-cloak class="size-4 text-success-500" />
+                                    </button>
+                                </div>
                             </div>
                         @else
                             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.notConfigured') }}</p>
@@ -160,12 +179,31 @@
                     <div class="sm:col-span-2">
                         <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.performanceSecret') }}</p>
                         @if ($store->hasPerformanceClientSecret())
-                            <div class="mt-1 flex flex-wrap items-start gap-2" x-data="{ show: false }">
-                                <span x-show="!show" class="font-mono text-sm text-gray-800 dark:text-white/90">••••••••••••••••</span>
-                                <code x-show="show" x-cloak class="break-all font-mono text-sm text-gray-800 dark:text-white/90">{{ $store->performance_client_secret }}</code>
-                                <button type="button" x-on:click="show = !show"
-                                    class="text-xs font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400 dark:hover:text-brand-300"
-                                    x-text="show ? '{{ __('mypolka.admin.stores.connection.hide') }}' : '{{ __('mypolka.admin.stores.connection.show') }}'"></button>
+                            <div class="mt-1 flex items-start gap-2"
+                                x-data="{ show: false, copied: false }">
+                                <div class="flex min-w-0 flex-1 items-start gap-2 rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 dark:border-gray-700 dark:bg-white/[0.03]">
+                                    <x-svg.key class="mt-0.5 size-4 shrink-0 text-gray-500 dark:text-gray-400" />
+                                    <span x-show="!show" class="font-mono text-sm leading-5 text-gray-800 dark:text-white/90">••••••••••••••••</span>
+                                    <code x-show="show" x-ref="secret" x-cloak
+                                        class="break-all font-mono text-sm leading-5 text-gray-800 dark:text-white/90">{{ $store->performance_client_secret }}</code>
+                                </div>
+                                <div class="flex shrink-0 items-center gap-1">
+                                    <button type="button" x-on:click="show = !show"
+                                        class="inline-flex size-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 transition hover:bg-gray-50 hover:text-gray-700 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white/90"
+                                        aria-label="{{ __('mypolka.admin.stores.connection.show') }}"
+                                        x-bind:aria-label="show ? {{ \Illuminate\Support\Js::from(__('mypolka.admin.stores.connection.hide')) }} : {{ \Illuminate\Support\Js::from(__('mypolka.admin.stores.connection.show')) }}">
+                                        <x-svg.eye x-show="!show" class="size-4" />
+                                        <x-svg.eye-close x-show="show" x-cloak class="size-4" />
+                                    </button>
+                                    <button type="button"
+                                        x-on:click="navigator.clipboard.writeText($refs.secret.textContent).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"
+                                        class="inline-flex size-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 transition hover:bg-gray-50 hover:text-gray-700 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white/90"
+                                        aria-label="{{ __('mypolka.admin.stores.connection.copy') }}"
+                                        x-bind:aria-label="copied ? {{ \Illuminate\Support\Js::from(__('mypolka.admin.stores.connection.copied')) }} : {{ \Illuminate\Support\Js::from(__('mypolka.admin.stores.connection.copy')) }}">
+                                        <x-svg.copy x-show="!copied" class="size-4" />
+                                        <x-svg.check x-show="copied" x-cloak class="size-4 text-success-500" />
+                                    </button>
+                                </div>
                             </div>
                         @else
                             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.notConfigured') }}</p>

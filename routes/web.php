@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AdministratorController as AdminAdministratorController;
 use App\Http\Controllers\Admin\AuditController as AdminAuditController;
 use App\Http\Controllers\Admin\Auth\AuthenticatedSessionController as AdminAuthenticatedSessionController;
+use App\Http\Controllers\Admin\CacheController as AdminCacheController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\ImpersonationController as AdminImpersonationController;
 use App\Http\Controllers\Admin\PlanController as AdminPlanController;
@@ -190,6 +191,14 @@ Route::prefix('admin')->name('admin.')->middleware(AdminLocale::class)->group(fu
     });
     Route::middleware(AdminAuthenticate::class.':admin.system.view')->group(function () {
         Route::get('/system', [AdminSystemController::class, 'index'])->name('system.index');
+    });
+    Route::middleware(AdminAuthenticate::class.':admin.cache.view')->group(function () {
+        Route::get('/cache', [AdminCacheController::class, 'index'])->name('cache.index');
+    });
+    Route::middleware(AdminAuthenticate::class.':admin.cache.manage')->group(function () {
+        Route::patch('/cache/settings', [AdminCacheController::class, 'update'])->name('cache.update');
+        Route::post('/cache/clear', [AdminCacheController::class, 'clear'])->name('cache.clear');
+        Route::post('/cache/stores/{store}/clear', [AdminCacheController::class, 'clearStore'])->name('cache.stores.clear');
     });
 
     Route::middleware(AdminAuthenticate::class.':admin.admins.view')->group(function () {

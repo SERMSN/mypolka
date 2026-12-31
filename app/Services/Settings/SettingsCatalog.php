@@ -20,8 +20,14 @@ class SettingsCatalog
         'subscription.annual_discount_percent' => 'mypolka.admin.settings.descriptions.subscriptionAnnualDiscount',
         'subscription.existing_account_plan' => 'mypolka.admin.settings.descriptions.subscriptionExistingAccountPlan',
         'subscription.existing_account_months' => 'mypolka.admin.settings.descriptions.subscriptionExistingAccountMonths',
+        'cabinet.cache.enabled' => 'mypolka.admin.settings.descriptions.cacheEnabled',
+        'cabinet.cache.overview_ttl' => 'mypolka.admin.settings.descriptions.cacheOverviewTtl',
+        'cabinet.cache.counters_ttl' => 'mypolka.admin.settings.descriptions.cacheCountersTtl',
+        'cabinet.cache.analytics_ttl' => 'mypolka.admin.settings.descriptions.cacheAnalyticsTtl',
         'ozon.sync.reconciliation_frequency_minutes' => 'mypolka.admin.settings.descriptions.ozonReconciliationFrequency',
         'ozon.sync.rate_limit.enabled' => 'mypolka.admin.settings.descriptions.ozonRateLimitEnabled',
+        'maintenance.enabled' => 'mypolka.admin.settings.descriptions.siteModeEnabled',
+        'maintenance.mode' => 'mypolka.admin.settings.descriptions.siteModeMode',
     ];
 
     /**
@@ -108,9 +114,13 @@ class SettingsCatalog
      */
     public function rules(Setting $setting): array
     {
+        if ($setting->key === 'maintenance.mode') {
+            return ['required', Rule::in(['coming_soon', 'maintenance'])];
+        }
+
         return match ($setting->type) {
             'bool' => ['required', 'boolean'],
-            'int' => ['required', 'integer', 'min:'.$this->intMin($setting->key), 'max:100000000'],
+            'int' => ['required', 'integer', 'min:'.$this->intMin($setting->key), 'max:'.$this->intMax($setting->key)],
             'float' => ['required', 'numeric', 'min:0', 'max:'.$this->floatMax($setting->key)],
             'json' => ['nullable', 'json'],
             'null' => $this->nullRules($setting->key),
@@ -120,6 +130,10 @@ class SettingsCatalog
 
     public function inputType(Setting $setting): string
     {
+        if ($setting->key === 'maintenance.mode') {
+            return 'select';
+        }
+
         return match ($setting->type) {
             'bool' => 'checkbox',
             'int', 'float' => 'number',
@@ -127,6 +141,21 @@ class SettingsCatalog
             'null' => $setting->key === 'stores.default_limit' ? 'number' : 'text',
             default => 'text',
         };
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function options(Setting $setting): array
+    {
+        if ($setting->key === 'maintenance.mode') {
+            return [
+                'coming_soon' => __('mypolka.admin.settings.modes.comingSoon'),
+                'maintenance' => __('mypolka.admin.settings.modes.maintenance'),
+            ];
+        }
+
+        return [];
     }
 
     public function castValue(Setting $setting, mixed $value): mixed
@@ -246,6 +275,11 @@ class SettingsCatalog
             || str_ends_with($key, 'max_wait_seconds')
                 ? 1
                 : 0;
+    }
+
+    private function intMax(string $key): int
+    {
+        return str_ends_with($key, '_ttl') ? 604800 : 100000000;
     }
 
     private function floatMax(string $key): int

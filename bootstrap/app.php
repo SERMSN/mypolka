@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceSiteMode;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -15,7 +16,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->web(append: [
             SetLocale::class,
+            EnforceSiteMode::class,
         ]);
+        $middleware->prependToPriorityList(
+            \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
+            EnforceSiteMode::class,
+        );
+        $middleware->prependToPriorityList(EnforceSiteMode::class, SetLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

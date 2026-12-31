@@ -26,6 +26,7 @@ class CabinetOverviewRequest extends FormRequest
                 Rule::in(array_keys(config('marketplaces', []))),
             ],
             'period' => ['sometimes', 'nullable', 'string', Rule::in(CabinetPeriod::values())],
+            'section' => ['sometimes', 'nullable', 'string', Rule::in(['core', 'widgets'])],
         ];
     }
 

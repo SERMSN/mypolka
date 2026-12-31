@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>myPolka — вариант B · Material Rows</title>
+    <script>document.documentElement.classList.add('js');</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/material.css">
+    <style>
+        /* ── Variant B: Material Rows ───────────────────────────────────── */
+        .v-b .topbar__nav a[aria-current="page"] {
+            color: var(--primary);
+            background: transparent;
+            border-radius: 0;
+            box-shadow: inset 0 -2px 0 var(--primary);
+        }
+
+        .v-b .hero {
+            padding: 82px 0 28px;
+            text-align: center;
+        }
+
+        .v-b .hero__copy {
+            max-width: 910px;
+            margin: 0 auto;
+        }
+
+        .v-b .hero h1 {
+            margin: 22px 0 20px;
+            color: var(--on-surface);
+            font-size: clamp(50px, 6vw, 82px);
+            font-weight: 700;
+            line-height: .96;
+            letter-spacing: -.065em;
+        }
+
+        .v-b .hero__lead {
+            max-width: 680px;
+            margin: 0 auto 28px;
+            color: var(--muted);
+            font-size: 18px;
+            line-height: 1.58;
+        }
+
+        .v-b .hero__actions {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .v-b .hero__trust {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 24px;
+        }
+
+        .v-b .hero__trust .chip {
+            background: transparent;
+            border-color: transparent;
+        }
+
+        .v-b .hero__trust .material-symbols-rounded {
+            color: var(--success);
+        }
+
+        .v-b .brief {
+            max-width: 1100px;
+            margin: 56px auto 0;
+            padding: 20px;
+            text-align: left;
+            border: 1px solid var(--outline);
+            border-radius: 30px;
+            background: var(--surface);
+            box-shadow: var(--shadow-3);
+        }
+
+        .v-b .brief__top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 3px 4px 17px;
+            border-bottom: 1px solid var(--outline);
+        }
+
+        .v-b .brief__identity {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .v-b .brief__mark {
+            display: inline-grid;
+            width: 33px;
+            height: 33px;
+            place-items: center;
+            border-radius: 11px;
+            color: var(--on-primary-container);
+            background: var(--primary-container);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .v-b .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .v-b .tab {
+            padding: 8px 14px;
+            border-radius: 999px;
+            color: var(--muted);
+            background: transparent;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .v-b .tab--active {
+            color: var(--on-primary);
+            background: var(--primary);
+        }
+
+        .v-b .brief__body {
+            display: grid;
+            grid-template-columns: 265px minmax(0, 1fr);
+            gap: 18px;
+            padding-top: 18px;
+        }
+
+        .v-b .brief__side {
+            display: grid;
+            gap: 10px;
+            align-content: start;
+        }
+
+        .v-b .brief__metric {
+            padding: 16px;
+            border-radius: 18px;
+            background: var(--surface-2);
+        }
+
+        .v-b .brief__metric .mini-value {
+            margin-top: 8px;
+            font-size: 27px;
+        }
+
+        .v-b .brief__metric .trend {
+            margin-top: 7px;
+        }
+
+        .v-b .brief__channels {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding-top: 2px;
+        }
+
+        .v-b .brief__channels .chip {
+            padding: 6px 10px;
+            font-size: 10px;
+        }
+
+        .v-b .brief__chart {
+            display: flex;
+            flex-direction: column;
+            padding: 17px 18px 13px;
+            border-radius: 20px;
+            background: var(--surface-2);
+        }
+
+        .v-b .brief__chart-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 9px;
+        }
+
+        .v-b .brief__chart-head strong {
+            display: block;
+            font-size: 13px;
+        }
+
+        .v-b .brief__chart-head small {
+            display: block;
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .v-b .legend {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .v-b .brief__chart-canvas {
+            height: 213px;
+            flex: 1;
+        }
+
+        .v-b .brief__chart-canvas svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        .v-b .chart-label {
+            fill: var(--muted);
+            font-family: var(--font);
+            font-size: 9px;
+        }
+
+        .v-b .brief__chart-foot {
+            display: flex;
+            justify-content: space-between;
+            gap: 14px;
+            margin-top: 8px;
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .v-b .brief__chart-foot strong {
+            color: var(--success);
+        }
+
+        .v-b .feature-rows {
+            display: grid;
+            gap: 46px;
+        }
+
+        .v-b .feature-row {
+            display: grid;
+            grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
+            gap: 58px;
+            align-items: center;
+        }
+
+        .v-b .feature-row--reverse .feature-row__copy {
+            order: 2;
+        }
+
+        .v-b .feature-row--reverse .feature-row__visual {
+            order: 1;
+        }
+
+        .v-b .feature-row__copy h3 {
+            margin: 14px 0 12px;
+            color: var(--on-surface);
+            font-size: clamp(30px, 3.4vw, 44px);
+            font-weight: 700;
+            line-height: 1.03;
+            letter-spacing: -.045em;
+        }
+
+        .v-b .feature-row__copy p {
+            max-width: 450px;
+            margin-bottom: 22px;
+            color: var(--muted);
+            font-size: 16px;
+            line-height: 1.58;
+        }
+
+        .v-b .feature-row__points {
+            display: grid;
+            gap: 11px;
+        }
+
+        .v-b .feature-point {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            color: var(--on-surface);
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        .v-b .feature-point .material-symbols-rounded {
+            color: var(--primary);
+            font-size: 19px;
+        }
+
+        .v-b .feature-row__visual {
+            min-width: 0;
+        }
+
+        .v-b .visual-card {
+            padding: 22px;
+            border: 1px solid var(--outline);
+            border-radius: 26px;
+            background: var(--surface);
+            box-shadow: var(--shadow-2);
+        }
+
+        .v-b .visual-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .v-b .visual-head h4 {
+            margin: 0 0 5px;
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .v-b .visual-head p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .v-b .b-summary-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .v-b .b-stat {
+            padding: 14px;
+            border-radius: 16px;
+            background: var(--surface-2);
+        }
+
+        .v-b .b-stat .mini-value {
+            margin-top: 7px;
+            font-size: 23px;
+        }
+
+        .v-b .b-stat .trend {
+            margin-top: 5px;
+        }
+
+        .v-b .b-chart-panel {
+            height: 170px;
+            padding: 12px;
+            border-radius: 18px;
+            background: var(--surface-2);
+        }
+
+        .v-b .b-chart-panel svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        .v-b .b-finance {
+            display: grid;
+            grid-template-columns: 155px minmax(0, 1fr);
+            gap: 22px;
+            align-items: center;
+        }
+
+        .v-b .b-finance__legend {
+            display: grid;
+            gap: 12px;
+        }
+
+        .v-b .b-ledger-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: var(--surface-2);
+            font-size: 12px;
+        }
+
+        .v-b .b-ledger-row .material-symbols-rounded {
+            color: var(--primary);
+            font-size: 18px;
+        }
+
+        .v-b .b-ledger-row__copy {
+            flex: 1;
+        }
+
+        .v-b .b-ledger-row__copy strong {
+            display: block;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .v-b .b-ledger-row__copy small {
+            display: block;
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .v-b .b-ledger-row__amount {
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .v-b .b-ledger-row__amount--in {
+            color: var(--success);
+        }
+
+        .v-b .b-ledger {
+            display: grid;
+            gap: 7px;
+        }
+
+        .v-b .b-stock-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .v-b .b-stock-panel {
+            padding: 15px;
+            border-radius: 16px;
+            background: var(--surface-2);
+        }
+
+        .v-b .b-stock-panel h5 {
+            margin: 0 0 10px;
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+        }
+
+        .v-b .b-stock-line {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 6px;
+            font-size: 11px;
+        }
+
+        .v-b .b-stock-line span {
+            color: var(--muted);
+        }
+
+        .v-b .b-stock-line b {
+            font-weight: 600;
+        }
+
+        .v-b .b-bars {
+            display: flex;
+            align-items: end;
+            gap: 5px;
+            height: 86px;
+            margin-top: 12px;
+        }
+
+        .v-b .b-bars .bar {
+            min-height: 5px;
+            border-radius: 5px 5px 2px 2px;
+        }
+
+        .v-b .b-price-list {
+            display: grid;
+            gap: 8px;
+        }
+
+        .v-b .b-price-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 9px;
+            border-radius: 11px;
+            background: var(--surface);
+            font-size: 11px;
+        }
+
+        .v-b .b-price-row span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .v-b .b-price-row b {
+            flex: 0 0 auto;
+            font-weight: 600;
+        }
+
+        .v-b .b-marketing {
+            display: grid;
+            grid-template-columns: 135px minmax(0, 1fr);
+            gap: 20px;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .v-b .b-review-bars {
+            display: grid;
+            gap: 9px;
+        }
+
+        .v-b .b-review-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .v-b .b-review-row .hbar {
+            flex: 1;
+        }
+
+        .v-b .b-review-row b {
+            width: 24px;
+            color: var(--on-surface);
+            font-weight: 600;
+            text-align: right;
+        }
+
+        .v-b .b-checklist {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding-top: 16px;
+            border-top: 1px solid var(--outline);
+        }
+
+        .v-b .more-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .v-b .more-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 18px;
+            border: 1px solid transparent;
+            border-radius: 18px;
+            background: var(--surface-2);
+        }
+
+        .v-b .more-item .feature-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+        }
+
+        .v-b .more-item .material-symbols-rounded {
+            font-size: 20px;
+        }
+
+        .v-b .more-item h4 {
+            margin: 1px 0 5px;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .v-b .more-item p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+        .v-b .b-shots {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
+
+        .v-b .b-shot--wide {
+            grid-column: span 2;
+        }
+
+        .v-b .b-shot .browser-frame img {
+            width: 100%;
+            height: 350px;
+            object-fit: cover;
+            object-position: top left;
+        }
+
+        .v-b .b-shot--wide .browser-frame img {
+            height: 490px;
+        }
+
+        .v-b .b-shot-caption {
+            display: flex;
+            justify-content: space-between;
+            gap: 14px;
+            margin-top: 11px;
+            padding: 0 4px;
+            font-size: 13px;
+        }
+
+        .v-b .b-shot-caption strong {
+            font-weight: 600;
+        }
+
+        .v-b .b-shot-caption span {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .v-b .b-steps {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0;
+            border-top: 1px solid var(--outline);
+        }
+
+        .v-b .b-step {
+            padding: 26px 30px 0 0;
+        }
+
+        .v-b .b-step__number {
+            display: block;
+            margin-bottom: 18px;
+            color: var(--primary);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .08em;
+        }
+
+        .v-b .b-step h3 {
+            margin: 0 0 9px;
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .v-b .b-step p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.55;
+        }
+
+        .v-b .b-cta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 28px;
+            padding: 44px 50px;
+            border-radius: 30px;
+            background: var(--primary-container);
+            color: var(--on-primary-container);
+        }
+
+        .v-b .b-cta h2 {
+            margin: 0 0 9px;
+            font-size: clamp(30px, 3.7vw, 46px);
+            font-weight: 700;
+            line-height: 1.04;
+            letter-spacing: -.045em;
+        }
+
+        .v-b .b-cta p {
+            margin: 0;
+            color: color-mix(in srgb, var(--on-primary-container) 74%, transparent);
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        .v-b .b-cta__actions {
+            display: flex;
+            flex: 0 0 auto;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        @media (max-width: 980px) {
+            .v-b .feature-row {
+                grid-template-columns: 1fr;
+                gap: 28px;
+            }
+
+            .v-b .feature-row--reverse .feature-row__copy,
+            .v-b .feature-row--reverse .feature-row__visual {
+                order: initial;
+            }
+
+            .v-b .more-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .v-b .brief__body {
+                grid-template-columns: 1fr;
+            }
+
+            .v-b .brief__side {
+                grid-template-columns: 1fr 1fr 1fr;
+            }
+
+            .v-b .brief__channels {
+                grid-column: span 3;
+            }
+        }
+
+        @media (max-width: 760px) {
+            .v-b .hero {
+                padding: 54px 0 18px;
+            }
+
+            .v-b .hero h1 {
+                font-size: clamp(44px, 12vw, 64px);
+            }
+
+            .v-b .brief__top {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .v-b .brief__side {
+                grid-template-columns: 1fr;
+            }
+
+            .v-b .brief__channels {
+                grid-column: auto;
+            }
+
+            .v-b .b-summary-stats {
+                grid-template-columns: 1fr;
+            }
+
+            .v-b .b-finance,
+            .v-b .b-marketing {
+                grid-template-columns: 1fr;
+                align-items: start;
+            }
+
+            .v-b .b-stock-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .v-b .more-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .v-b .b-shots {
+                grid-template-columns: 1fr;
+            }
+
+            .v-b .b-shot--wide {
+                grid-column: auto;
+            }
+
+            .v-b .b-shot .browser-frame img,
+            .v-b .b-shot--wide .browser-frame img {
+                height: 290px;
+            }
+
+            .v-b .b-steps {
+                grid-template-columns: 1fr;
+                gap: 28px;
+            }
+
+            .v-b .b-step {
+                padding: 0;
+            }
+
+            .v-b .b-cta {
+                align-items: flex-start;
+                flex-direction: column;
+                padding: 34px 28px;
+            }
+        }
+    </style>
+</head>
+<body class="v-b">
+<header class="topbar">
+    <div class="container topbar__inner">
+        <a class="brand" href="#" aria-label="myPolka — на главную">
+            <img src="/assets/images/logo/mypolka-logo.svg" alt="myPolka">
+        </a>
+        <nav class="topbar__nav" aria-label="Основная навигация">
+            <a href="#features" aria-current="page">Возможности</a>
+            <a href="#interface">Интерфейс</a>
+            <a href="#how-it-works">Как это работает</a>
+        </nav>
+        <div class="topbar__actions">
+            <button class="icon-btn" type="button" aria-label="Выбрать язык">
+                <span class="material-symbols-rounded" aria-hidden="true">language</span>
+            </button>
+            <button class="icon-btn" type="button" aria-label="Переключить тему">
+                <span class="material-symbols-rounded" aria-hidden="true">dark_mode</span>
+            </button>
+            <a class="btn btn--text btn--small topbar__login" href="#">Войти</a>
+            <a class="btn btn--filled btn--small" href="#">Начать бесплатно</a>
+            <button class="icon-btn topbar__menu" type="button" data-menu-toggle aria-controls="mobile-nav" aria-expanded="false" aria-label="Открыть меню">
+                <span class="material-symbols-rounded" aria-hidden="true">menu</span>
+            </button>
+        </div>
+    </div>
+    <div class="container mobile-nav" id="mobile-nav" data-mobile-nav data-open="false">
+        <nav aria-label="Мобильная навигация">
+            <a href="#features">Возможности</a>
+            <a href="#interface">Интерфейс</a>
+            <a href="#how-it-works">Как это работает</a>
+        </nav>
+        <div class="mobile-nav__actions">
+            <a class="btn btn--filled btn--small" href="#">Начать бесплатно</a>
+            <a class="btn btn--outlined btn--small" href="#">Войти</a>
+        </div>
+    </div>
+</header>
+
+<main>
+    <section class="hero" id="preview">
+        <div class="container">
+            <div class="hero__copy" data-reveal>
+                <span class="chip chip--tonal">
+                    <span class="material-symbols-rounded" aria-hidden="true">insights</span>
+                    Аналитика маркетплейсов
+                </span>
+                <h1>
+                    Все продажи.<br>
+                    <span class="text-primary">Без лишнего шума.</span>
+                </h1>
+                <p class="hero__lead">
+                    Выручка, заказы, реклама и финансы Wildberries, Ozon и Яндекс Маркета — в одном кабинете. Смотрите на цифры, а не на пять вкладок.
+                </p>
+                <div class="hero__actions">
+                    <a class="btn btn--filled" href="#">Создать кабинет бесплатно <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a>
+                    <a class="btn btn--outlined" href="#features">Возможности</a>
+                </div>
+                <div class="hero__trust" aria-label="Условия">
+                    <span class="chip"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Без карты</span>
+                    <span class="chip"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Ozon API</span>
+                    <span class="chip"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Светлая и тёмная тема</span>
+                </div>
+            </div>
+
+            <div class="brief" data-reveal style="--delay: 120ms">
+                <div class="brief__top">
+                    <div class="brief__identity">
+                        <span class="brief__mark">N</span>
+                        Nordic Home
+                    </div>
+                    <div class="tabs" aria-label="Разделы сводки">
+                        <span class="tab tab--active">Обзор</span>
+                        <span class="tab">Заказы</span>
+                        <span class="tab">Финансы</span>
+                        <span class="tab">Реклама</span>
+                    </div>
+                </div>
+
+                <div class="brief__body">
+                    <div class="brief__side">
+                        <div class="brief__metric">
+                            <span class="mini-label">Выручка</span>
+                            <div class="mini-value" data-count="452960" data-suffix=" ₽">452 960 ₽</div>
+                            <span class="trend trend--up"><span class="material-symbols-rounded" aria-hidden="true">trending_up</span> 12,8% к прошлому периоду</span>
+                        </div>
+                        <div class="brief__metric">
+                            <span class="mini-label">Заказы</span>
+                            <div class="mini-value" data-count="1284">1 284</div>
+                            <span class="trend trend--up"><span class="material-symbols-rounded" aria-hidden="true">trending_up</span> 8,4%</span>
+                        </div>
+                        <div class="brief__metric">
+                            <span class="mini-label">Средний чек</span>
+                            <div class="mini-value" data-count="8546" data-suffix=" ₽">8 546 ₽</div>
+                            <span class="trend trend--up"><span class="material-symbols-rounded" aria-hidden="true">trending_up</span> 4,1%</span>
+                        </div>
+                        <div class="brief__channels">
+                            <span class="chip"><span class="chip__dot" style="background:#005bff"></span> Ozon</span>
+                            <span class="chip"><span class="chip__dot" style="background:#b0209d"></span> WB</span>
+                            <span class="chip"><span class="chip__dot" style="background:#e7a600"></span> Яндекс</span>
+                        </div>
+                    </div>
+
+                    <div class="brief__chart">
+                        <div class="brief__chart-head">
+                            <div>
+                                <strong>Выручка и чистая прибыль</strong>
+                                <small>За последние 6 месяцев</small>
+                            </div>
+                            <div class="legend" aria-hidden="true">
+                                <span style="color:var(--muted);font-size:10px;display:inline-flex;align-items:center;gap:5px"><i style="width:7px;height:7px;border-radius:50%;background:var(--primary)"></i> Выручка</span>
+                                <span style="color:var(--muted);font-size:10px;display:inline-flex;align-items:center;gap:5px"><i style="width:7px;height:7px;border-radius:50%;background:var(--outline)"></i> Прибыль</span>
+                            </div>
+                        </div>
+                        <div class="brief__chart-canvas">
+                            <svg viewBox="0 0 760 220" role="img" aria-label="График выручки и прибыли">
+                                <g>
+                                    <line class="grid-line" x1="0" y1="31" x2="760" y2="31" />
+                                    <line class="grid-line" x1="0" y1="84" x2="760" y2="84" />
+                                    <line class="grid-line" x1="0" y1="137" x2="760" y2="137" />
+                                    <line class="grid-line" x1="0" y1="190" x2="760" y2="190" />
+                                </g>
+                                <g class="chart-label" aria-hidden="true">
+                                    <text x="0" y="23">500k</text>
+                                    <text x="0" y="76">350k</text>
+                                    <text x="0" y="129">200k</text>
+                                    <text x="0" y="182">50k</text>
+                                </g>
+                                <path class="chart-area"
+                                    d="M0 155 C45 145 62 120 103 125 C145 130 165 105 207 108 C250 111 270 135 310 123 C351 111 365 68 415 73 C464 78 490 101 530 91 C577 80 600 45 653 53 C698 60 725 40 760 55 V193 H0Z" />
+                                <path class="chart-line" pathLength="1"
+                                    d="M0 155 C45 145 62 120 103 125 C145 130 165 105 207 108 C250 111 270 135 310 123 C351 111 365 68 415 73 C464 78 490 101 530 91 C577 80 600 45 653 53 C698 60 725 40 760 55" />
+                                <path class="chart-line" pathLength="1"
+                                    d="M0 123 C48 117 70 111 103 114 C140 117 170 100 207 104 C241 108 270 118 310 110 C350 102 380 84 415 88 C456 92 495 105 530 98 C570 90 618 70 653 75 C690 80 724 63 760 70"
+                                    style="opacity:.45" />
+                                <circle class="chart-dot" cx="653" cy="53" r="5" />
+                                <circle class="chart-dot" cx="760" cy="55" r="5" />
+                            </svg>
+                        </div>
+                        <div class="brief__chart-foot">
+                            <span>+12,8% к прошлому периоду</span>
+                            <strong>Ozon · Wildberries · Яндекс Маркет</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" id="features">
+        <div class="container">
+            <div class="section-heading" data-reveal>
+                <span class="eyebrow">Возможности</span>
+                <h2>Система, которая отвечает на вопросы</h2>
+                <p>Не просто таблицы: каждый раздел собирает данные так, чтобы было видно, что происходит с продажами, деньгами и остатками.</p>
+            </div>
+
+            <div class="feature-rows">
+                <article class="feature-row" data-reveal>
+                    <div class="feature-row__copy">
+                        <span class="eyebrow">Сводка</span>
+                        <h3>Один экран вместо пяти вкладок</h3>
+                        <p>Выручка, заказы, средний чек и прибыль — рядом. Сравнивайте периоды и сразу видите, где растёт, а где проседает.</p>
+                        <div class="feature-row__points">
+                            <div class="feature-point"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><span>Динамика к прошлому периоду</span></div>
+                            <div class="feature-point"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><span>Каналы продаж и структура выручки</span></div>
+                            <div class="feature-point"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><span>Чистая прибыль с учётом рекламы</span></div>
+                        </div>
+                    </div>
+                    <div class="feature-row__visual">
+                        <div class="visual-card">
+                            <div class="visual-head">
+                                <div><h4>Сводка продаж</h4><p>Период · 6 месяцев</p></div>
+                                <span class="status-chip">3 площадки</span>
+                            </div>
+                            <div class="b-summary-stats">
+                                <div class="b-stat"><span class="mini-label">Выручка</span><div class="mini-value" data-count="452960" data-suffix=" ₽">452 960 ₽</div><span class="trend trend--up">+12,8%</span></div>
+                                <div class="b-stat"><span class="mini-label">Заказы</span><div class="mini-value" data-count="1284">1 284</div><span class="trend trend--up">+8,4%</span></div>
+                                <div class="b-stat"><span class="mini-label">Прибыль</span><div class="mini-value" data-count="118420" data-suffix=" ₽">118 420 ₽</div><span class="trend trend--up">+9,6%</span></div>
+                            </div>
+                            <div class="b-chart-panel">
+                                <svg viewBox="0 0 700 170" aria-hidden="true">
+                                    <line class="grid-line" x1="0" y1="30" x2="700" y2="30" />
+                                    <line class="grid-line" x1="0" y1="85" x2="700" y2="85" />
+                                    <line class="grid-line" x1="0" y1="140" x2="700" y2="140" />
+                                    <path class="chart-area" d="M0 119 C50 110 65 92 105 97 C150 103 170 83 210 87 C252 91 280 114 320 103 C360 92 380 50 425 55 C470 60 500 82 540 72 C590 60 620 28 700 41 V150 H0Z" />
+                                    <path class="chart-line" pathLength="1" d="M0 119 C50 110 65 92 105 97 C150 103 170 83 210 87 C252 91 280 114 320 103 C360 92 380 50 425 55 C470 60 500 82 540 72 C590 60 620 28 700 41" />
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="feature-row feature-row--reverse" data-reveal>
+                    <div class="feature-row__copy">
+                        <span class="eyebrow">Финансы</span>
+                        <h3>Деньги без ручной сверки</h3>
+                        <p>Начисления, комиссии, логистика, возвраты и выплаты собраны в одном журнале. Видно, из чего складывается прибыль и куда ушли деньги.</p>
+                        <div class="feature-row__points">
+                            <div class="feature-point"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><span>Структура операций и типы начислений</span></div>
+                            <div class="feature-point"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><span>Баланс и выгрузки за период</span></div>
+                        </div>
+                    </div>
+                    <div class="feature-row__visual">
+                        <div class="visual-card">
+                            <div class="visual-head">
+                                <div><h4>Финансы</h4><p>Начисления за месяц</p></div>
+                                <span class="chip chip--soft">RUB</span>
+                            </div>
+                            <div class="b-finance">
+                                <div class="ring donut" style="--ring-size: 150px; --ring-offset: 39">
+                                    <svg viewBox="0 0 100 100" aria-hidden="true">
+                                        <circle class="ring__track" cx="50" cy="50" r="42" pathLength="100" />
+                                        <circle class="ring__value" cx="50" cy="50" r="42" pathLength="100" />
+                                    </svg>
+                                    <span class="ring__label">61%<small>выручка</small></span>
+                                </div>
+                                <div class="b-finance__legend">
+                                    <div class="b-ledger-row">
+                                        <span class="material-symbols-rounded" aria-hidden="true">sell</span>
+                                        <span class="b-ledger-row__copy"><strong>Продажи</strong><small>426 430 ₽</small></span>
+                                        <span class="b-ledger-row__amount b-ledger-row__amount--in">+61%</span>
+                                    </div>
+                                    <div class="b-ledger-row">
+                                        <span class="material-symbols-rounded" aria-hidden="true">percent</span>
+                                        <span class="b-ledger-row__copy"><strong>Комиссии</strong><small>71 593 ₽</small></span>
+                                        <span class="b-ledger-row__amount">18%</span>
+                                    </div>
+                                    <div class="b-ledger-row">
+                                        <span class="material-symbols-rounded" aria-hidden="true">local_shipping</span>
+                                        <span class="b-ledger-row__copy"><strong>Логистика</strong><small>44 195 ₽</small></span>
+                                        <span class="b-ledger-row__amount">9%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="feature-row" data-reveal>
+                    <div class="feature-row__copy">
+                        <span class="eyebrow">Товары и остатки</span>
+                        <h3>Остатки и цены под контролем</h3>
+                        <p>Смотрите, где заканчивается товар, сколько дней запаса осталось и как менялась цена. Без отдельных отчётов и выгрузок.</p>
+                        <div class="feature-row__points">
+                            <div class="feature-point"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><span>FBS, FBO и склады продавца</span></div>
+                            <div class="feature-point"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><span>История цен и остатков по снимкам</span></div>
+                        </div>
+                    </div>
+                    <div class="feature-row__visual">
+                        <div class="visual-card">
+                            <div class="visual-head">
+                                <div><h4>Остатки и цены</h4><p>Текущий срез по каталогу</p></div>
+                                <span class="status-chip status-chip--warn">2 требуют внимания</span>
+                            </div>
+                            <div class="b-stock-grid">
+                                <div class="b-stock-panel">
+                                    <h5>Остатки по складам</h5>
+                                    <div class="b-stock-line"><span>Хоругвино · FBO</span><b>6 шт</b></div>
+                                    <div class="hbar"><div class="hbar__fill" style="--w: 62%; --bar-color: var(--warning); --delay: 80ms"></div></div>
+                                    <div class="b-stock-line" style="margin-top:12px"><span>Склад продавца · FBS</span><b>18 шт</b></div>
+                                    <div class="hbar"><div class="hbar__fill" style="--w: 84%; --delay: 160ms"></div></div>
+                                    <div class="b-bars" aria-hidden="true">
+                                        <span class="bar" style="--h: 38%; --delay: 60ms"></span>
+                                        <span class="bar" style="--h: 56%; --delay: 100ms"></span>
+                                        <span class="bar bar--soft" style="--h: 47%; --delay: 140ms"></span>
+                                        <span class="bar" style="--h: 72%; --delay: 180ms"></span>
+                                        <span class="bar bar--soft" style="--h: 62%; --delay: 220ms"></span>
+                                        <span class="bar" style="--h: 88%; --delay: 260ms"></span>
+                                    </div>
+                                </div>
+                                <div class="b-stock-panel">
+                                    <h5>Цены</h5>
+                                    <div class="b-price-list">
+                                        <div class="b-price-row"><span>Ceramic Mug 350 ml</span><b>790 ₽</b></div>
+                                        <div class="b-price-row"><span>Cotton Hoodie</span><b>2 990 ₽</b></div>
+                                        <div class="b-price-row"><span>Desk Lamp</span><b>1 890 ₽</b></div>
+                                        <div class="b-price-row"><span>Wireless Earbuds Pro</span><b>5 490 ₽</b></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="feature-row feature-row--reverse" data-reveal>
+                    <div class="feature-row__copy">
+                        <span class="eyebrow">Реклама и обратная связь</span>
+                        <h3>Реклама, отзывы и карточки — рядом</h3>
+                        <p>ДРР, расходы кампаний, оценки покупателей и качество карточек влияют на один результат. Смотрите их вместе.</p>
+                        <div class="feature-row__points">
+                            <div class="feature-point"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><span>Кампании и доля рекламных расходов</span></div>
+                            <div class="feature-point"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><span>Ответы на отзывы и рейтинг товара</span></div>
+                            <div class="feature-point"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><span>Подсказки по заполнению карточки</span></div>
+                        </div>
+                    </div>
+                    <div class="feature-row__visual">
+                        <div class="visual-card">
+                            <div class="visual-head">
+                                <div><h4>Реклама и отзывы</h4><p>Срез за период</p></div>
+                                <span class="status-chip">4 активные кампании</span>
+                            </div>
+                            <div class="b-marketing">
+                                <div class="ring" style="--ring-offset: 76.6; --ring-size: 120px">
+                                    <svg viewBox="0 0 100 100" aria-hidden="true">
+                                        <circle class="ring__track" cx="50" cy="50" r="42" pathLength="100" />
+                                        <circle class="ring__value" cx="50" cy="50" r="42" pathLength="100" />
+                                    </svg>
+                                    <span class="ring__label">23,4%<small>ДРР</small></span>
+                                </div>
+                                <div class="b-review-bars">
+                                    <div class="b-review-row"><span>5★</span><div class="hbar"><div class="hbar__fill" style="--w: 42%; --delay: 100ms"></div></div><b>42%</b></div>
+                                    <div class="b-review-row"><span>4★</span><div class="hbar"><div class="hbar__fill" style="--w: 27%; --bar-color: var(--secondary); --delay: 160ms"></div></div><b>27%</b></div>
+                                    <div class="b-review-row"><span>3★</span><div class="hbar"><div class="hbar__fill" style="--w: 18%; --bar-color: var(--warning); --delay: 220ms"></div></div><b>18%</b></div>
+                                    <div class="b-review-row"><span>2★</span><div class="hbar"><div class="hbar__fill" style="--w: 7%; --bar-color: var(--error); --delay: 280ms"></div></div><b>7%</b></div>
+                                    <div class="b-review-row"><span>1★</span><div class="hbar"><div class="hbar__fill" style="--w: 6%; --bar-color: var(--error); --delay: 340ms"></div></div><b>6%</b></div>
+                                </div>
+                            </div>
+                            <div class="b-checklist">
+                                <span class="chip chip--soft"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Название</span>
+                                <span class="chip chip--soft"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Фото</span>
+                                <span class="chip chip--soft"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Характеристики</span>
+                                <span class="chip chip--soft"><span class="material-symbols-rounded" aria-hidden="true">add_circle</span> Видео</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="section section--compact">
+        <div class="container">
+            <div class="section-heading" data-reveal>
+                <span class="eyebrow">Ещё возможности</span>
+                <h2>Всё необходимое для ежедневной работы</h2>
+                <p>Разделы связаны между собой: от заказа и остатка до выплаты и отзыва.</p>
+            </div>
+            <div class="more-grid">
+                <div class="more-item" data-reveal>
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">receipt_long</span></span>
+                    <div><h4>Заказы</h4><p>FBS и FBO, статусы, сумма и состав.</p></div>
+                </div>
+                <div class="more-item" data-reveal style="--delay: 50ms">
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">warehouse</span></span>
+                    <div><h4>Остатки</h4><p>Склады, дни запаса и товары в пути.</p></div>
+                </div>
+                <div class="more-item" data-reveal style="--delay: 100ms">
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">query_stats</span></span>
+                    <div><h4>Юнит-экономика</h4><p>Маржа, себестоимость и реклама в одном расчёте.</p></div>
+                </div>
+                <div class="more-item" data-reveal style="--delay: 150ms">
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">campaign</span></span>
+                    <div><h4>Реклама</h4><p>Кампании, расход, выручка и ДРР.</p></div>
+                </div>
+                <div class="more-item" data-reveal style="--delay: 200ms">
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">rate_review</span></span>
+                    <div><h4>Отзывы</h4><p>Оценки, комментарии и ответы покупателям.</p></div>
+                </div>
+                <div class="more-item" data-reveal style="--delay: 250ms">
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">style</span></span>
+                    <div><h4>Карточки товаров</h4><p>Контент-рейтинг, чек-лист и подсказки.</p></div>
+                </div>
+                <div class="more-item" data-reveal style="--delay: 300ms">
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">notifications_active</span></span>
+                    <div><h4>Алерты</h4><p>Низкие остатки, высокий ДРР и ошибки синхронизации.</p></div>
+                </div>
+                <div class="more-item" data-reveal style="--delay: 350ms">
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">cloud_sync</span></span>
+                    <div><h4>Ozon API</h4><p>Подключение, ретраи, диагностика и полная сверка.</p></div>
+                </div>
+                <div class="more-item" data-reveal style="--delay: 400ms">
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">storefront</span></span>
+                    <div><h4>Мульти-магазины</h4><p>Общая картина по всем магазинам аккаунта.</p></div>
+                </div>
+                <div class="more-item" data-reveal style="--delay: 450ms">
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">download</span></span>
+                    <div><h4>Отчёты</h4><p>Заказы, товары и финансы в CSV и XLSX.</p></div>
+                </div>
+                <div class="more-item" data-reveal style="--delay: 500ms">
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">monitoring</span></span>
+                    <div><h4>Сводка</h4><p>Ключевые метрики и динамика без лишних кликов.</p></div>
+                </div>
+                <div class="more-item" data-reveal style="--delay: 550ms">
+                    <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">analytics</span></span>
+                    <div><h4>Аналитика каналов</h4><p>Доли площадок, ABC-анализ и топ товаров.</p></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section section--compact" id="interface">
+        <div class="container">
+            <div class="section-heading" data-reveal>
+                <span class="eyebrow">Интерфейс</span>
+                <h2>Спокойный интерфейс для реальных задач</h2>
+                <p>Карточки, таблицы и фильтры собраны так, чтобы не отвлекать от главного: понять, что происходит с бизнесом.</p>
+            </div>
+            <div class="b-shots">
+                <div class="b-shot b-shot--wide" data-reveal>
+                    <div class="browser-frame">
+                        <div class="browser-frame__bar"><span class="browser-frame__dots"><span></span><span></span><span></span></span><span class="browser-frame__url">mypolka.test/orders</span></div>
+                        <img src="/landing-preview/img/orders.png" alt="Страница заказов myPolka">
+                    </div>
+                    <div class="b-shot-caption"><strong>Заказы</strong><span>FBS и FBO, статусы, суммы и покупатели</span></div>
+                </div>
+                <div class="b-shot" data-reveal style="--delay: 100ms">
+                    <div class="browser-frame">
+                        <div class="browser-frame__bar"><span class="browser-frame__dots"><span></span><span></span><span></span></span><span class="browser-frame__url">mypolka.test/products</span></div>
+                        <img src="/landing-preview/img/products.png" alt="Страница товаров myPolka">
+                    </div>
+                    <div class="b-shot-caption"><strong>Товары</strong><span>каталог, маржа и остатки</span></div>
+                </div>
+                <div class="b-shot" data-reveal style="--delay: 180ms">
+                    <div class="browser-frame">
+                        <div class="browser-frame__bar"><span class="browser-frame__dots"><span></span><span></span><span></span></span><span class="browser-frame__url">mypolka.test/finance</span></div>
+                        <img src="/landing-preview/img/finance.png" alt="Страница финансов myPolka">
+                    </div>
+                    <div class="b-shot-caption"><strong>Финансы</strong><span>движение денег и выплаты</span></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" id="how-it-works">
+        <div class="container">
+            <div class="section-heading" data-reveal>
+                <span class="eyebrow">Как это работает</span>
+                <h2>Три шага до ясности</h2>
+                <p>Без сложной настройки. Подключите магазин и смотрите показатели в одном месте.</p>
+            </div>
+            <div class="b-steps">
+                <article class="b-step" data-reveal>
+                    <span class="b-step__number">01</span>
+                    <h3>Создайте аккаунт</h3>
+                    <p>Регистрация занимает меньше минуты. Банковская карта не нужна.</p>
+                </article>
+                <article class="b-step" data-reveal style="--delay: 100ms">
+                    <span class="b-step__number">02</span>
+                    <h3>Подключите магазины</h3>
+                    <p>Добавьте Ozon по API и другие площадки. Магазины можно объединить в один обзор.</p>
+                </article>
+                <article class="b-step" data-reveal style="--delay: 200ms">
+                    <span class="b-step__number">03</span>
+                    <h3>Смотрите сводку</h3>
+                    <p>Метрики, заказы, деньги, реклама и точки роста — на одном экране.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="section section--compact">
+        <div class="container">
+            <div class="b-cta" data-reveal>
+                <div>
+                    <h2>Готовы увидеть свои цифры?</h2>
+                    <p>Создайте бесплатный кабинет и соберите главные показатели в одном месте.</p>
+                </div>
+                <div class="b-cta__actions">
+                    <a class="btn btn--filled" href="#">Создать аккаунт бесплатно <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a>
+                    <a class="btn btn--outlined" href="#">Войти</a>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="container footer-inner">
+        <div class="footer-brand">
+            <img src="/assets/images/logo/mypolka-logo.svg" alt="myPolka">
+            <span>Аналитика продаж без лишнего шума</span>
+        </div>
+        <nav class="footer-links" aria-label="Навигация в подвале">
+            <a href="#features">Возможности</a>
+            <a href="#interface">Интерфейс</a>
+            <a href="#how-it-works">Как это работает</a>
+            <a href="#">Войти</a>
+        </nav>
+        <span class="footer-copy">© 2026 myPolka</span>
+    </div>
+</footer>
+
+<script src="assets/material.js" defer></script>
+</body>
+</html>

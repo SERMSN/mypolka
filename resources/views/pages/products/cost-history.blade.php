@@ -40,19 +40,19 @@
                 <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
                     <thead class="bg-gray-50 dark:bg-white/[0.03]">
                         <tr>
-                            <th scope="col" class="px-5 py-3 text-start text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
+                            <th scope="col" class="px-5 py-3 text-start text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400">
                                 {{ __('mypolka.costs.history.columns.effective_from') }}
                             </th>
-                            <th scope="col" class="px-5 py-3 text-start text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
+                            <th scope="col" class="px-5 py-3 text-start text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400">
                                 {{ __('mypolka.costs.history.columns.product') }}
                             </th>
-                            <th scope="col" class="px-5 py-3 text-start text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
+                            <th scope="col" class="px-5 py-3 text-start text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400">
                                 {{ __('mypolka.costs.history.columns.sku') }}
                             </th>
-                            <th scope="col" class="px-5 py-3 text-start text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
+                            <th scope="col" class="px-5 py-3 text-start text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400">
                                 {{ __('mypolka.costs.history.columns.change') }}
                             </th>
-                            <th scope="col" class="px-5 py-3 text-start text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
+                            <th scope="col" class="px-5 py-3 text-start text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400">
                                 {{ __('mypolka.costs.history.columns.updated') }}
                             </th>
                         </tr>

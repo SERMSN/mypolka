@@ -3,11 +3,14 @@
 namespace App\Services;
 
 use App\Models\Seller;
+use App\Services\Cabinet\CabinetReadCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 class DemoDataService
 {
+    public function __construct(private readonly CabinetReadCache $cache) {}
+
     private const PRODUCTS = [
         ['name' => 'Ceramic Mug 350 ml', 'sku' => 'MUG-350', 'price' => 790],
         ['name' => 'Wireless Earbuds Pro', 'sku' => 'AUD-PRO', 'price' => 5490],
@@ -39,7 +42,7 @@ class DemoDataService
      */
     public function seedForSeller(Seller $seller): void
     {
-        if ($seller->orders()->exists()) {
+        if ($seller->data_source !== 'demo' || $seller->orders()->exists()) {
             return;
         }
 
@@ -87,6 +90,8 @@ class DemoDataService
                 }
             }
         });
+
+        $this->cache->invalidateStore($seller->getKey());
     }
 
     /**
@@ -94,7 +99,7 @@ class DemoDataService
      */
     public function appendOrdersForSeller(Seller $seller, int $count): int
     {
-        if ($count < 1) {
+        if ($seller->data_source !== 'demo' || $count < 1) {
             return 0;
         }
 
@@ -137,6 +142,8 @@ class DemoDataService
                 $this->createOrder($seller, $sequence + $i, $marketplace, $status, $orderedAt);
             }
         });
+
+        $this->cache->invalidateStore($seller->getKey());
 
         return $count;
     }

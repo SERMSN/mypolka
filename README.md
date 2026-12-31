@@ -16,7 +16,7 @@ primitives, dark/light theme store, and chart setup.
   built with TailAdmin's `x-ui.field` components.
 - **Seller workspace** with TailAdmin sidebar, sticky top header, page breadcrumb, and flash messages.
   - Global cabinet filter in the header: a store selector (All stores or one store), a marketplace
-    filter that follows the selected store, and periods (7/14 days, calendar month/quarter, 90 days,
+    filter that follows the selected store, and periods (1/7/14 days, calendar month/quarter, 90 days,
     year). A single-marketplace store highlights that marketplace; All stores exposes all
     marketplace choices and aggregates every owned store. Marketplace/period selection is stored
     in `localStorage` and the URL; the selected store is kept in the session.
@@ -45,8 +45,9 @@ primitives, dark/light theme store, and chart setup.
     need an API key). The header store filter can show all stores or one store; All stores
     aggregates analytics and orders and exposes every marketplace filter. The separate `/stores`
     module handles create/edit/switch/delete and exposes a per-account store limit hook for
-    future subscription plans. New accounts and stores start empty; demo data is only seeded for
-    the demo account. Ozon stores can validate their Seller and Performance credentials through
+    future subscription plans. New accounts and stores start empty. The old demo store of Demo
+    Seller was removed; the account now has the mock Ozon API store «Хозтовары» with 100 household
+    products and a week of activity. Ozon stores can validate their Seller and Performance credentials through
     the “Check connection” action. The product catalog is queued and synchronized into the local
     `products` table by the queue worker; scheduled sync runs and their errors are tracked.
     Prices and stocks are synchronized into daily price/stock snapshots; the Prices and Stocks
@@ -90,11 +91,12 @@ primitives, dark/light theme store, and chart setup.
   read-only on Prices. The Products page also exposes a missing-cost filter, a missing-only
   template and a cost history page. Manual costs survive Ozon catalog syncs and drive margin, unit
   economics, product-card checks and reports.
-- **Demo data** — the database starts with the Demo Seller account and its stores; new
-  registrations and new stores receive no demo data. Cabinet catalog, stock and finance
-  ledger fixtures are generated deterministically per seller from that workspace's orders.
-  Existing stores can receive more randomized orders (100–500 per store, dated through today) with
-  `sail artisan demo:append-orders`.
+- **Demo data** — the Demo Seller account remains; its old Nordic Home demo store was removed and
+  replaced with the mock Ozon API store «Хозтовары» (100 household products, activity for the last
+  week). New accounts and stores start empty; new non-Ozon stores use `none` and new Ozon stores
+  use API data. The legacy `demo` source and `DemoDataService` remain only for
+  compatibility/tests; the demo-store admin settings were removed. The
+  `demo:append-orders` command targets demo-source stores only and never API stores.
 - **myPolka branding** — the lowercase `my.polka` wordmark for light/dark themes, a p-dot mark,
   SVG/ICO favicons and an Apple touch icon in `public/`; the wordmark has no tile icon and its
   dot marks the interface accent. Brand colors and marketplace accents live in config and CSS tokens.
@@ -157,6 +159,7 @@ See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 | `/admin/settings` | Admin | Grouped business settings with validation and config reset |
 | `/admin/sync` | Admin | Global Ozon sync monitor, runs, errors and retry links |
 | `/admin/system` | Admin | System health: app, DB, queue, scheduler, storage and failed jobs |
+| `/admin/cache` | Admin | Redis cache usage by store and type, TTL controls, full and per-store reset |
 | `/admin/admins` | Admin | Administrator accounts, roles, passwords and access |
 | `/admin/audit` | Admin | Audit log with filters and detailed changes |
 | `/stores/{store}/operations` | Auth | Ozon sync operations: diagnostics, runs, errors, retry and reconciliation |
@@ -214,7 +217,7 @@ The orders API accepts only whitelisted values:
 - `search`: order number, customer name, product name or SKU (max 100 characters)
 - `status`: `processing`, `shipped`, `delivered`, `cancelled`, `returned`
 - `marketplace`: `wildberries`, `ozon`, `yandex_market`
-- `period`: `7d`, `14d`, `month`, `quarter`, `90d`, `year` (optional; defaults to `month`)
+- `period`: `1d`, `7d`, `14d`, `month`, `quarter`, `90d`, `year` (optional; defaults to `month`)
 
 Cabinet pages use the same `marketplace` and `period` filters plus local table filters:
 
@@ -246,8 +249,9 @@ All cabinet tables validate `dir` (`asc`, `desc`), positive `page`, and `per_pag
 Insights endpoints accept only `marketplace` and `period`, so local table filters do not change
 the summary cards and donut.
 
-Rolling windows (`7d`, `14d`, `90d`) include today. Calendar presets (`month`, `quarter`, `year`)
-run from the start of the current calendar period through today. All data is scoped to the
+Rolling windows (`1d`, `7d`, `14d`, `90d`) include today. Calendar presets (`month`, `quarter`, `year`)
+run from the start of the current calendar period through today. The `1d` preset uses the current
+day and the dashboard revenue chart switches to 24 hourly buckets (current and previous day). All data is scoped to the
 authenticated account. The store filter can select one store or All stores. A single-store
 selection follows that store's marketplace; All stores aggregates every owned store and exposes
 all marketplace filters. Legacy stores with no marketplace keep all channels until edited.
@@ -288,7 +292,7 @@ reviews and reports are scoped server-side, while table APIs return `allowed_cou
 `locked_count` and `total_products`; the table shell renders a blurred locked-products preview.
 Trial accounts are not product-limited.
 
-For ongoing demo traffic, append a different random 100–500 orders to every current store
+For legacy demo-source stores, append a different random 100–500 orders to every demo store
 (continued order numbering, dates up to today):
 
 ```bash
@@ -407,11 +411,12 @@ API, the queue worker and the scheduler. The scheduler runs `ozon:sync-dispatch`
 - Ports published to the host by `docker-compose.yml`: app `80`, Vite `5173`, MySQL `3306`,
   Redis `6379`, Mailpit `1025` and `8025`, mock Ozon `8090`.
 - `WWWUSER` / `WWWGROUP` can be adjusted in `.env` if your host user differs.
-- Session and cache use the `file` stores in `.env`; the default `database` stores also work after
-  migrations.
-- `QUEUE_CONNECTION=database` is the default. The `queue` service runs
-  `php artisan queue:work`, the `scheduler` service runs `php artisan schedule:work`, and
-  `DB_QUEUE_RETRY_AFTER` must stay above the worker timeout.
+- `CACHE_STORE=redis`, `SESSION_DRIVER=redis` and `QUEUE_CONNECTION=redis` are the `.env.example`
+  defaults. The cache store uses a separate Redis database from sessions (`REDIS_CACHE_DB=1`), so
+  clearing the cache does not sign users out or drop queued jobs. The cache TTLs and the global
+  cache switch are under `/admin/cache` (or `cabinet.cache.*` in the cabinet settings group).
+- The `queue` service runs `php artisan queue:work`, the `scheduler` service runs
+  `php artisan schedule:work`, and `DB_QUEUE_RETRY_AFTER` must stay above the worker timeout.
 - Profile avatars are stored on the `public` disk (`storage/app/public/avatars`). Run
   `sail artisan storage:link` once after cloning. Legacy store-avatar files are not editable or
   shown.
@@ -430,16 +435,18 @@ API, the queue worker and the scheduler. The scheduler runs `ozon:sync-dispatch`
 `docker-compose.yml` includes a standalone `mock-ozon` service for developing the Ozon
 integration without a real seller account. It runs on the existing Sail app image (which includes
 Python 3.12) and uses its own SQLite database in the
-`mock-ozon-data` volume and two isolated test stores: Nordic Home Mock with 100 products and 50
-orders per day since 01.07.2026, and AutoDrive Mock with 40 automotive products and 1–10 orders per
-day since 01.10.2026. Each store has its own credentials, FBS/FBO postings, returns, finances,
-reviews and advertising campaigns. The volume persists across container restarts; use the explicit
-reset endpoint only when a fresh dataset is needed.
+`mock-ozon-data` volume and three isolated test stores: Nordic Home Mock with 100 products and 50
+orders per day since 01.07.2026, AutoDrive Mock with 40 automotive products and 1–10 orders per
+day since 01.10.2026, and Хозтовары with 100 household products and last-week activity from
+25.12.2026. Each store has its own credentials, FBS/FBO postings, returns, finances, reviews and
+advertising campaigns. The volume persists across container restarts; use the explicit reset
+endpoint only when a fresh dataset is needed.
 
 - Inside the Sail network: `http://mock-ozon:8090`
 - From the host: `http://localhost:8090` (or `FORWARD_MOCK_OZON_PORT` when 8090 is occupied)
 - Seller API credentials: Nordic Home `Client-Id: 1000001`, `Api-Key: mock-ozon-api-key`;
-  AutoDrive `Client-Id: 1000002`, `Api-Key: mock-ozon-auto-api-key`
+  AutoDrive `Client-Id: 1000002`, `Api-Key: mock-ozon-auto-api-key`;
+  Хозтовары `Client-Id: 1000003`, `Api-Key: mock-ozon-household-api-key`
 - Performance API credentials and endpoint list: [mock-ozon/README.md](mock-ozon/README.md)
 - Integration specification: [docs/ozon-integration-spec.md](docs/ozon-integration-spec.md)
 - Manual catalog sync: `./vendor/bin/sail artisan ozon:sync-catalog {store?}` queues a run for
@@ -461,6 +468,9 @@ reset endpoint only when a fresh dataset is needed.
   diagnostics, recent runs and errors, manual retry and reconciliation.
 - Health check: `GET /__mock/health`
 - Reset test database: `POST /__mock/reset` or `docker compose exec mock-ozon python3 seed.py --reset`
+- Mock activity extends automatically to the current date: missing days add postings, finance
+  accruals and campaign statistics without adding products, returns or reviews. Manual extension:
+  `POST /__mock/extend` or `docker compose exec mock-ozon python3 seed.py --extend`.
 
 The app’s Ozon connection check (`/v1/roles`, `/v1/seller/info`, and when Performance credentials
 are present the Performance token plus campaign list), the queued catalog sync
@@ -523,7 +533,7 @@ subscription card and plan activation/extension without payment, plus the separa
 admin role foundation, audited login/logout, admin dashboard, admin users/stores management,
 blocking, store limits, Ozon admin actions, plan CRUD, manual subscription management and
 grouped business settings, global sync/system health monitoring, administrator management,
-audit log and seller impersonation.
+audit log, seller impersonation and the Redis cache dashboard with per-store usage and reset.
 
 ## Project structure (highlights)
 
@@ -536,7 +546,7 @@ mock-ozon/
 └── README.md                                 # Credentials, methods and reset instructions
 
 app/
-├── Console/Commands/AppendDemoOrders.php     # demo:append-orders for existing stores
+├── Console/Commands/AppendDemoOrders.php     # demo:append-orders for demo-source stores only
 ├── Console/Commands/OzonSyncDispatch.php     # ozon:sync-dispatch scheduler entry point
 ├── Jobs/RunOzonSync.php                      # queued Ozon sync runner
 ├── Http/Controllers/Api/OrderController.php  # async orders endpoint
@@ -564,7 +574,7 @@ app/
 ├── Services/Sync/SyncRecorder.php            # sync progress, classified errors and status persistence
 ├── Services/Orders/                          # orders table presenter and KPI summary
 ├── Services/Stores/                          # active/all-stores context and per-account limit
-├── Services/DemoDataService.php              # deterministic demo-account workspace generator
+├── Services/DemoDataService.php              # legacy/test demo-source workspace generator
 └── Support/
     ├── Cabinet/                              # periods, enums and table sort/pagination helpers
     ├── Sync/                                 # SyncErrorCategory classifier

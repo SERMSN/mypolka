@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
+from datetime import timedelta
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -93,7 +94,10 @@ class MockOzonApiTest(unittest.TestCase):
         self.assertEqual(health["status"], "ok")
         self.assertGreater(health["products"], 0)
         self.assertGreater(health["postings"], 0)
-        self.assertEqual({store["name"] for store in health["stores"]}, {"Nordic Home Mock", "AutoDrive Mock"})
+        self.assertEqual(
+            {store["name"] for store in health["stores"]},
+            {"Nordic Home Mock", "AutoDrive Mock", "Хозтовары"},
+        )
 
         status, _, roles = self.seller("/v1/roles")
         self.assertEqual(status, 200)
@@ -390,6 +394,66 @@ class MockOzonApiTest(unittest.TestCase):
         status, _, comments = self.seller("/v1/review/comment/list", {"review_id": review["id"], "limit": 20})
         self.assertEqual(status, 200)
         self.assertTrue(any(comment["id"] == created["comment_id"] for comment in comments["comments"]))
+
+    def test_household_store_has_100_products_and_last_week_activity(self) -> None:
+        profile = db.STORE_PROFILES[2]
+        headers = {
+            "Client-Id": profile["client_id"],
+            "Api-Key": profile["api_key"],
+        }
+
+        status, _, page = self.seller("/v3/product/list", {"limit": 100}, headers=headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(page["result"]["items"]), 100)
+        self.assertTrue(all(item["offer_id"].startswith("HH-") for item in page["result"]["items"]))
+
+        status, _, info = self.seller("/v1/seller/info", {}, headers=headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(info["company"]["legal_name"], "Хозтовары")
+
+        status, _, postings = self.seller(
+            "/v4/posting/fbs/list",
+            {
+                "filter": {
+                    "since": "2026-12-25T00:00:00Z",
+                    "to": (db.utcnow() + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                },
+                "limit": 100,
+            },
+            headers=headers,
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(postings["postings"])
+
+        status, _, returns = self.seller("/v1/returns/list", {"limit": 100}, headers=headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(returns["returns"]), 8)
+
+        status, _, reviews = self.seller("/v2/review/list", {"limit": 100}, headers=headers)
+        self.assertEqual(status, 200)
+        self.assertGreater(len(reviews["reviews"]), 0)
+
+        status, _, token = self.request(
+            "POST",
+            "/api/client/token",
+            {
+                "client_id": profile["performance_client_id"],
+                "client_secret": profile["performance_client_secret"],
+                "grant_type": "client_credentials",
+            },
+            auth=False,
+        )
+        self.assertEqual(status, 200)
+        performance_headers = {"Authorization": "Bearer " + token["access_token"]}
+        status, _, campaigns = self.request(
+            "GET",
+            "/api/client/campaign",
+            auth=False,
+            headers=performance_headers,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(len(campaigns["list"]), 4)
+        self.assertTrue(all("Хозтовары" in campaign["title"] for campaign in campaigns["list"]))
 
     def test_performance(self) -> None:
         status, _, campaigns = self.request("GET", "/api/client/campaign", auth=False, headers=self.performance_headers)

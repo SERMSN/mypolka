@@ -21,7 +21,7 @@
                 <x-ui.field.label for="admin-name">
                     {{ __('mypolka.admin.admins.fields.name') }} <span class="text-error-500">*</span>
                 </x-ui.field.label>
-                <x-ui.input id="admin-name" name="name" value="{{ old('name', $admin->name) }}" required maxlength="255"
+                <x-form.icon-input icon="user" id="admin-name" name="name" value="{{ old('name', $admin->name) }}" required maxlength="255"
                     aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}" />
                 @error('name')
                     <x-ui.field.error>{{ $message }}</x-ui.field.error>
@@ -32,7 +32,8 @@
                 <x-ui.field.label for="admin-email">
                     {{ __('mypolka.admin.admins.fields.email') }} <span class="text-error-500">*</span>
                 </x-ui.field.label>
-                <x-ui.input id="admin-email" name="email" type="email" value="{{ old('email', $admin->email) }}" required maxlength="255"
+                <x-form.icon-input icon="envelope" id="admin-email" name="email" type="email"
+                    value="{{ old('email', $admin->email) }}" required maxlength="255"
                     autocomplete="off" aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}" />
                 @error('email')
                     <x-ui.field.error>{{ $message }}</x-ui.field.error>
@@ -91,7 +92,7 @@
                         <span class="text-error-500">*</span>
                     @endif
                 </x-ui.field.label>
-                <x-ui.input id="admin-password" name="password" type="password"
+                <x-form.icon-input icon="lock" id="admin-password" name="password" type="password"
                     :required="! $admin->exists" autocomplete="new-password"
                     aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}" />
                 @error('password')
@@ -106,7 +107,7 @@
                         <span class="text-error-500">*</span>
                     @endif
                 </x-ui.field.label>
-                <x-ui.input id="admin-password-confirmation" name="password_confirmation" type="password"
+                <x-form.icon-input icon="lock" id="admin-password-confirmation" name="password_confirmation" type="password"
                     :required="! $admin->exists" autocomplete="new-password" />
             </x-ui.field>
         </div>

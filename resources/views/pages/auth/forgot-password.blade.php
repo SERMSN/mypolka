@@ -16,7 +16,7 @@
                 <x-ui.field.label for="email">
                     {{ __('mypolka.auth.forgot.email') }} <span class="text-error-500">*</span>
                 </x-ui.field.label>
-                <x-ui.input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus
+                <x-form.icon-input icon="envelope" id="email" name="email" type="email" value="{{ old('email') }}" required autofocus
                     autocomplete="email" placeholder="{{ __('mypolka.auth.forgot.emailPlaceholder') }}"
                     aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}" />
                 @error('email')

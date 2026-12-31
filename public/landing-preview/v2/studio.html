@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark" data-accent="brand" data-default-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0c0f13">
+    <meta name="description" content="my.polka — рабочая среда продавца: заказы, товары, финансы и реклама в одном месте.">
+    <title>my.polka — Studio</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/p-dot.svg">
+    <script>
+        (function () {
+            var root = document.documentElement;
+            root.classList.add('js');
+            var theme = null;
+            var accent = null;
+            try {
+                theme = localStorage.getItem('theme');
+                accent = localStorage.getItem('mypolka-accent');
+            } catch (error) {}
+            var params = new URLSearchParams(window.location.search);
+            var queryTheme = params.get('theme');
+            var queryAccent = params.get('accent');
+            if (queryTheme === 'light' || queryTheme === 'dark') {
+                theme = queryTheme;
+            }
+            if (['brand', 'green', 'blue', 'purple', 'red'].includes(queryAccent)) {
+                accent = queryAccent;
+            }
+            var fallback = root.dataset.defaultTheme === 'dark' ? 'dark' : 'light';
+            root.dataset.theme = theme === 'dark' || theme === 'light' ? theme : fallback;
+            root.dataset.accent = ['green', 'blue', 'purple', 'red'].includes(accent) ? accent : 'brand';
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/material.css">
+    <link rel="stylesheet" href="v2.css">
+    <link rel="stylesheet" href="studio.css">
+</head>
+<body class="v2-studio">
+<svg class="wordmark-symbol" aria-hidden="true" width="0" height="0" style="position:absolute">
+  <symbol id="my-p-wordmark" viewBox="0 0 152 40">
+    <path d="M27.93 29L24.38 29L24.40 17.56Q24.40 15.57 23.38 14.46Q22.36 13.34 20.69 13.34Q19.67 13.34 18.83 13.81Q17.99 14.28 17.47 15.20Q16.95 16.13 16.95 17.52L15.23 16.66Q15.20 14.72 16.06 13.26Q16.92 11.80 18.39 10.99Q19.87 10.18 21.71 10.18Q24.68 10.18 26.32 11.97Q27.95 13.75 27.95 16.71L27.93 29M5.93 29L2.36 29L2.36 10.64L5.53 10.64L5.53 15.94L5.93 15.94L5.93 29M16.93 29L13.38 29L13.40 17.63Q13.40 15.62 12.38 14.48Q11.37 13.34 9.67 13.34Q7.99 13.34 6.96 14.50Q5.93 15.65 5.93 17.52L4.23 16.44Q4.23 14.63 5.10 13.22Q5.97 11.81 7.45 11Q8.93 10.18 10.79 10.18Q12.75 10.18 14.13 11.01Q15.50 11.83 16.23 13.31Q16.95 14.79 16.95 16.74L16.93 29M37.55 37.16L34.17 37.16L37.72 27.49L37.77 30.34L29.77 10.64L33.47 10.64L39.46 25.86L38.37 25.86L44.08 10.64L47.69 10.64" fill="var(--wm-muted)"/>
+    <circle cx="53.56" cy="26.40" r="3.1" fill="var(--accent)"/>
+    <path d="M70.55 29.51Q67.81 29.51 65.97 28.23Q64.14 26.96 63.21 24.77Q62.29 22.57 62.29 19.82Q62.29 17.07 63.20 14.87Q64.12 12.68 65.91 11.40Q67.69 10.13 70.31 10.13Q72.94 10.13 74.90 11.39Q76.85 12.65 77.93 14.83Q79.01 17.02 79.01 19.82Q79.01 22.57 77.95 24.77Q76.89 26.96 74.98 28.23Q73.08 29.51 70.55 29.51M66.16 37.16L61.50 37.16L61.50 10.64L65.58 10.64L65.58 23.22L66.16 23.22L66.16 37.16M69.80 25.40Q71.30 25.40 72.25 24.65Q73.20 23.90 73.66 22.63Q74.12 21.37 74.12 19.82Q74.12 18.29 73.64 17.02Q73.17 15.76 72.17 15Q71.18 14.24 69.63 14.24Q68.18 14.24 67.29 14.94Q66.40 15.64 65.99 16.90Q65.58 18.15 65.58 19.82Q65.58 21.49 65.99 22.74Q66.40 24 67.33 24.70Q68.25 25.40 69.80 25.40M91.02 29.51Q88.24 29.51 86.15 28.27Q84.06 27.03 82.90 24.84Q81.73 22.66 81.73 19.82Q81.73 16.95 82.92 14.76Q84.11 12.58 86.20 11.35Q88.30 10.13 91.02 10.13Q93.79 10.13 95.89 11.37Q97.99 12.61 99.16 14.80Q100.33 16.98 100.33 19.82Q100.33 22.68 99.15 24.86Q97.97 27.05 95.87 28.28Q93.77 29.51 91.02 29.51M91.02 25.19Q93.24 25.19 94.34 23.69Q95.44 22.18 95.44 19.82Q95.44 17.37 94.32 15.91Q93.21 14.45 91.02 14.45Q89.50 14.45 88.53 15.13Q87.56 15.81 87.10 17.02Q86.63 18.22 86.63 19.82Q86.63 22.29 87.74 23.74Q88.86 25.19 91.02 25.19M109.04 29L104.41 29L104.41 4.01L109.04 4.01L109.04 29M118.83 29L114.10 29L114.14 4.52L118.83 4.52L118.83 19.48L125.05 10.64L130.76 10.64L124.13 19.82L131.20 29L125.19 29L118.83 20.16L118.83 29M138 29.51Q136.03 29.51 134.66 28.75Q133.29 28 132.59 26.73Q131.88 25.46 131.88 23.93Q131.88 22.66 132.27 21.61Q132.67 20.55 133.54 19.74Q134.42 18.94 135.90 18.39Q136.92 18.02 138.33 17.73Q139.74 17.44 141.52 17.18Q143.31 16.91 145.45 16.59L143.78 17.51Q143.78 15.88 143 15.11Q142.22 14.35 140.38 14.35Q139.36 14.35 138.26 14.84Q137.15 15.33 136.71 16.59L132.53 15.26Q133.23 12.99 135.15 11.56Q137.07 10.13 140.38 10.13Q142.81 10.13 144.70 10.88Q146.59 11.63 147.56 13.46Q148.10 14.48 148.20 15.50Q148.31 16.52 148.31 17.78L148.31 29L144.26 29L144.26 25.23L144.84 26.01Q143.49 27.86 141.94 28.69Q140.38 29.51 138 29.51M138.99 25.87Q140.26 25.87 141.14 25.42Q142.02 24.97 142.53 24.39Q143.05 23.81 143.24 23.42Q143.60 22.68 143.66 21.68Q143.72 20.69 143.72 20.02L145.08 20.36Q143.02 20.70 141.74 20.93Q140.47 21.16 139.69 21.35Q138.90 21.54 138.31 21.76Q137.63 22.03 137.21 22.34Q136.80 22.66 136.60 23.03Q136.41 23.41 136.41 23.87Q136.41 24.50 136.72 24.95Q137.03 25.40 137.61 25.63Q138.19 25.87 138.99 25.87" fill="var(--wm-strong)"/>
+  </symbol>
+</svg>
+<svg class="mark-symbol" aria-hidden="true" width="0" height="0" style="position:absolute">
+  <symbol id="my-p-mark" viewBox="0 0 64 64">
+    <rect width="64" height="64" rx="15" fill="#171A21"/>
+    <path d="M31.07 45.63Q27.69 45.63 25.42 44.05Q23.15 42.48 22.01 39.77Q20.86 37.06 20.86 33.66Q20.86 30.26 22 27.55Q23.13 24.84 25.34 23.26Q27.54 21.69 30.78 21.69Q34.03 21.69 36.45 23.24Q38.86 24.80 40.19 27.50Q41.53 30.20 41.53 33.66Q41.53 37.06 40.22 39.77Q38.90 42.48 36.55 44.05Q34.20 45.63 31.07 45.63M25.65 55.08L19.90 55.08L19.90 22.32L24.94 22.32L24.94 37.86L25.65 37.86L25.65 55.08M30.15 40.55Q31.99 40.55 33.17 39.62Q34.35 38.70 34.91 37.14Q35.48 35.57 35.48 33.66Q35.48 31.77 34.89 30.21Q34.30 28.64 33.08 27.71Q31.85 26.77 29.94 26.77Q28.15 26.77 27.05 27.63Q25.95 28.49 25.44 30.05Q24.94 31.60 24.94 33.66Q24.94 35.72 25.44 37.27Q25.95 38.83 27.09 39.69Q28.23 40.55 30.15 40.55" fill="#F6F4EF"/>
+    <circle cx="47" cy="43" r="5.2" fill="var(--accent)"/>
+  </symbol>
+</svg>
+<div class="scroll-progress" data-scroll-progress aria-hidden="true"></div>
+
+<header class="topbar">
+    <div class="container topbar__inner">
+        <a class="brand brand-wordmark" href="#" aria-label="my.polka — на главную">
+            <svg class="wordmark-svg" viewBox="0 0 152 40" aria-hidden="true"><use href="#my-p-wordmark"></use></svg>
+        </a>
+
+        <nav class="topbar__nav" aria-label="Основная навигация">
+            <a href="#features" aria-current="page">Возможности</a>
+            <a href="#interface">Интерфейс</a>
+            <a href="#how-it-works">Как это работает</a>
+        </nav>
+
+        <div class="topbar__actions">
+            <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Включить тёмную тему">
+                <span class="material-symbols-rounded theme-toggle__sun" aria-hidden="true">light_mode</span>
+                <span class="material-symbols-rounded theme-toggle__moon" aria-hidden="true">dark_mode</span>
+            </button>
+
+            <div class="accent-picker" data-accent-picker>
+                <button class="icon-btn accent-picker__btn" type="button" data-accent-toggle data-accent-prefix="Цвет интерфейса" aria-haspopup="menu" aria-expanded="false" aria-controls="accent-menu" aria-label="Цвет интерфейса: Текущий">
+                    <span class="accent-picker__orb" aria-hidden="true"></span>
+                    <span class="accent-picker__chev" aria-hidden="true"><span class="material-symbols-rounded">expand_more</span></span>
+                </button>
+                <div class="accent-picker__menu" id="accent-menu" data-accent-menu role="menu" aria-hidden="true" hidden>
+                    <p class="accent-picker__title">Акцент</p>
+                    <p class="accent-picker__hint">Настроение интерфейса — от спокойного до дерзкого.</p>
+                    <div class="accent-picker__list">
+                        <button class="accent-option is-active" type="button" role="menuitemradio" aria-checked="true" data-accent-option="brand" data-accent-label="Текущий">
+                            <span class="accent-option__swatch swatch--brand" aria-hidden="true"></span>
+                            <span class="accent-option__copy"><span class="accent-option__name">Текущий</span><span class="accent-option__hint">original / brand</span></span>
+                            <span class="accent-option__check" aria-hidden="true"><span class="material-symbols-rounded">check</span></span>
+                        </button>
+                        <button class="accent-option" type="button" role="menuitemradio" aria-checked="false" data-accent-option="green" data-accent-label="Зелёный">
+                            <span class="accent-option__swatch swatch--green" aria-hidden="true"></span>
+                            <span class="accent-option__copy"><span class="accent-option__name">Зелёный</span><span class="accent-option__hint">emerald / mint</span></span>
+                            <span class="accent-option__check" aria-hidden="true"><span class="material-symbols-rounded">check</span></span>
+                        </button>
+                        <button class="accent-option" type="button" role="menuitemradio" aria-checked="false" data-accent-option="blue" data-accent-label="Синий">
+                            <span class="accent-option__swatch swatch--blue" aria-hidden="true"></span>
+                            <span class="accent-option__copy"><span class="accent-option__name">Синий</span><span class="accent-option__hint">sky / cyan</span></span>
+                            <span class="accent-option__check" aria-hidden="true"><span class="material-symbols-rounded">check</span></span>
+                        </button>
+                        <button class="accent-option" type="button" role="menuitemradio" aria-checked="false" data-accent-option="purple" data-accent-label="Фиолетовый">
+                            <span class="accent-option__swatch swatch--purple" aria-hidden="true"></span>
+                            <span class="accent-option__copy"><span class="accent-option__name">Фиолетовый</span><span class="accent-option__hint">violet / fuchsia</span></span>
+                            <span class="accent-option__check" aria-hidden="true"><span class="material-symbols-rounded">check</span></span>
+                        </button>
+                        <button class="accent-option" type="button" role="menuitemradio" aria-checked="false" data-accent-option="red" data-accent-label="Красный">
+                            <span class="accent-option__swatch swatch--red" aria-hidden="true"></span>
+                            <span class="accent-option__copy"><span class="accent-option__name">Красный</span><span class="accent-option__hint">crimson / ember</span></span>
+                            <span class="accent-option__check" aria-hidden="true"><span class="material-symbols-rounded">check</span></span>
+                        </button>
+                    </div>
+                    <p class="accent-picker__foot"><span class="accent-picker__dots" aria-hidden="true"><i></i><i></i><i></i></span> Выбор запоминается в браузере</p>
+                </div>
+            </div>
+
+            <a class="btn btn--text btn--small topbar__login" href="#">Войти</a>
+            <a class="btn btn--filled btn--small" href="#">Начать бесплатно</a>
+            <button class="icon-btn topbar__menu" type="button" data-menu-toggle aria-controls="mobile-nav" aria-expanded="false" aria-label="Открыть меню">
+                <span class="material-symbols-rounded" aria-hidden="true">menu</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="container mobile-nav" id="mobile-nav" data-mobile-nav data-open="false">
+        <nav aria-label="Мобильная навигация">
+            <a href="#features">Возможности</a>
+            <a href="#interface">Интерфейс</a>
+            <a href="#how-it-works">Как это работает</a>
+        </nav>
+        <div class="mobile-nav__actions">
+            <a class="btn btn--filled btn--small" href="#">Начать бесплатно</a>
+            <a class="btn btn--outlined btn--small" href="#">Войти</a>
+        </div>
+    </div>
+</header>
+
+<main>
+    <section class="studio-hero" id="preview">
+        <div class="container studio-hero__grid">
+            <div class="studio-hero__copy" data-reveal>
+                <span class="chip chip--tonal">
+                    <span class="material-symbols-rounded" aria-hidden="true">dashboard</span>
+                    Рабочая среда продавца
+                </span>
+                <h1>
+                    Весь бизнес —<br>
+                    <span class="text-primary">в одном окне.</span>
+                </h1>
+                <p class="studio-hero__lead">
+                    Заказы, товары, деньги, реклама и отзывы Wildberries, Ozon и Яндекс Маркета — в одном рабочем окне. Переключайте модули и смотрите, как меняется картина.
+                </p>
+                <div class="studio-hero__actions">
+                    <a class="btn btn--filled" href="#">Создать кабинет бесплатно <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a>
+                    <a class="btn btn--outlined" href="#interface">Посмотреть интерфейс</a>
+                </div>
+                <div class="studio-hero__trust" aria-label="Условия">
+                    <span class="chip"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Без карты</span>
+                    <span class="chip"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Ozon API</span>
+                    <span class="chip"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Светлая и тёмная тема</span>
+                </div>
+            </div>
+
+            <div class="studio-hero__visual" data-reveal style="--delay: 120ms">
+                <div class="studio-stack">
+                    <div class="studio-stack__main">
+                        <div class="browser-frame">
+                            <div class="browser-frame__bar"><span class="browser-frame__dots"><span></span><span></span><span></span></span><span class="browser-frame__url">mypolka.test/orders</span></div>
+                            <img src="../img/orders.png" alt="Страница заказов myPolka">
+                        </div>
+                    </div>
+                    <div class="studio-stack__small">
+                        <div class="browser-frame">
+                            <div class="browser-frame__bar"><span class="browser-frame__dots"><span></span><span></span><span></span></span><span class="browser-frame__url">mypolka.test/stocks</span></div>
+                            <img src="../img/stocks.png" alt="Страница остатков myPolka">
+                        </div>
+                    </div>
+                    <div class="studio-stack__badge">
+                        <span class="material-symbols-rounded" aria-hidden="true">cloud_sync</span>
+                        <span>Ozon API<small>277 заказов синхронизировано</small></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section studio-explorer-section" id="interface">
+        <div class="container">
+            <div class="section-heading" data-reveal>
+                <span class="eyebrow">Интерфейс</span>
+                <h2>Посмотрите кабинет в деле</h2>
+                <p>Переключайте модули — интерфейс меняется вместе с задачей. От заказов до экономики товара.</p>
+            </div>
+
+            <div class="studio-explorer" data-tabs data-reveal>
+                <div class="studio-tabs" role="tablist" aria-label="Модули кабинета">
+                    <button class="studio-tab is-active" type="button" role="tab" id="studio-tab-orders" data-tab="orders" aria-selected="true" aria-controls="studio-panel-orders">
+                        <span class="studio-tab__icon"><span class="material-symbols-rounded" aria-hidden="true">receipt_long</span></span>
+                        <span class="studio-tab__copy"><strong>Заказы</strong><small>FBS и FBO, статусы и суммы</small><span class="studio-tab__badge">61 заказ</span></span>
+                    </button>
+                    <button class="studio-tab" type="button" role="tab" id="studio-tab-products" data-tab="products" aria-selected="false" aria-controls="studio-panel-products" tabindex="-1">
+                        <span class="studio-tab__icon"><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span></span>
+                        <span class="studio-tab__copy"><strong>Товары</strong><small>цены, остатки и маржа</small><span class="studio-tab__badge">30 SKU</span></span>
+                    </button>
+                    <button class="studio-tab" type="button" role="tab" id="studio-tab-finance" data-tab="finance" aria-selected="false" aria-controls="studio-panel-finance" tabindex="-1">
+                        <span class="studio-tab__icon"><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span></span>
+                        <span class="studio-tab__copy"><strong>Финансы</strong><small>комиссии и выплаты</small><span class="studio-tab__badge">RUB</span></span>
+                    </button>
+                    <button class="studio-tab" type="button" role="tab" id="studio-tab-economics" data-tab="economics" aria-selected="false" aria-controls="studio-panel-economics" tabindex="-1">
+                        <span class="studio-tab__icon"><span class="material-symbols-rounded" aria-hidden="true">query_stats</span></span>
+                        <span class="studio-tab__copy"><strong>Экономика</strong><small>маржа и точки роста</small><span class="studio-tab__badge">профит</span></span>
+                    </button>
+                </div>
+
+                <div class="studio-stage">
+                    <div class="studio-panel" id="studio-panel-orders" role="tabpanel" aria-labelledby="studio-tab-orders" data-tab-panel="orders">
+                        <div class="browser-frame">
+                            <div class="browser-frame__bar"><span class="browser-frame__dots"><span></span><span></span><span></span></span><span class="browser-frame__url">mypolka.test/orders</span></div>
+                            <img src="../img/orders.png" alt="Страница заказов myPolka">
+                        </div>
+                        <div class="studio-panel__caption"><strong>Заказы</strong><span>FBS и FBO, статусы, суммы и покупатели</span></div>
+                    </div>
+                    <div class="studio-panel" id="studio-panel-products" role="tabpanel" aria-labelledby="studio-tab-products" data-tab-panel="products" hidden>
+                        <div class="browser-frame">
+                            <div class="browser-frame__bar"><span class="browser-frame__dots"><span></span><span></span><span></span></span><span class="browser-frame__url">mypolka.test/products</span></div>
+                            <img src="../img/products.png" alt="Страница товаров myPolka">
+                        </div>
+                        <div class="studio-panel__caption"><strong>Товары</strong><span>каталог, маржа и остатки</span></div>
+                    </div>
+                    <div class="studio-panel" id="studio-panel-finance" role="tabpanel" aria-labelledby="studio-tab-finance" data-tab-panel="finance" hidden>
+                        <div class="browser-frame">
+                            <div class="browser-frame__bar"><span class="browser-frame__dots"><span></span><span></span><span></span></span><span class="browser-frame__url">mypolka.test/finance</span></div>
+                            <img src="../img/finance.png" alt="Страница финансов myPolka">
+                        </div>
+                        <div class="studio-panel__caption"><strong>Финансы</strong><span>начисления, комиссии и выплаты</span></div>
+                    </div>
+                    <div class="studio-panel" id="studio-panel-economics" role="tabpanel" aria-labelledby="studio-tab-economics" data-tab-panel="economics" hidden>
+                        <div class="browser-frame">
+                            <div class="browser-frame__bar"><span class="browser-frame__dots"><span></span><span></span><span></span></span><span class="browser-frame__url">mypolka.test/unit-economics</span></div>
+                            <img src="../img/unit-economics.png" alt="Страница юнит-экономики myPolka">
+                        </div>
+                        <div class="studio-panel__caption"><strong>Юнит-экономика</strong><span>маржа и точки роста по товарам</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section studio-features" id="features">
+        <div class="container">
+            <div class="section-heading" data-reveal>
+                <span class="eyebrow">Возможности</span>
+                <h2>Модули, которые работают вместе</h2>
+                <p>Каждый модуль — часть одной системы. Заказ, остаток, реклама и выплата связаны между собой.</p>
+            </div>
+
+            <div class="v2-feature-grid">
+                <article class="v2-feature-card v2-span-6" data-reveal>
+                    <div class="v2-card__head">
+                        <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">monitoring</span></span>
+                        <div><h3>Сводка продаж</h3><p>Выручка, заказы и прибыль с динамикой к прошлому периоду.</p></div>
+                    </div>
+                    <div class="v2-card__widget">
+                        <div class="v2-metrics">
+                            <div class="v2-metric"><span class="mini-label">Выручка</span><span class="mini-value" data-count="452960" data-suffix=" ₽">452 960 ₽</span><span class="trend trend--up">+12,8%</span></div>
+                            <div class="v2-metric"><span class="mini-label">Заказы</span><span class="mini-value" data-count="1284">1 284</span><span class="trend trend--up">+8,4%</span></div>
+                            <div class="v2-metric"><span class="mini-label">Прибыль</span><span class="mini-value" data-count="118420" data-suffix=" ₽">118 420 ₽</span><span class="trend trend--up">+9,6%</span></div>
+                        </div>
+                        <div class="v2-bars" style="margin-top:10px" aria-hidden="true">
+                            <div class="bars">
+                                <span class="bar" style="--h:38%; --delay:40ms"></span>
+                                <span class="bar" style="--h:54%; --delay:80ms"></span>
+                                <span class="bar bar--soft" style="--h:47%; --delay:120ms"></span>
+                                <span class="bar" style="--h:67%; --delay:160ms"></span>
+                                <span class="bar" style="--h:58%; --delay:200ms"></span>
+                                <span class="bar bar--soft" style="--h:75%; --delay:240ms"></span>
+                                <span class="bar" style="--h:83%; --delay:280ms"></span>
+                                <span class="bar" style="--h:92%; --delay:320ms"></span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="v2-feature-card v2-span-3" data-reveal style="--delay: 70ms">
+                    <div class="v2-card__head">
+                        <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">warehouse</span></span>
+                        <div><h3>Остатки</h3><p>Склады, дни запаса и товары в пути.</p></div>
+                    </div>
+                    <div class="v2-card__widget">
+                        <div class="v2-progress-list">
+                            <div class="v2-progress-row">
+                                <div class="v2-progress-row__top"><span>FBO · Хоругвино</span><b>6 шт</b></div>
+                                <div class="hbar"><div class="hbar__fill" style="--w: 62%; --bar-color: var(--warning); --delay: 80ms"></div></div>
+                            </div>
+                            <div class="v2-progress-row">
+                                <div class="v2-progress-row__top"><span>FBS · склад продавца</span><b>18 шт</b></div>
+                                <div class="hbar"><div class="hbar__fill" style="--w: 84%; --delay: 160ms"></div></div>
+                            </div>
+                            <div class="v2-progress-row">
+                                <div class="v2-progress-row__top"><span>В пути</span><b>4 шт</b></div>
+                                <div class="hbar"><div class="hbar__fill" style="--w: 28%; --bar-color: var(--accent-2); --delay: 240ms"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="v2-feature-card v2-span-3" data-reveal style="--delay: 140ms">
+                    <div class="v2-card__head">
+                        <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">campaign</span></span>
+                        <div><h3>Реклама</h3><p>Кампании, расход и рекламная выручка.</p></div>
+                    </div>
+                    <div class="v2-card__widget">
+                        <div class="v2-ring-layout">
+                            <div class="ring" style="--ring-size: 100px; --ring-offset: 76.6">
+                                <svg viewBox="0 0 100 100" aria-hidden="true">
+                                    <circle class="ring__track" cx="50" cy="50" r="42" pathLength="100" />
+                                    <circle class="ring__value" cx="50" cy="50" r="42" pathLength="100" />
+                                </svg>
+                                <span class="ring__label">23,4%<small>ДРР</small></span>
+                            </div>
+                            <div class="v2-progress-list" style="flex:1">
+                                <div class="v2-progress-row">
+                                    <div class="v2-progress-row__top"><span>Поиск</span><b>47 650 ₽</b></div>
+                                    <div class="hbar"><div class="hbar__fill" style="--w: 78%; --delay: 100ms"></div></div>
+                                </div>
+                                <div class="v2-progress-row">
+                                    <div class="v2-progress-row__top"><span>Оплата</span><b>16 810 ₽</b></div>
+                                    <div class="hbar"><div class="hbar__fill" style="--w: 46%; --bar-color: var(--accent-2); --delay: 180ms"></div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="v2-feature-card v2-span-4" data-reveal style="--delay: 100ms">
+                    <div class="v2-card__head">
+                        <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">rate_review</span></span>
+                        <div><h3>Отзывы</h3><p>Оценки, комментарии и ответы покупателям.</p></div>
+                    </div>
+                    <div class="v2-card__widget">
+                        <div class="v2-progress-list">
+                            <div class="v2-rating-row"><span>5★</span><div class="hbar"><div class="hbar__fill" style="--w: 42%; --delay: 100ms"></div></div><b>42%</b></div>
+                            <div class="v2-rating-row"><span>4★</span><div class="hbar"><div class="hbar__fill" style="--w: 27%; --bar-color: var(--accent-2); --delay: 170ms"></div></div><b>27%</b></div>
+                            <div class="v2-rating-row"><span>3★</span><div class="hbar"><div class="hbar__fill" style="--w: 18%; --bar-color: var(--warning); --delay: 240ms"></div></div><b>18%</b></div>
+                            <div class="v2-rating-row"><span>2★</span><div class="hbar"><div class="hbar__fill" style="--w: 7%; --bar-color: var(--error); --delay: 310ms"></div></div><b>7%</b></div>
+                            <div class="v2-rating-row"><span>1★</span><div class="hbar"><div class="hbar__fill" style="--w: 6%; --bar-color: var(--error); --delay: 380ms"></div></div><b>6%</b></div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="v2-feature-card v2-span-4" data-reveal style="--delay: 160ms">
+                    <div class="v2-card__head">
+                        <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">style</span></span>
+                        <div><h3>Карточки товаров</h3><p>Контент-рейтинг, чек-лист и подсказки.</p></div>
+                    </div>
+                    <div class="v2-card__widget">
+                        <div class="v2-card-quality">
+                            <div class="ring" style="--ring-offset: 18; --ring-size: 96px">
+                                <svg viewBox="0 0 100 100" aria-hidden="true">
+                                    <circle class="ring__track" cx="50" cy="50" r="42" pathLength="100" />
+                                    <circle class="ring__value" cx="50" cy="50" r="42" pathLength="100" />
+                                </svg>
+                                <span class="ring__label">82%<small>карточка</small></span>
+                            </div>
+                            <div class="check-list">
+                                <div class="check-row"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Название и бренд</div>
+                                <div class="check-row"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Фото и характеристики</div>
+                                <div class="check-row check-row--missing"><span class="material-symbols-rounded" aria-hidden="true">add_circle</span> Добавить видео</div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="v2-feature-card v2-span-4" data-reveal style="--delay: 220ms">
+                    <div class="v2-card__head">
+                        <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">cloud_sync</span></span>
+                        <div><h3>Ozon API</h3><p>Подключение, ретраи, диагностика и сверка.</p></div>
+                    </div>
+                    <div class="v2-card__widget">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:12px;font-weight:600">
+                            <span>Nordic Home · Ozon</span>
+                            <span class="status-chip">API подключён</span>
+                        </div>
+                        <div class="sync-list">
+                            <div class="sync-row"><span class="sync-row__dot sync-row__dot--done"></span><span class="sync-row__copy">Каталог</span><span class="sync-row__time">10 товаров</span></div>
+                            <div class="sync-row"><span class="sync-row__dot sync-row__dot--done"></span><span class="sync-row__copy">Заказы</span><span class="sync-row__time">277 записей</span></div>
+                            <div class="sync-row"><span class="sync-row__dot sync-row__dot--done"></span><span class="sync-row__copy">Отзывы</span><span class="sync-row__time">25 отзывов</span></div>
+                            <div class="sync-row"><span class="sync-row__dot"></span><span class="sync-row__copy">Следующая сверка</span><span class="sync-row__time">через 2 часа</span></div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="v2-feature-card v2-span-6" data-reveal style="--delay: 100ms">
+                    <div class="v2-card__head">
+                        <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">notifications_active</span></span>
+                        <div><h3>Алерты и операции</h3><p>Низкие остатки, высокий ДРР, ошибки и статус синхронизации.</p></div>
+                    </div>
+                    <div class="v2-card__widget">
+                        <div class="v2-progress-list">
+                            <div class="v2-alert-row v2-alert-row--danger stagger-child">
+                                <span class="material-symbols-rounded" aria-hidden="true">error</span>
+                                <span>Низкий остаток · 2 товара</span>
+                                <span class="status-chip status-chip--error">Критично</span>
+                            </div>
+                            <div class="v2-alert-row stagger-child" style="--delay: 100ms">
+                                <span class="material-symbols-rounded" aria-hidden="true">warning</span>
+                                <span>Высокий ДРР · 2 кампании</span>
+                                <span class="status-chip status-chip--warn">Внимание</span>
+                            </div>
+                            <div class="v2-alert-row stagger-child" style="--delay: 200ms">
+                                <span class="material-symbols-rounded" aria-hidden="true">sync_problem</span>
+                                <span>Синхронизация Ozon</span>
+                                <span class="status-chip status-chip--neutral">Повторить</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="v2-feature-card v2-feature-card--tonal v2-span-6" data-reveal style="--delay: 160ms">
+                    <div class="v2-card__head">
+                        <span class="feature-icon"><span class="material-symbols-rounded" aria-hidden="true">storefront</span></span>
+                        <div><h3>Мульти-магазины и отчёты</h3><p>Общая картина по всем магазинам и выгрузки в CSV и XLSX.</p></div>
+                    </div>
+                    <div class="v2-card__widget">
+                        <div style="display:grid;gap:13px">
+                            <div class="v2-store-value">
+                                <span class="mini-value" data-count="3">3</span>
+                                <span class="mini-label">магазина в аккаунте</span>
+                            </div>
+                            <div class="store-pills">
+                                <span class="store-pill"><span class="store-pill__dot" style="background:#005bff"></span> Ozon</span>
+                                <span class="store-pill"><span class="store-pill__dot store-pill__dot--wb"></span> Wildberries</span>
+                                <span class="store-pill"><span class="store-pill__dot store-pill__dot--ym"></span> Яндекс Маркет</span>
+                            </div>
+                            <div style="display:flex;flex-wrap:wrap;gap:7px">
+                                <span class="chip chip--soft"><span class="material-symbols-rounded" aria-hidden="true">table_chart</span> Заказы · CSV</span>
+                                <span class="chip chip--soft"><span class="material-symbols-rounded" aria-hidden="true">grid_on</span> Товары · XLSX</span>
+                                <span class="chip chip--soft"><span class="material-symbols-rounded" aria-hidden="true">receipt</span> Финансы · CSV</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="section studio-steps" id="how-it-works">
+        <div class="container">
+            <div class="section-heading" data-reveal>
+                <span class="eyebrow">Как это работает</span>
+                <h2>Три шага до ясности</h2>
+                <p>Без сложной настройки. Подключите магазин и смотрите показатели в одном месте.</p>
+            </div>
+            <div class="v2-steps">
+                <article class="v2-step" data-reveal>
+                    <span class="v2-step__number">01</span>
+                    <h3>Создайте аккаунт</h3>
+                    <p>Регистрация занимает меньше минуты. Банковская карта не нужна.</p>
+                </article>
+                <article class="v2-step" data-reveal style="--delay: 100ms">
+                    <span class="v2-step__number">02</span>
+                    <h3>Подключите магазины</h3>
+                    <p>Добавьте Ozon по API и другие площадки. Магазины можно объединить в один обзор.</p>
+                </article>
+                <article class="v2-step" data-reveal style="--delay: 200ms">
+                    <span class="v2-step__number">03</span>
+                    <h3>Смотрите сводку</h3>
+                    <p>Метрики, заказы, деньги, реклама и точки роста — на одном экране.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="section section--compact">
+        <div class="container">
+            <div class="studio-cta" data-reveal>
+                <span class="studio-cta__mark"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#my-p-mark"></use></svg></span>
+                <div class="studio-cta__copy">
+                    <h2>Готовы увидеть свои цифры?</h2>
+                    <p>Создайте бесплатный кабинет и соберите главные показатели в одном месте.</p>
+                </div>
+                <div class="studio-cta__actions">
+                    <a class="btn btn--filled" href="#">Создать аккаунт бесплатно <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a>
+                    <a class="btn btn--outlined" href="#">Войти</a>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="container footer-inner">
+        <div class="footer-brand">
+            <a class="brand brand-wordmark" href="#" aria-label="my.polka — на главную">
+                <svg class="wordmark-svg" viewBox="0 0 152 40" aria-hidden="true"><use href="#my-p-wordmark"></use></svg>
+            </a>
+            <span>Аналитика продаж без лишнего шума</span>
+        </div>
+        <nav class="footer-links" aria-label="Навигация в подвале">
+            <a href="#features">Возможности</a>
+            <a href="#interface">Интерфейс</a>
+            <a href="#how-it-works">Как это работает</a>
+            <a href="#">Войти</a>
+        </nav>
+        <span class="footer-copy">© 2026 my.polka</span>
+    </div>
+</footer>
+
+<script src="v2.js" defer></script>
+</body>
+</html>

@@ -16,6 +16,7 @@ PERFORMANCE_CLIENT_SECRET = "mock-performance-secret"
 CURRENCY = "RUB"
 SEED = 20261221
 AUTO_SEED = 20261001
+HOUSEHOLD_SEED = 20261225
 
 CATEGORY_ROWS = [
     (17028922, "Электроника", 91565, "Наушники и колонки"),
@@ -316,6 +317,217 @@ AUTO_CATEGORY_ROWS = [
     (27028924, "Авто", 92504, "Шины и диски"),
 ]
 
+HOUSEHOLD_CATEGORY_ROWS = [
+    (28028921, "Уборка", 93501, "Хозтовары для уборки"),
+    (28028922, "Стирка", 93502, "Средства для стирки"),
+    (28028923, "Кухня", 93503, "Кухонные принадлежности"),
+    (28028924, "Ванная", 93504, "Аксессуары для ванной"),
+    (28028925, "Хранение", 93505, "Организация хранения"),
+]
+
+HOUSEHOLD_PRODUCT_BASES = [
+    {
+        "offer_id": "HH-FLOOR-CLEANER",
+        "name": "Средство для мытья полов",
+        "category_id": 28028921,
+        "brand": "CleanHome",
+        "price": 690.0,
+        "color": "Голубой",
+        "description": "Концентрированное средство для мытья полов и твёрдых поверхностей с нейтральным ароматом.",
+        "variants": [("1 л", 0.7), ("2 л", 1.0), ("5 л", 1.8), ("10 л", 2.9), ("20 л", 4.8)],
+    },
+    {
+        "offer_id": "HH-TOILET-GEL",
+        "name": "Гель для унитаза",
+        "category_id": 28028921,
+        "brand": "CleanHome",
+        "price": 590.0,
+        "color": "Синий",
+        "description": "Гель для удаления известкового налёта и стойкого запаха в санузле.",
+        "variants": [("1 шт", 0.8), ("2 шт", 1.0), ("3 шт", 1.3), ("5 шт", 1.9), ("10 шт", 3.4)],
+    },
+    {
+        "offer_id": "HH-MICROFIBER",
+        "name": "Салфетки из микрофибры",
+        "category_id": 28028921,
+        "brand": "CleanHome",
+        "price": 490.0,
+        "color": "Салатовый",
+        "description": "Мягкие многоразовые салфетки для сухой и влажной уборки без разводов.",
+        "variants": [("3 шт", 0.8), ("5 шт", 1.0), ("10 шт", 1.5), ("20 шт", 2.4), ("50 шт", 4.8)],
+    },
+    {
+        "offer_id": "HH-MOP-BUCKET",
+        "name": "Швабра с ведром",
+        "category_id": 28028921,
+        "brand": "HomeEase",
+        "price": 1990.0,
+        "color": "Серый",
+        "description": "Комплект швабры с ведром и отжимом для эффективной уборки пола.",
+        "variants": [("8 л", 0.85), ("10 л", 1.0), ("12 л", 1.15), ("15 л", 1.35), ("20 л", 1.6)],
+    },
+    {
+        "offer_id": "HH-BROOM-SET",
+        "name": "Веник и совок",
+        "category_id": 28028921,
+        "brand": "HomeEase",
+        "price": 990.0,
+        "color": "Бежевый",
+        "description": "Набор для сухой уборки с длинной ручкой и удобным совком.",
+        "variants": [("1 набор", 0.9), ("2 набора", 1.0), ("3 набора", 1.25), ("5 наборов", 1.8), ("10 наборов", 3.2)],
+    },
+    {
+        "offer_id": "HH-LAUNDRY-GEL",
+        "name": "Гель для стирки",
+        "category_id": 28028922,
+        "brand": "FreshWash",
+        "price": 890.0,
+        "color": "Зелёный",
+        "description": "Жидкий гель для стирки цветных и белых тканей, хорошо выполаскивается.",
+        "variants": [("0.5 л", 0.65), ("1 л", 1.0), ("2 л", 1.75), ("5 л", 3.9), ("10 л", 7.2)],
+    },
+    {
+        "offer_id": "HH-LAUNDRY-SOAP",
+        "name": "Хозяйственное мыло",
+        "category_id": 28028922,
+        "brand": "FreshWash",
+        "price": 190.0,
+        "color": "Коричневый",
+        "description": "Классическое хозяйственное мыло для стирки и удаления сложных пятен.",
+        "variants": [("100 г", 0.6), ("200 г", 1.0), ("300 г", 1.35), ("500 г", 2.0), ("1 кг", 3.5)],
+    },
+    {
+        "offer_id": "HH-FABRIC-CONDITIONER",
+        "name": "Кондиционер для белья",
+        "category_id": 28028922,
+        "brand": "FreshWash",
+        "price": 690.0,
+        "color": "Розовый",
+        "description": "Кондиционер с цветочным ароматом для мягкости и лёгкого глажения.",
+        "variants": [("0.5 л", 0.65), ("1 л", 1.0), ("2 л", 1.7), ("5 л", 3.6), ("10 л", 6.5)],
+    },
+    {
+        "offer_id": "HH-STAIN-REMOVER",
+        "name": "Пятновыводитель",
+        "category_id": 28028922,
+        "brand": "FreshWash",
+        "price": 590.0,
+        "color": "Белый",
+        "description": "Средство для удаления пятен с одежды и текстиля перед стиркой.",
+        "variants": [("250 мл", 0.8), ("500 мл", 1.0), ("1 л", 1.6), ("2 л", 2.7), ("5 л", 5.2)],
+    },
+    {
+        "offer_id": "HH-LAUNDRY-BAGS",
+        "name": "Мешки для стирки",
+        "category_id": 28028922,
+        "brand": "FreshWash",
+        "price": 390.0,
+        "color": "Белый",
+        "description": "Сетчатые мешки для деликатной стирки и хранения мелких вещей.",
+        "variants": [("3 шт", 0.8), ("5 шт", 1.0), ("10 шт", 1.5), ("20 шт", 2.5), ("50 шт", 5.0)],
+    },
+    {
+        "offer_id": "HH-DISH-SPONGES",
+        "name": "Губки для посуды",
+        "category_id": 28028923,
+        "brand": "KitchenLine",
+        "price": 290.0,
+        "color": "Жёлтый",
+        "description": "Плотные губки с абразивным слоем для мытья посуды и кухонных поверхностей.",
+        "variants": [("3 шт", 0.8), ("5 шт", 1.0), ("10 шт", 1.5), ("20 шт", 2.4), ("50 шт", 4.8)],
+    },
+    {
+        "offer_id": "HH-TRASH-BAGS",
+        "name": "Мешки для мусора",
+        "category_id": 28028923,
+        "brand": "KitchenLine",
+        "price": 390.0,
+        "color": "Чёрный",
+        "description": "Прочные мешки с завязками для бытового мусора.",
+        "variants": [("20 шт", 1.0), ("30 шт", 1.35), ("50 шт", 1.9), ("60 шт", 2.3), ("100 шт", 3.4)],
+    },
+    {
+        "offer_id": "HH-DISH-SOAP",
+        "name": "Средство для мытья посуды",
+        "category_id": 28028923,
+        "brand": "KitchenLine",
+        "price": 590.0,
+        "color": "Оранжевый",
+        "description": "Гель для посуды, хорошо удаляет жир и не сушит кожу рук.",
+        "variants": [("0.5 л", 0.7), ("1 л", 1.0), ("2 л", 1.7), ("5 л", 3.6), ("10 л", 6.4)],
+    },
+    {
+        "offer_id": "HH-NAPKINS",
+        "name": "Столовые салфетки",
+        "category_id": 28028923,
+        "brand": "KitchenLine",
+        "price": 290.0,
+        "color": "Белый",
+        "description": "Многослойные бумажные салфетки для сервировки стола.",
+        "variants": [("50 шт", 0.8), ("100 шт", 1.0), ("200 шт", 1.6), ("300 шт", 2.2), ("500 шт", 3.4)],
+    },
+    {
+        "offer_id": "HH-KITCHEN-TOWELS",
+        "name": "Кухонное полотенце",
+        "category_id": 28028923,
+        "brand": "KitchenLine",
+        "price": 490.0,
+        "color": "Серый",
+        "description": "Впитывающее вафельное полотенце для кухни.",
+        "variants": [("1 шт", 0.8), ("2 шт", 1.0), ("3 шт", 1.3), ("5 шт", 1.9), ("10 шт", 3.2)],
+    },
+    {
+        "offer_id": "HH-BATH-SET",
+        "name": "Набор для ванной",
+        "category_id": 28028924,
+        "brand": "BathComfort",
+        "price": 1290.0,
+        "color": "Белый",
+        "description": "Комплект аксессуаров для ванной комнаты в едином стиле.",
+        "variants": [("3 предмета", 0.8), ("4 предмета", 1.0), ("5 предметов", 1.2), ("6 предметов", 1.4), ("8 предметов", 1.8)],
+    },
+    {
+        "offer_id": "HH-BATH-MAT",
+        "name": "Коврик для ванной",
+        "category_id": 28028924,
+        "brand": "BathComfort",
+        "price": 790.0,
+        "color": "Голубой",
+        "description": "Мягкий нескользящий коврик с быстросохнущим ворсом.",
+        "variants": [("40x60", 0.7), ("50x80", 1.0), ("60x90", 1.3), ("70x110", 1.6), ("80x120", 1.9)],
+    },
+    {
+        "offer_id": "HH-STORAGE-BOX",
+        "name": "Контейнер для хранения",
+        "category_id": 28028925,
+        "brand": "StoreWell",
+        "price": 690.0,
+        "color": "Прозрачный",
+        "description": "Пластиковый контейнер с крышкой для домашних вещей и сезонного хранения.",
+        "variants": [("5 л", 0.7), ("10 л", 1.0), ("20 л", 1.5), ("30 л", 2.0), ("50 л", 3.0)],
+    },
+    {
+        "offer_id": "HH-LAUNDRY-ORGANIZER",
+        "name": "Органайзер для белья",
+        "category_id": 28028925,
+        "brand": "StoreWell",
+        "price": 1490.0,
+        "color": "Бежевый",
+        "description": "Складной органайзер с отделениями для сортировки и хранения белья.",
+        "variants": [("30 л", 0.7), ("50 л", 1.0), ("70 л", 1.3), ("90 л", 1.6), ("100 л", 1.8)],
+    },
+    {
+        "offer_id": "HH-HANGERS",
+        "name": "Вешалки для одежды",
+        "category_id": 28028925,
+        "brand": "StoreWell",
+        "price": 490.0,
+        "color": "Чёрный",
+        "description": "Набор прочных вешалок с нескользящим покрытием для гардероба.",
+        "variants": [("10 шт", 0.8), ("20 шт", 1.0), ("30 шт", 1.3), ("50 шт", 1.9), ("100 шт", 3.3)],
+    },
+]
+
 AUTO_PRODUCT_BASES = [
     {
         "offer_id": "AUTO-OIL-5W40",
@@ -464,6 +676,51 @@ def _build_auto_product_seeds() -> list[dict[str, Any]]:
 
 AUTO_PRODUCT_SEEDS = _build_auto_product_seeds()
 
+
+def _build_household_product_seeds() -> list[dict[str, Any]]:
+    rng = random.Random(HOUSEHOLD_SEED)
+    seeds: list[dict[str, Any]] = []
+    colors = ["Голубой", "Белый", "Серый", "Зелёный", "Бежевый", "Синий", "Розовый", "Жёлтый"]
+
+    for base in HOUSEHOLD_PRODUCT_BASES:
+        for variant_index, (variant, factor) in enumerate(base["variants"], start=1):
+            product_number = len(seeds) + 1
+            price = round(base["price"] * factor, 2)
+            stock = {
+                "fbo": {},
+                "fbs": {201: (rng.randint(0, 40), rng.randint(0, 4))},
+            }
+            if rng.random() < 0.8:
+                stock["fbo"][101] = (rng.randint(0, 24), rng.randint(0, 2))
+            if rng.random() < 0.4:
+                stock["fbo"][102] = (rng.randint(0, 12), rng.randint(0, 1))
+            if not stock["fbo"]:
+                stock["fbo"][101] = (0, 0)
+
+            seeds.append({
+                "product_id": 300000 + product_number,
+                "sku": 700000 + product_number,
+                "offer_id": f"{base['offer_id']}-{variant_index}",
+                "name": f"{base['name']} · {variant}",
+                "category_id": base["category_id"],
+                "brand": base["brand"],
+                "price": price,
+                "old_price": round(price * 1.22, 2),
+                "net_price": round(price * 0.5, 2),
+                "photos": rng.randint(2, 5),
+                "video": rng.random() < 0.35,
+                "rating": round(rng.uniform(60.0, 96.0), 1),
+                "color": base["color"] if variant_index == 1 else colors[product_number % len(colors)],
+                "description": f"{base['description']} Вариант: {variant}.",
+                "stock": stock,
+                "in_transit": rng.randint(0, 5),
+            })
+
+    return seeds
+
+
+HOUSEHOLD_PRODUCT_SEEDS = _build_household_product_seeds()
+
 CUSTOMER_NAMES = [
     "Анна Петрова",
     "Иван Смирнов",
@@ -499,6 +756,26 @@ FINANCE_TYPE_ROWS = [
     (8, "Корректировка", "Корректировка начислений"),
     (9, "Эквайринг", "Комиссия за эквайринг"),
     (10, "Прочие услуги", "Прочие услуги Ozon"),
+]
+
+CAMPAIGN_BASE_STATS = (
+    {"impressions": 4200, "clicks": 110, "spend": 2500.0, "orders": 8, "revenue": 10500.0},
+    {"impressions": 1800, "clicks": 45, "spend": 900.0, "orders": 4, "revenue": 5200.0},
+    {"impressions": 9000, "clicks": 80, "spend": 700.0, "orders": 2, "revenue": 2500.0},
+    {"impressions": 6000, "clicks": 50, "spend": 450.0, "orders": 1, "revenue": 1200.0},
+)
+
+HOUSEHOLD_REVIEW_TEXTS = [
+    "Средство хорошо отмывает полы, запах приятный.",
+    "Упаковка целая, доставка быстрая.",
+    "Брала набор для дачи, всё пригодилось.",
+    "Губки плотные, долго не размокают.",
+    "Мешки прочные, завязки удобные.",
+    "Контейнеры удобно складываются друг в друга.",
+    "Полотенца хорошо впитывают воду.",
+    "Коврик нескользящий, в ванной держится отлично.",
+    "Вешалки крепкие, одежда не соскальзывает.",
+    "Немного помята упаковка, товар в порядке.",
 ]
 
 AUTO_REVIEW_TEXTS = [
@@ -545,6 +822,7 @@ STORE_PROFILES = [
         "return_id_base": 910000,
         "campaign_object_sku_count": 12,
         "campaign_object_banner_count": 8,
+        "db_suffix": "",
     },
     {
         "key": "auto",
@@ -576,6 +854,42 @@ STORE_PROFILES = [
         "return_id_base": 920000,
         "campaign_object_sku_count": 12,
         "campaign_object_banner_count": 8,
+        "db_suffix": "-auto",
+    },
+    {
+        "key": "household",
+        "name": "Хозтовары",
+        "company_name": "Хозтовары",
+        "client_id": "1000003",
+        "api_key": "mock-ozon-household-api-key",
+        "performance_client_id": "mock-performance-household@advertising.performance.ozon.ru",
+        "performance_client_secret": "mock-performance-household-secret",
+        "inn": "345678901234",
+        "ogrn": "3456789012345",
+        "seed": HOUSEHOLD_SEED,
+        "products": HOUSEHOLD_PRODUCT_SEEDS,
+        "categories": HOUSEHOLD_CATEGORY_ROWS,
+        "review_texts": HOUSEHOLD_REVIEW_TEXTS,
+        "orders_start": datetime(2026, 12, 25, tzinfo=timezone.utc),
+        "orders_min": 30,
+        "orders_max": 50,
+        "returns_count": 8,
+        "return_min_age_days": 1,
+        "return_delay_min_days": 1,
+        "return_delay_max_days": 2,
+        "reviews_count": 160,
+        "reviews_strategy": "round_robin",
+        "product_age_days": None,
+        "review_window_days": None,
+        "campaign_prefix": "Хозтовары",
+        "campaign_ids": ["930001", "930002", "930003", "930004"],
+        "campaign_from_offsets": [None, None, None, None],
+        "campaign_history_days": None,
+        "review_id_base": 3000,
+        "return_id_base": 930000,
+        "campaign_object_sku_count": 12,
+        "campaign_object_banner_count": 8,
+        "db_suffix": "-household",
     },
 ]
 
@@ -1337,10 +1651,14 @@ def _seed(conn: sqlite3.Connection, profile: dict[str, Any] | None = None) -> No
         day_cursor += timedelta(days=1)
 
     # Returns.
+    return_min_age_days = max(0, int(profile.get("return_min_age_days", 40)))
+    return_delay_min_days = max(0, int(profile.get("return_delay_min_days", 3)))
+    return_delay_max_days = max(return_delay_min_days, int(profile.get("return_delay_max_days", 30)))
+    return_min_age_days = max(return_min_age_days, return_delay_max_days)
     return_candidates = [
         posting
         for posting in delivered_postings
-        if posting["in_process_at"][:10] <= (now - timedelta(days=40)).date().isoformat()
+        if posting["in_process_at"][:10] <= (now - timedelta(days=return_min_age_days)).date().isoformat()
     ]
     return_postings = rng.sample(
         return_candidates,
@@ -1353,9 +1671,11 @@ def _seed(conn: sqlite3.Connection, profile: dict[str, Any] | None = None) -> No
             products[0],
         )
         return_time = datetime.fromisoformat(posting["in_process_at"].replace("Z", "+00:00")) + timedelta(
-            days=rng.randint(3, 30),
+            days=rng.randint(return_delay_min_days, return_delay_max_days),
             hours=rng.randint(0, 12),
         )
+        if return_time > now:
+            return_time = now - timedelta(hours=1)
         return_payload = {
             "id": profile["return_id_base"] + index,
             "company_id": int(client_id),
@@ -1633,7 +1953,7 @@ def _seed(conn: sqlite3.Connection, profile: dict[str, Any] | None = None) -> No
             "weeklyBudget": "2100000000",
             "placement": "PLACEMENT_SEARCH_AND_CATEGORY",
             "productAutopilotStrategy": "MAX_CLICKS",
-            "base": {"impressions": 4200, "clicks": 110, "spend": 2500.0, "orders": 8, "revenue": 10500.0},
+            "base": CAMPAIGN_BASE_STATS[0],
         },
         {
             "id": profile["campaign_ids"][1],
@@ -1649,7 +1969,7 @@ def _seed(conn: sqlite3.Connection, profile: dict[str, Any] | None = None) -> No
             "weeklyBudget": "1400000000",
             "placement": "PLACEMENT_SEARCH_AND_CATEGORY",
             "productAutopilotStrategy": "NO_AUTO_STRATEGY",
-            "base": {"impressions": 1800, "clicks": 45, "spend": 900.0, "orders": 4, "revenue": 5200.0},
+            "base": CAMPAIGN_BASE_STATS[1],
         },
         {
             "id": profile["campaign_ids"][2],
@@ -1665,7 +1985,7 @@ def _seed(conn: sqlite3.Connection, profile: dict[str, Any] | None = None) -> No
             "weeklyBudget": "700000000",
             "placement": "PLACEMENT_TILE_MAIN",
             "productAutopilotStrategy": "NO_AUTO_STRATEGY",
-            "base": {"impressions": 9000, "clicks": 80, "spend": 700.0, "orders": 2, "revenue": 2500.0},
+            "base": CAMPAIGN_BASE_STATS[2],
         },
         {
             "id": profile["campaign_ids"][3],
@@ -1681,7 +2001,7 @@ def _seed(conn: sqlite3.Connection, profile: dict[str, Any] | None = None) -> No
             "weeklyBudget": "560000000",
             "placement": "PLACEMENT_TILE_MAIN",
             "productAutopilotStrategy": "NO_AUTO_STRATEGY",
-            "base": {"impressions": 6000, "clicks": 50, "spend": 450.0, "orders": 1, "revenue": 1200.0},
+            "base": CAMPAIGN_BASE_STATS[3],
         },
     ]
     for definition in campaign_defs:
@@ -1767,9 +2087,257 @@ def _seed(conn: sqlite3.Connection, profile: dict[str, Any] | None = None) -> No
     conn.commit()
 
 
+def _parse_utc(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+
+    return parsed.astimezone(timezone.utc)
+
+
+def _profile_for_connection(conn: sqlite3.Connection) -> dict[str, Any] | None:
+    store = get_store(conn)
+
+    if store is None:
+        return None
+
+    for profile in STORE_PROFILES:
+        if str(profile["client_id"]) == str(store["client_id"]):
+            return profile
+
+    return None
+
+
+def extend_activity(
+    conn: sqlite3.Connection,
+    profile: dict[str, Any] | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Add missing daily activity without touching products or reviews.
+
+    The seed generator is date-driven: a database seeded on 28 December stops
+    there. This function appends postings, their finance accruals and campaign
+    statistics for every missing day up to ``now``. Existing rows are never
+    replaced and the product catalogue is left untouched.
+    """
+    profile = profile or _profile_for_connection(conn)
+    now = now or utcnow()
+    now = now.replace(tzinfo=timezone.utc) if now.tzinfo is None else now.astimezone(timezone.utc)
+    result: dict[str, Any] = {
+        "postings": 0,
+        "finance_accruals": 0,
+        "campaign_stats": 0,
+        "days": [],
+    }
+
+    if profile is None:
+        return result
+
+    today = now.date()
+    latest_posting = conn.execute("SELECT MAX(in_process_at) FROM postings").fetchone()[0]
+    latest_stats = conn.execute("SELECT MAX(date) FROM campaign_stats").fetchone()[0]
+    postings_current = (
+        latest_posting is not None
+        and _parse_utc(str(latest_posting)).date() >= today
+    )
+    stats_current = (
+        latest_stats is not None
+        and datetime.fromisoformat(str(latest_stats)).date() >= today
+    )
+
+    if postings_current and stats_current:
+        return result
+
+    conn.execute("BEGIN IMMEDIATE")
+
+    try:
+        latest_posting = conn.execute("SELECT MAX(in_process_at), MAX(order_id) FROM postings").fetchone()
+
+        if latest_posting is None or latest_posting[0] is None:
+            conn.commit()
+
+            return result
+
+        products = profile["products"]
+        client_id = profile["client_id"]
+        order_index = int(latest_posting[1]) - 700000
+        last_day = _parse_utc(str(latest_posting[0])).date()
+        new_postings: list[dict[str, Any]] = []
+        day = last_day + timedelta(days=1)
+
+        while day <= today:
+            day_start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+            day_end = min(day_start + timedelta(days=1), now)
+            day_seconds = max(1, int((day_end - day_start).total_seconds()))
+            order_seconds = max(1, day_seconds - 6000) if day_seconds > 7200 else max(1, day_seconds // 2)
+            days_ago = (today - day).days
+            rng = random.Random(f"{profile.get('key', profile['seed'])}:{profile['seed']}:{day.isoformat()}")
+
+            for _day_order in range(rng.randint(profile["orders_min"], profile["orders_max"])):
+                order_index += 1
+                order_time = day_start + timedelta(seconds=rng.randrange(order_seconds))
+                scheme = "fbs" if rng.random() < 0.68 else "fbo"
+                status = _status_for_age(rng, days_ago)
+                item_count = 1 if rng.random() < 0.68 else (2 if rng.random() < 0.85 else 3)
+                products_for_order = rng.sample(products, item_count)
+                items = [{"product": product, "quantity": rng.choice([1, 1, 1, 2])} for product in products_for_order]
+                groups = [items]
+
+                if order_index % 37 == 0 and len(items) > 1:
+                    groups = [[items[0]], items[1:]]
+
+                for group_index, group in enumerate(groups, start=1):
+                    payload = _make_posting(
+                        rng,
+                        now,
+                        order_index,
+                        group,
+                        scheme,
+                        group_index,
+                        status,
+                        order_time,
+                        client_id,
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO postings
+                            (posting_number, order_number, order_id, scheme, status, created_at, in_process_at,
+                             shipment_date, delivery_date, updated_at, payload_json)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            payload["posting_number"],
+                            payload["order_number"],
+                            payload["order_id"],
+                            scheme,
+                            status,
+                            payload.get("created_at") or payload["in_process_at"],
+                            payload["in_process_at"],
+                            payload.get("shipment_date"),
+                            payload.get("delivery_date"),
+                            payload["in_process_at"],
+                            json.dumps(payload, ensure_ascii=False),
+                        ),
+                    )
+                    new_postings.append(payload)
+                    result["postings"] += 1
+
+            result["days"].append(day.isoformat())
+            day += timedelta(days=1)
+
+        if new_postings:
+            accrual_id = int(conn.execute("SELECT COALESCE(MAX(accrual_id), 100000) FROM finance_accruals").fetchone()[0])
+            product_by_sku = {product["sku"]: product for product in products}
+
+            for posting in new_postings:
+                if posting["status"] == "cancelled":
+                    continue
+
+                accrual_day = posting["in_process_at"][:10]
+
+                for item in posting["financial_data"]["products"]:
+                    sku = item["product_id"]
+                    product = product_by_sku.get(sku, products[0])
+                    quantity = int(item["quantity"])
+                    amount = round(float(item["price"]) * quantity, 2)
+                    logistics = -round((80.0 if posting["delivery_schema"] == "FBS" else 95.0) * quantity, 2)
+                    rows = [
+                        (1, "POSTING", amount),
+                        (2, "POSTING", -round(amount * 0.15, 2)),
+                        (3, "POSTING", logistics),
+                        (4, "POSTING", -round(amount * 0.01, 2)),
+                        (9, "POSTING", -round(amount * 0.015, 2)),
+                    ]
+
+                    for type_id, category, row_amount in rows:
+                        accrual_id += 1
+                        conn.execute(
+                            """
+                            INSERT INTO finance_accruals
+                                (accrual_id, accrual_date, posting_number, unit_number, type_id, accrual_category,
+                                 sku, quantity, seller_price, amount, currency)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                accrual_id,
+                                accrual_day,
+                                posting["posting_number"],
+                                posting["posting_number"],
+                                type_id,
+                                category,
+                                sku,
+                                quantity,
+                                product["price"],
+                                row_amount,
+                                CURRENCY,
+                            ),
+                        )
+                        result["finance_accruals"] += 1
+
+        campaigns = {
+            str(row["campaign_id"]): str(row["adv_object_type"])
+            for row in conn.execute("SELECT campaign_id, adv_object_type FROM campaigns").fetchall()
+        }
+
+        for index, campaign_id in enumerate(profile["campaign_ids"]):
+            if campaign_id not in campaigns:
+                continue
+
+            latest_stats = conn.execute(
+                "SELECT MAX(date) FROM campaign_stats WHERE campaign_id = ?",
+                (campaign_id,),
+            ).fetchone()
+            last_stats_day = latest_stats[0] if latest_stats else None
+            stat_day = (
+                datetime.fromisoformat(str(last_stats_day)).date() + timedelta(days=1)
+                if last_stats_day
+                else now.date()
+            )
+            base = CAMPAIGN_BASE_STATS[index]
+
+            while stat_day <= today:
+                rng = random.Random(f"{profile.get('key', profile['seed'])}:{campaign_id}:{stat_day.isoformat()}")
+                factor = 0.5 + (0.5 * rng.random())
+                impressions = max(0, int(round(base["impressions"] * factor)))
+                clicks = max(0, int(round(base["clicks"] * factor)))
+                spend = round(base["spend"] * factor, 2)
+                orders = max(0, int(round(base["orders"] * factor)))
+                revenue = round(base["revenue"] * factor, 2)
+
+                if campaigns[campaign_id] == "SEARCH_PROMO":
+                    impressions = max(0, int(round(impressions * 0.35)))
+                    clicks = max(0, int(round(clicks * 0.35)))
+
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO campaign_stats
+                        (campaign_id, date, impressions, clicks, spend, orders, revenue)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (campaign_id, stat_day.isoformat(), impressions, clicks, spend, orders, revenue),
+                )
+                result["campaign_stats"] += 1
+                stat_day += timedelta(days=1)
+
+        if result["postings"] or result["finance_accruals"] or result["campaign_stats"]:
+            conn.execute("UPDATE store SET updated_at = ? WHERE id = 1", (iso(now),))
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+    return result
+
+
 def store_db_paths(path: str | Path = DEFAULT_DB_PATH) -> list[Path]:
     base = Path(path)
-    return [base, base.with_name(f"{base.stem}-auto{base.suffix}")]
+
+    return [
+        base.with_name(f"{base.stem}{profile.get('db_suffix', '')}{base.suffix}")
+        for profile in STORE_PROFILES
+    ]
 
 
 def _ensure_profile_database(path: Path, profile: dict[str, Any]) -> None:
@@ -1823,6 +2391,22 @@ def seed_all_databases(
 
 def reset_database(path: str | Path = DEFAULT_DB_PATH) -> None:
     seed_all_databases(path, force=True)
+
+
+def extend_all_databases(
+    path: str | Path = DEFAULT_DB_PATH,
+    now: datetime | None = None,
+) -> dict[str, dict[str, Any]]:
+    results: dict[str, dict[str, Any]] = {}
+
+    for store_path, profile in zip(store_db_paths(path), STORE_PROFILES, strict=True):
+        conn = connect(store_path)
+        try:
+            results[store_path.name] = extend_activity(conn, profile, now)
+        finally:
+            conn.close()
+
+    return results
 
 
 def get_store(conn: sqlite3.Connection) -> sqlite3.Row | None:

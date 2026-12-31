@@ -1,6 +1,3 @@
-import { destroyChart } from "./chart/helpers";
-import sellerOverviewChart from "./chart/dashboard/seller-overview-chart";
-
 const emptyMetric = () => ({ value: "", change: null, direction: "up", meta: "" });
 
 const emptyGroup = () => ({ count: "0", count_raw: 0, share: 0, share_formatted: "0%" });
@@ -10,8 +7,12 @@ export default function cabinetOverview(config) {
         endpoint: config.endpoint,
         labels: config.labels ?? {},
         loading: true,
+        widgetsLoading: true,
         error: "",
+        widgetsError: "",
         controller: null,
+        widgetsController: null,
+        chartRenderToken: 0,
         chartTab: "revenue",
         showPrevious: true,
         meta: {},
@@ -57,22 +58,33 @@ export default function cabinetOverview(config) {
         stores: { accounts_count: 0, rows: [] },
 
         boot() {
-            this.fetchOverview();
+            this.fetchCore();
         },
 
-        async fetchOverview() {
+        notifyCoreSettled() {
+            window.dispatchEvent(new CustomEvent("cabinet-overview-core-settled"));
+        },
+
+        sectionUrl(section) {
+            const params = new URLSearchParams(this.$store.cabinetFilter.queryString());
+            params.set("section", section);
+
+            return `${this.endpoint}?${params.toString()}`;
+        },
+
+        async fetchCore() {
             this.controller?.abort();
+            this.widgetsController?.abort();
 
             const controller = new AbortController();
             this.controller = controller;
             this.loading = true;
+            this.widgetsLoading = true;
             this.error = "";
-
-            const query = this.$store.cabinetFilter.queryString();
-            const url = query ? `${this.endpoint}?${query}` : this.endpoint;
+            this.widgetsError = "";
 
             try {
-                const response = await fetch(url, {
+                const response = await fetch(this.sectionUrl("core"), {
                     credentials: "same-origin",
                     signal: controller.signal,
                     headers: {
@@ -82,6 +94,12 @@ export default function cabinetOverview(config) {
                 });
 
                 if (!response.ok) {
+                    this.widgetsLoading = false;
+
+                    if (this.controller === controller) {
+                        this.notifyCoreSettled();
+                    }
+
                     if (response.status === 401) {
                         this.error = this.labels.sessionExpired || this.labels.loadError;
 
@@ -112,6 +130,82 @@ export default function cabinetOverview(config) {
 
                 this.metrics = { ...this.metrics, ...(data.metrics ?? {}) };
                 this.revenueChart = data.revenue_chart ?? null;
+                this.changeFeed = data.change_feed ?? [];
+                this.meta = payload.meta ?? {};
+                this.loading = false;
+                this.notifyCoreSettled();
+
+                await this.$nextTick();
+
+                if (this.controller === controller) {
+                    this.renderRevenueChart();
+                    this.fetchWidgets();
+                }
+            } catch (exception) {
+                if (exception?.name === "AbortError") {
+                    return;
+                }
+
+                this.widgetsLoading = false;
+                this.error = this.labels.loadError;
+
+                if (this.controller === controller) {
+                    this.notifyCoreSettled();
+                }
+            } finally {
+                if (this.controller === controller) {
+                    this.loading = false;
+                }
+            }
+        },
+
+        async fetchWidgets() {
+            this.widgetsController?.abort();
+
+            const controller = new AbortController();
+            this.widgetsController = controller;
+            this.widgetsLoading = true;
+            this.widgetsError = "";
+
+            try {
+                const response = await fetch(this.sectionUrl("widgets"), {
+                    credentials: "same-origin",
+                    signal: controller.signal,
+                    headers: {
+                        Accept: "application/json",
+                        "X-Requested-With": "XMLHttpRequest",
+                    },
+                });
+
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        this.widgetsError = this.labels.sessionExpired || this.labels.loadError;
+
+                        return;
+                    }
+
+                    let message = this.labels.loadError;
+
+                    try {
+                        const payload = await response.json();
+                        message = payload?.message || message;
+                    } catch {
+                        // Keep the translated fallback for non-JSON failures.
+                    }
+
+                    this.widgetsError = message;
+
+                    return;
+                }
+
+                const payload = await response.json();
+
+                if (this.widgetsController !== controller) {
+                    return;
+                }
+
+                const data = payload.data ?? {};
+
                 this.attention = data.attention ?? { total: 0, items: [] };
                 this.channels = data.channels ?? { total: "", total_raw: 0, segments: [] };
                 this.ads = { ...this.ads, ...(data.ads ?? {}) };
@@ -123,37 +217,33 @@ export default function cabinetOverview(config) {
                         + Number(data.abc?.b?.count_raw ?? 0)
                         + Number(data.abc?.c?.count_raw ?? 0) > 0,
                 };
-                this.changeFeed = data.change_feed ?? [];
                 this.topProducts = data.top_products ?? [];
                 this.revenueStructure = data.revenue_structure ?? { total: "", total_raw: 0, segments: [] };
                 this.stores = data.stores ?? { accounts_count: 0, rows: [] };
-                this.meta = payload.meta ?? {};
-                this.loading = false;
-
-                await this.$nextTick();
-
-                if (this.controller === controller) {
-                    this.renderRevenueChart();
-                }
+                this.widgetsLoading = false;
             } catch (exception) {
                 if (exception?.name === "AbortError") {
                     return;
                 }
 
-                this.error = this.labels.loadError;
+                this.widgetsError = this.labels.loadError;
             } finally {
-                if (this.controller === controller) {
-                    this.loading = false;
+                if (this.widgetsController === controller) {
+                    this.widgetsLoading = false;
                 }
             }
         },
 
         onFilterChanged() {
-            this.fetchOverview();
+            this.fetchCore();
         },
 
         retry() {
-            this.fetchOverview();
+            this.fetchCore();
+        },
+
+        retryWidgets() {
+            this.fetchWidgets();
         },
 
         setChartTab(tab) {
@@ -178,15 +268,23 @@ export default function cabinetOverview(config) {
             return Boolean(this.revenueChart?.has_data);
         },
 
-        renderRevenueChart() {
+        async renderRevenueChart() {
             const el = this.$refs.revenueChart;
+            const token = ++this.chartRenderToken;
 
             if (!el) {
                 return;
             }
 
             if (!this.hasRevenueChartData()) {
-                destroyChart(el);
+                if (el.dataset.chartMounted === "true") {
+                    const { destroyChart } = await import("./chart/helpers");
+
+                    destroyChart(el);
+                    delete el.dataset.chartMounted;
+                } else {
+                    el.innerHTML = "";
+                }
 
                 return;
             }
@@ -206,7 +304,34 @@ export default function cabinetOverview(config) {
                 currentColor: metric === "profit" ? "#12B886" : "accent",
             });
 
+            const { default: sellerOverviewChart } = await import("./chart/dashboard/seller-overview-chart");
+
+            if (token !== this.chartRenderToken) {
+                return;
+            }
+
+            if (! await this.waitForChartVisibility(el, token)) {
+                return;
+            }
+
             sellerOverviewChart(el);
+            el.dataset.chartMounted = "true";
+        },
+
+        async waitForChartVisibility(el, token) {
+            for (let attempt = 0; attempt < 20; attempt++) {
+                if (token !== this.chartRenderToken || this.$refs.revenueChart !== el) {
+                    return false;
+                }
+
+                if (el.offsetWidth > 0 && getComputedStyle(el).display !== "none") {
+                    return true;
+                }
+
+                await new Promise((resolve) => requestAnimationFrame(resolve));
+            }
+
+            return false;
         },
 
         formatCompactCurrency(value) {
@@ -237,13 +362,5 @@ export default function cabinetOverview(config) {
             return { background: `conic-gradient(${stops.join(", ")})` };
         },
 
-        adsGaugeStyle() {
-            const value = Math.min(100, Math.max(0, Number(this.ads.gauge_percent) || 0));
-            const color = this.ads.tone === "red" ? "#F04438" : (this.ads.tone === "amber" ? "#F79009" : "#12B886");
-
-            return {
-                background: `conic-gradient(${color} ${value}%, rgba(148, 163, 184, 0.25) 0 100%)`,
-            };
-        },
     };
 }

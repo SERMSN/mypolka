@@ -85,6 +85,16 @@
                                 @elseif ($inputType === 'json')
                                     <x-ui.textarea id="setting-{{ $setting->id }}" name="settings[{{ $setting->id }}]" rows="3"
                                         aria-invalid="{{ $errors->has('settings.'.$setting->id) ? 'true' : 'false' }}">{{ $value }}</x-ui.textarea>
+                                @elseif ($inputType === 'select')
+                                    <select id="setting-{{ $setting->id }}" name="settings[{{ $setting->id }}]"
+                                        aria-invalid="{{ $errors->has('settings.'.$setting->id) ? 'true' : 'false' }}"
+                                        class="h-11 w-full rounded-[10px] border border-gray-300 bg-white px-3 text-sm text-gray-800 shadow-theme-xs outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+                                        @foreach ($catalog->options($setting) as $optionValue => $optionLabel)
+                                            <option value="{{ $optionValue }}" @selected((string) $value === (string) $optionValue)>
+                                                {{ $optionLabel }}
+                                            </option>
+                                        @endforeach
+                                    </select>
                                 @elseif ($inputType === 'number')
                                     <x-ui.input id="setting-{{ $setting->id }}" name="settings[{{ $setting->id }}]"
                                         type="number" step="{{ $setting->type === 'float' ? '0.0001' : '1' }}"

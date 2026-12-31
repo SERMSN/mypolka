@@ -6,20 +6,31 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AdvertisingIndexRequest;
 use App\Http\Requests\CabinetFilterRequest;
 use App\Services\Cabinet\CabinetAdvertisingService;
+use App\Services\Cabinet\CabinetReadCache;
 use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetTable;
 use Illuminate\Http\JsonResponse;
 
 class AdvertisingController extends Controller
 {
-    public function insights(CabinetFilterRequest $request, CabinetAdvertisingService $service): JsonResponse
-    {
+    public function insights(
+        CabinetFilterRequest $request,
+        CabinetAdvertisingService $service,
+        CabinetReadCache $cache,
+    ): JsonResponse {
         $seller = $request->user()->ensureSeller();
         $period = $request->period();
         $marketplace = $request->marketplace();
+        $data = $cache->rememberPeriodRows(
+            'advertising_insights',
+            $seller,
+            $period,
+            $marketplace,
+            fn (): array => $service->insights($seller, $period, $marketplace),
+        );
 
         return response()->json([
-            'data' => $service->insights($seller, $period, $marketplace),
+            'data' => $data,
             'meta' => $request->filterMeta(),
             'state' => [
                 'period' => $period->value,

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CabinetFilterRequest;
 use App\Http\Requests\OrderIndexRequest;
 use App\Models\Order;
+use App\Services\Cabinet\CabinetReadCache;
 use App\Services\Orders\OrderPresenter;
 use App\Services\Orders\OrderSummaryService;
 use App\Services\Subscriptions\ProductAccessService;
@@ -23,14 +24,24 @@ class OrderController extends Controller
         'status' => 'status',
     ];
 
-    public function insights(CabinetFilterRequest $request, OrderSummaryService $summary): JsonResponse
-    {
+    public function insights(
+        CabinetFilterRequest $request,
+        OrderSummaryService $summary,
+        CabinetReadCache $cache,
+    ): JsonResponse {
         $seller = $request->user()->ensureSeller();
         $period = $request->period();
         $marketplace = $request->marketplace();
+        $data = $cache->rememberPeriodRows(
+            'order_insights',
+            $seller,
+            $period,
+            $marketplace,
+            fn (): array => $summary->insights($seller, $period, $marketplace),
+        );
 
         return response()->json([
-            'data' => $summary->insights($seller, $period, $marketplace),
+            'data' => $data,
             'meta' => $request->filterMeta(),
             'state' => [
                 'period' => $period->value,

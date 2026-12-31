@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use App\Services\DemoDataService;
 use App\Services\Subscriptions\SubscriptionService;
 use Illuminate\Database\Seeder;
 
@@ -24,11 +23,19 @@ class DatabaseSeeder extends Seeder
             ],
         );
 
-        $seller = $user->seller ?? $user->seller()->create([
-            'store_name' => 'Nordic Home',
-        ]);
+        $user->stores()->firstOrCreate(
+            ['client_id' => '1000003'],
+            [
+                'store_name' => 'Хозтовары',
+                'marketplace' => 'ozon',
+                'data_source' => 'ozon',
+                'connection_status' => 'unchecked',
+                'api_key' => 'mock-ozon-household-api-key',
+                'performance_client_id' => 'mock-performance-household@advertising.performance.ozon.ru',
+                'performance_client_secret' => 'mock-performance-household-secret',
+            ],
+        );
 
-        app(DemoDataService::class)->seedForSeller($seller);
         app(SubscriptionService::class)->backfillExistingAccounts();
     }
 }

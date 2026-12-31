@@ -36,7 +36,10 @@ class CabinetAnalyticsService
     /** @var array<string, array<string, array{units: int, revenue: float}>> */
     private array $salesCache = [];
 
-    public function __construct(private readonly CabinetDataService $data) {}
+    public function __construct(
+        private readonly CabinetDataService $data,
+        private readonly CabinetReadCache $readCache,
+    ) {}
 
     public function adsRate(): float
     {
@@ -126,10 +129,12 @@ class CabinetAnalyticsService
     }
 
     /**
-     * @return array{totals: array<string, float|int>, daily: array<string, array<string, float|int>>, days: int}
+     * @return array{totals: array<string, float|int>, daily: array<string, array<string, float|int>>, hourly: array<string, array<string, float|int>>, days: int}
      */
     public function aggregate(Seller $seller, CarbonInterface $start, CarbonInterface $end, ?string $marketplace = null): array
     {
+        $marketplace = $this->normalizedMarketplace($seller, $marketplace);
+
         $cacheKey = implode('|', [
             $seller->id,
             $start->getTimestamp(),
@@ -141,102 +146,200 @@ class CabinetAnalyticsService
             return $this->aggregateCache[$cacheKey];
         }
 
-        $catalog = $this->data->catalog($seller);
-        $daily = [];
-        $allUnits = 0;
-        $returnedUnits = 0;
+        $result = $this->readCache->rememberAggregate(
+            $seller,
+            $start,
+            $end,
+            $marketplace,
+            function () use ($seller, $start, $end, $marketplace): array {
+                $catalog = $this->data->catalog($seller);
+                $daily = [];
+                $hourly = [];
+                $buildHourly = $start->toDateString() === $end->toDateString();
+                $allUnits = 0;
+                $returnedUnits = 0;
 
-        foreach ($this->data->orders($seller) as $order) {
-            if ($order->ordered_at->lt($start) || $order->ordered_at->gt($end)) {
-                continue;
-            }
+                foreach ($this->data->ordersBetween($seller, $start, $end) as $order) {
+                    if ($order->ordered_at->lt($start) || $order->ordered_at->gt($end)) {
+                        continue;
+                    }
 
-            if ($marketplace !== null && $order->marketplace !== $marketplace) {
-                continue;
-            }
+                    if ($marketplace !== null && $order->marketplace !== $marketplace) {
+                        continue;
+                    }
 
-            $units = (int) $order->items_count;
-            $allUnits += $units;
+                    $units = (int) $order->items_count;
+                    $allUnits += $units;
 
-            if ($order->status === 'returned') {
-                $returnedUnits += $units;
-            }
+                    if ($order->status === 'returned') {
+                        $returnedUnits += $units;
+                    }
 
-            if (! in_array($order->status, Order::BILLABLE_STATUSES, true)) {
-                continue;
-            }
+                    if (! in_array($order->status, Order::BILLABLE_STATUSES, true)) {
+                        continue;
+                    }
 
-            $date = $order->ordered_at->toDateString();
-            $bucket = $daily[$date] ?? $this->emptyBucket();
-            $revenue = (float) $order->total;
+                    $date = $order->ordered_at->toDateString();
+                    $bucket = $daily[$date] ?? $this->emptyBucket();
+                    $revenue = (float) $order->total;
+                    $commission = round($revenue * $this->data->commissionRate($order->marketplace), 2);
+                    $logistics = $this->data->logisticsCost($order->marketplace);
 
-            $bucket['revenue'] += $revenue;
-            $bucket['orders']++;
-            $bucket['units'] += $units;
-            $bucket['commission'] += round($revenue * $this->data->commissionRate($order->marketplace), 2);
-            $bucket['logistics'] += $this->data->logisticsCost($order->marketplace);
+                    $bucket['revenue'] += $revenue;
+                    $bucket['orders']++;
+                    $bucket['units'] += $units;
+                    $bucket['commission'] += $commission;
+                    $bucket['logistics'] += $logistics;
+                    $orderCogs = 0.0;
 
-            foreach ($order->items as $item) {
-                $listingId = $order->marketplace.':'.($item->sku ?? '');
-                $fallback = $catalog[$listingId]['cost'] ?? null;
-                $cost = $item->sku
-                    ? $this->data->costAt($seller, (string) $item->sku, $order->ordered_at, $fallback)
-                    : $fallback;
-                $bucket['cogs'] += (float) ($cost ?? 0) * (int) $item->quantity;
-            }
+                    foreach ($order->items as $item) {
+                        $listingId = $order->marketplace.':'.($item->sku ?? '');
+                        $fallback = $catalog[$listingId]['cost'] ?? null;
+                        $cost = $item->sku
+                            ? $this->data->costAt($seller, (string) $item->sku, $order->ordered_at, $fallback)
+                            : $fallback;
+                        $orderCogs += (float) ($cost ?? 0) * (int) $item->quantity;
+                    }
 
-            $daily[$date] = $bucket;
-        }
+                    $bucket['cogs'] += $orderCogs;
+                    $daily[$date] = $bucket;
 
-        $useActualAds = $this->usesActualAdvertising($seller, $marketplace);
-        $dailyAds = $useActualAds ? $this->dailyAdSpend($seller, $start, $end, $marketplace) : [];
+                    if ($buildHourly) {
+                        $hourKey = $order->ordered_at->format('Y-m-d H');
+                        $hourBucket = $hourly[$hourKey] ?? $this->emptyBucket();
+                        $hourBucket['revenue'] += $revenue;
+                        $hourBucket['orders']++;
+                        $hourBucket['units'] += $units;
+                        $hourBucket['commission'] += $commission;
+                        $hourBucket['logistics'] += $logistics;
+                        $hourBucket['cogs'] += $orderCogs;
+                        $hourly[$hourKey] = $hourBucket;
+                    }
+                }
 
-        if ($useActualAds) {
-            foreach (array_keys($dailyAds) as $date) {
-                $daily[$date] ??= $this->emptyBucket();
-            }
-        }
+                $useActualAds = $this->usesActualAdvertising($seller, $marketplace);
+                $dailyAds = $useActualAds ? $this->dailyAdSpend($seller, $start, $end, $marketplace) : [];
 
-        foreach ($daily as $date => $bucket) {
-            $daily[$date] = $this->finalizeBucket(
-                $bucket,
-                $useActualAds ? ($dailyAds[$date] ?? 0.0) : null,
-            );
-        }
+                if ($useActualAds) {
+                    foreach (array_keys($dailyAds) as $date) {
+                        $daily[$date] ??= $this->emptyBucket();
+                    }
+                }
 
-        $totals = [
-            'revenue' => 0.0,
-            'orders' => 0,
-            'units' => 0,
-            'cogs' => 0.0,
-            'commission' => 0.0,
-            'logistics' => 0.0,
-            'storage' => 0.0,
-            'ads' => 0.0,
-            'tax' => 0.0,
-            'net_profit' => 0.0,
-        ];
+                foreach ($daily as $date => $bucket) {
+                    $daily[$date] = $this->finalizeBucket(
+                        $bucket,
+                        $useActualAds ? ($dailyAds[$date] ?? 0.0) : null,
+                    );
+                }
 
-        foreach ($daily as $bucket) {
-            foreach ($totals as $key => $value) {
-                $totals[$key] += $bucket[$key] ?? 0;
-            }
-        }
+                if ($buildHourly) {
+                    $finalizedHourly = [];
 
-        $totals['orders'] = (int) $totals['orders'];
-        $totals['units'] = (int) $totals['units'];
-        $totals['average'] = $totals['orders'] > 0 ? $totals['revenue'] / $totals['orders'] : 0.0;
-        $totals['margin'] = $totals['revenue'] > 0 ? round($totals['net_profit'] / $totals['revenue'] * 100, 1) : 0.0;
-        $totals['drr'] = $totals['revenue'] > 0 ? round($totals['ads'] / $totals['revenue'] * 100, 1) : 0.0;
-        $totals['buyout'] = $allUnits > 0 ? round(($allUnits - $returnedUnits) / $allUnits * 100, 1) : 0.0;
-        $totals['revenue'] = round($totals['revenue'], 2);
-        $totals['net_profit'] = round($totals['net_profit'], 2);
+                    foreach ($hourly as $hourKey => $bucket) {
+                        $date = substr($hourKey, 0, 10);
+                        $ads = null;
 
-        return $this->aggregateCache[$cacheKey] = [
-            'totals' => $totals,
-            'daily' => $daily,
-            'days' => (int) $start->diffInDays($end->startOfDay()) + 1,
-        ];
+                        if ($useActualAds) {
+                            $dayAds = (float) ($dailyAds[$date] ?? 0.0);
+                            $dayRevenue = (float) ($daily[$date]['revenue'] ?? 0.0);
+                            $ads = $dayRevenue > 0.0
+                                ? $dayAds * ((float) $bucket['revenue'] / $dayRevenue)
+                                : 0.0;
+                        }
+
+                        $finalizedHourly[$hourKey] = $this->finalizeBucket(
+                            $bucket,
+                            $useActualAds ? $ads : null,
+                        );
+                    }
+
+                    if ($useActualAds) {
+                        $datesWithHours = array_values(array_unique(array_map(
+                            fn (string $key): string => substr($key, 0, 10),
+                            array_keys($finalizedHourly),
+                        )));
+
+                        foreach ($dailyAds as $date => $dayAds) {
+                            $dayAds = (float) $dayAds;
+
+                            if ($dayAds <= 0.0 || in_array($date, $datesWithHours, true)) {
+                                continue;
+                            }
+
+                            $finalizedHourly[$date.' 00'] = $this->finalizeBucket(
+                                $this->emptyBucket(),
+                                $dayAds,
+                            );
+                        }
+
+                        foreach ($datesWithHours as $date) {
+                            $dayAds = (float) ($dailyAds[$date] ?? 0.0);
+                            $dayRevenue = (float) ($daily[$date]['revenue'] ?? 0.0);
+
+                            if ($dayAds <= 0.0 || $dayRevenue > 0.0) {
+                                continue;
+                            }
+
+                            $firstKey = null;
+
+                            foreach (array_keys($finalizedHourly) as $key) {
+                                if (str_starts_with($key, $date.' ')) {
+                                    $firstKey = $key;
+                                    break;
+                                }
+                            }
+
+                            if ($firstKey !== null) {
+                                $finalizedHourly[$firstKey] = $this->finalizeBucket(
+                                    $hourly[$firstKey] ?? $this->emptyBucket(),
+                                    $dayAds,
+                                );
+                            }
+                        }
+                    }
+
+                    $hourly = $finalizedHourly;
+                }
+
+                $totals = [
+                    'revenue' => 0.0,
+                    'orders' => 0,
+                    'units' => 0,
+                    'cogs' => 0.0,
+                    'commission' => 0.0,
+                    'logistics' => 0.0,
+                    'storage' => 0.0,
+                    'ads' => 0.0,
+                    'tax' => 0.0,
+                    'net_profit' => 0.0,
+                ];
+
+                foreach ($daily as $bucket) {
+                    foreach ($totals as $key => $value) {
+                        $totals[$key] += $bucket[$key] ?? 0;
+                    }
+                }
+
+                $totals['orders'] = (int) $totals['orders'];
+                $totals['units'] = (int) $totals['units'];
+                $totals['average'] = $totals['orders'] > 0 ? $totals['revenue'] / $totals['orders'] : 0.0;
+                $totals['margin'] = $totals['revenue'] > 0 ? round($totals['net_profit'] / $totals['revenue'] * 100, 1) : 0.0;
+                $totals['drr'] = $totals['revenue'] > 0 ? round($totals['ads'] / $totals['revenue'] * 100, 1) : 0.0;
+                $totals['buyout'] = $allUnits > 0 ? round(($allUnits - $returnedUnits) / $allUnits * 100, 1) : 0.0;
+                $totals['revenue'] = round($totals['revenue'], 2);
+                $totals['net_profit'] = round($totals['net_profit'], 2);
+
+                return [
+                    'totals' => $totals,
+                    'daily' => $daily,
+                    'hourly' => $hourly,
+                    'days' => (int) $start->diffInDays($end->startOfDay()) + 1,
+                ];
+            },
+        );
+
+        return $this->aggregateCache[$cacheKey] = $result;
     }
 
     /**
@@ -244,6 +347,8 @@ class CabinetAnalyticsService
      */
     public function listingSales(Seller $seller, CarbonInterface $start, CarbonInterface $end, ?string $marketplace = null): array
     {
+        $marketplace = $this->normalizedMarketplace($seller, $marketplace);
+
         $cacheKey = implode('|', [
             $seller->id,
             $start->getTimestamp(),
@@ -255,37 +360,47 @@ class CabinetAnalyticsService
             return $this->salesCache[$cacheKey];
         }
 
-        $sales = [];
+        $sales = $this->readCache->rememberListingSales(
+            $seller,
+            $start,
+            $end,
+            $marketplace,
+            function () use ($seller, $start, $end, $marketplace): array {
+                $sales = [];
 
-        foreach ($this->data->orders($seller) as $order) {
-            if ($order->ordered_at->lt($start) || $order->ordered_at->gt($end)) {
-                continue;
-            }
+                foreach ($this->data->ordersBetween($seller, $start, $end) as $order) {
+                    if ($order->ordered_at->lt($start) || $order->ordered_at->gt($end)) {
+                        continue;
+                    }
 
-            if ($marketplace !== null && $order->marketplace !== $marketplace) {
-                continue;
-            }
+                    if ($marketplace !== null && $order->marketplace !== $marketplace) {
+                        continue;
+                    }
 
-            if (! in_array($order->status, Order::BILLABLE_STATUSES, true)) {
-                continue;
-            }
+                    if (! in_array($order->status, Order::BILLABLE_STATUSES, true)) {
+                        continue;
+                    }
 
-            foreach ($order->items as $item) {
-                if (! $item->sku) {
-                    continue;
+                    foreach ($order->items as $item) {
+                        if (! $item->sku) {
+                            continue;
+                        }
+
+                        $listingId = $order->marketplace.':'.$item->sku;
+                        $sales[$listingId] ??= ['units' => 0, 'revenue' => 0.0];
+                        $sales[$listingId]['units'] += (int) $item->quantity;
+                        $sales[$listingId]['revenue'] += (float) $item->price * (int) $item->quantity;
+                    }
                 }
 
-                $listingId = $order->marketplace.':'.$item->sku;
-                $sales[$listingId] ??= ['units' => 0, 'revenue' => 0.0];
-                $sales[$listingId]['units'] += (int) $item->quantity;
-                $sales[$listingId]['revenue'] += (float) $item->price * (int) $item->quantity;
-            }
-        }
+                foreach ($sales as &$row) {
+                    $row['revenue'] = round($row['revenue'], 2);
+                }
+                unset($row);
 
-        foreach ($sales as &$row) {
-            $row['revenue'] = round($row['revenue'], 2);
-        }
-        unset($row);
+                return $sales;
+            },
+        );
 
         return $this->salesCache[$cacheKey] = $sales;
     }
@@ -603,61 +718,69 @@ class CabinetAnalyticsService
      */
     public function productRows(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
     {
-        [$from, $to] = $period->range();
-        $sales = $this->listingSales($seller, $from, $to, $marketplace);
-        $rows = [];
+        return $this->readCache->rememberPeriodRows(
+            'product_rows',
+            $seller,
+            $period,
+            $marketplace,
+            function () use ($seller, $period, $marketplace): array {
+                [$from, $to] = $period->range();
+                $sales = $this->listingSales($seller, $from, $to, $marketplace);
+                $rows = [];
 
-        foreach ($this->data->catalog($seller) as $listingId => $listing) {
-            if ($marketplace !== null && $listing['marketplace'] !== $marketplace) {
-                continue;
-            }
+                foreach ($this->data->catalog($seller) as $listingId => $listing) {
+                    if ($marketplace !== null && $listing['marketplace'] !== $marketplace) {
+                        continue;
+                    }
 
-            $sale = $sales[$listingId] ?? ['units' => 0, 'revenue' => 0.0];
-            $status = ProductStatus::from($listing['status']);
+                    $sale = $sales[$listingId] ?? ['units' => 0, 'revenue' => 0.0];
+                    $status = ProductStatus::from($listing['status']);
 
-            $rows[] = [
-                'id' => $listingId,
-                'name' => $listing['name'],
-                'sku' => $listing['sku'],
-                'initials' => $listing['initials'],
-                'has_photo' => $listing['has_photo'],
-                'category' => $listing['category'],
-                'marketplace' => [
-                    'key' => $listing['marketplace'],
-                    'label' => $listing['marketplace_label'],
-                    'short_label' => $listing['short_label'],
-                    'dot_class' => $listing['dot_class'],
-                ],
-                'store' => $listing['account_name'],
-                'store_id' => $listing['account_id'],
-                'price' => Format::currency($listing['price']),
-                'price_raw' => $listing['price'],
-                'cost' => Format::currency($listing['cost'], 2),
-                'cost_raw' => $listing['cost'],
-                'cost_input' => $listing['cost'] !== null
-                    ? (string) round((float) $listing['cost'], 2)
-                    : '',
-                'margin' => Format::percent($listing['margin'], 1),
-                'margin_raw' => $listing['margin'],
-                'margin_low' => $listing['margin'] !== null
-                    && $listing['margin'] < (float) config('cabinet.analytics.low_margin_percent', 15.0),
-                'stock' => Format::number($listing['available']).' '.__('mypolka.cabinet.units.pcs'),
-                'stock_raw' => $listing['available'],
-                'status' => [
-                    'key' => $status->value,
-                    'label' => $status->label(),
-                    'badge_class' => BadgeVariants::classes('light', $status->badgeColor(), 'sm'),
-                ],
-                'sales' => [
-                    'units' => Format::number($sale['units']),
-                    'units_raw' => $sale['units'],
-                    'revenue' => Format::currency($sale['revenue']),
-                    'revenue_raw' => $sale['revenue'],
-                ],
-            ];
-        }
+                    $rows[] = [
+                        'id' => $listingId,
+                        'name' => $listing['name'],
+                        'sku' => $listing['sku'],
+                        'initials' => $listing['initials'],
+                        'has_photo' => $listing['has_photo'],
+                        'category' => $listing['category'],
+                        'marketplace' => [
+                            'key' => $listing['marketplace'],
+                            'label' => $listing['marketplace_label'],
+                            'short_label' => $listing['short_label'],
+                            'dot_class' => $listing['dot_class'],
+                        ],
+                        'store' => $listing['account_name'],
+                        'store_id' => $listing['account_id'],
+                        'price' => Format::currency($listing['price']),
+                        'price_raw' => $listing['price'],
+                        'cost' => Format::currency($listing['cost'], 2),
+                        'cost_raw' => $listing['cost'],
+                        'cost_input' => $listing['cost'] !== null
+                            ? (string) round((float) $listing['cost'], 2)
+                            : '',
+                        'margin' => Format::percent($listing['margin'], 1),
+                        'margin_raw' => $listing['margin'],
+                        'margin_low' => $listing['margin'] !== null
+                            && $listing['margin'] < (float) config('cabinet.analytics.low_margin_percent', 15.0),
+                        'stock' => Format::number($listing['available']).' '.__('mypolka.cabinet.units.pcs'),
+                        'stock_raw' => $listing['available'],
+                        'status' => [
+                            'key' => $status->value,
+                            'label' => $status->label(),
+                            'badge_class' => BadgeVariants::classes('light', $status->badgeColor(), 'sm'),
+                        ],
+                        'sales' => [
+                            'units' => Format::number($sale['units']),
+                            'units_raw' => $sale['units'],
+                            'revenue' => Format::currency($sale['revenue']),
+                            'revenue_raw' => $sale['revenue'],
+                        ],
+                    ];
+                }
 
-        return $rows;
+                return $rows;
+            },
+        );
     }
 
     /**
@@ -812,64 +935,71 @@ class CabinetAnalyticsService
      */
     public function stockRows(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
     {
-        [$from, $to] = $period->range();
-        $sales = $this->listingSales($seller, $from, $to, $marketplace);
-        $daysInPeriod = max(1, (int) $from->diffInDays($to->startOfDay()) + 1);
+        return $this->readCache->rememberStockRows(
+            $seller,
+            $period,
+            $marketplace,
+            function () use ($seller, $period, $marketplace): array {
+                [$from, $to] = $period->range();
+                $sales = $this->listingSales($seller, $from, $to, $marketplace);
+                $daysInPeriod = max(1, (int) $from->diffInDays($to->startOfDay()) + 1);
 
-        if ($seller->data_source === 'ozon') {
-            $ozonRows = $this->ozonStockRows($seller, $marketplace, $sales, $daysInPeriod);
+                if ($seller->data_source === 'ozon') {
+                    $ozonRows = $this->ozonStockRows($seller, $marketplace, $sales, $daysInPeriod);
 
-            if ($ozonRows !== []) {
-                return $ozonRows;
-            }
-        }
+                    if ($ozonRows !== []) {
+                        return $ozonRows;
+                    }
+                }
 
-        $rows = [];
+                $rows = [];
 
-        foreach ($this->data->catalog($seller) as $listingId => $listing) {
-            if ($marketplace !== null && $listing['marketplace'] !== $marketplace) {
-                continue;
-            }
+                foreach ($this->data->catalog($seller) as $listingId => $listing) {
+                    if ($marketplace !== null && $listing['marketplace'] !== $marketplace) {
+                        continue;
+                    }
 
-            $units = $sales[$listingId]['units'] ?? 0;
-            $days = $this->daysOfStock($listing, $units, $daysInPeriod);
-            $tone = $this->daysTone($days);
+                    $units = $sales[$listingId]['units'] ?? 0;
+                    $days = $this->daysOfStock($listing, $units, $daysInPeriod);
+                    $tone = $this->daysTone($days);
 
-            $rows[] = [
-                'id' => $listingId,
-                'name' => $listing['name'],
-                'sku' => $listing['sku'],
-                'initials' => $listing['initials'],
-                'marketplace' => [
-                    'key' => $listing['marketplace'],
-                    'label' => $listing['marketplace_label'],
-                    'short_label' => $listing['short_label'],
-                    'dot_class' => $listing['dot_class'],
-                ],
-                'store' => $listing['account_name'],
-                'store_id' => $listing['account_id'],
-                'listing_id' => $listingId,
-                'warehouse_id' => (string) ($listing['warehouse_id'] ?? ''),
-                'scheme' => 'fbs',
-                'warehouse' => [
-                    'id' => $listing['warehouse_id'],
-                    'name' => $listing['warehouse_name'],
-                ],
-                'available' => Format::number($listing['available']).' '.__('mypolka.cabinet.units.pcs'),
-                'available_raw' => $listing['available'],
-                'avg_daily_sales' => Format::number($units / $daysInPeriod, 1),
-                'avg_daily_sales_raw' => $units / $daysInPeriod,
-                'days_of_stock' => $days !== null ? Format::number($days, 1) : null,
-                'days_of_stock_raw' => $days,
-                'days_badge_class' => $tone === 'gray'
-                    ? BadgeVariants::classes('light', 'gray', 'sm')
-                    : BadgeVariants::classes('light', $tone, 'sm'),
-                'in_transit' => Format::number($listing['in_transit']).' '.__('mypolka.cabinet.units.pcs'),
-                'in_transit_raw' => $listing['in_transit'],
-            ];
-        }
+                    $rows[] = [
+                        'id' => $listingId,
+                        'name' => $listing['name'],
+                        'sku' => $listing['sku'],
+                        'initials' => $listing['initials'],
+                        'marketplace' => [
+                            'key' => $listing['marketplace'],
+                            'label' => $listing['marketplace_label'],
+                            'short_label' => $listing['short_label'],
+                            'dot_class' => $listing['dot_class'],
+                        ],
+                        'store' => $listing['account_name'],
+                        'store_id' => $listing['account_id'],
+                        'listing_id' => $listingId,
+                        'warehouse_id' => (string) ($listing['warehouse_id'] ?? ''),
+                        'scheme' => 'fbs',
+                        'warehouse' => [
+                            'id' => $listing['warehouse_id'],
+                            'name' => $listing['warehouse_name'],
+                        ],
+                        'available' => Format::number($listing['available']).' '.__('mypolka.cabinet.units.pcs'),
+                        'available_raw' => $listing['available'],
+                        'avg_daily_sales' => Format::number($units / $daysInPeriod, 1),
+                        'avg_daily_sales_raw' => $units / $daysInPeriod,
+                        'days_of_stock' => $days !== null ? Format::number($days, 1) : null,
+                        'days_of_stock_raw' => $days,
+                        'days_badge_class' => $tone === 'gray'
+                            ? BadgeVariants::classes('light', 'gray', 'sm')
+                            : BadgeVariants::classes('light', $tone, 'sm'),
+                        'in_transit' => Format::number($listing['in_transit']).' '.__('mypolka.cabinet.units.pcs'),
+                        'in_transit_raw' => $listing['in_transit'],
+                    ];
+                }
 
-        return $rows;
+                return $rows;
+            },
+        );
     }
 
     /**
@@ -1279,6 +1409,25 @@ class CabinetAnalyticsService
             $days < (int) config('cabinet.stock.warning_days', 14) => 'warning',
             default => 'success',
         };
+    }
+
+    /**
+     * Ozon stores have a single marketplace. Using that key internally lets
+     * the overview, breakdowns and alerts share one aggregate pass instead of
+     * computing the same figures once for "all" and again for Ozon.
+     */
+    private function normalizedMarketplace(Seller $seller, ?string $marketplace): ?string
+    {
+        if ($marketplace !== null || $seller->data_source !== 'ozon') {
+            return $marketplace;
+        }
+
+        $keys = array_values(array_unique(array_column(
+            $this->data->accounts($seller),
+            'marketplace',
+        )));
+
+        return count($keys) === 1 ? $keys[0] : null;
     }
 
     /**

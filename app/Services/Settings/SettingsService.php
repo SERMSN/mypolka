@@ -20,6 +20,7 @@ class SettingsService
         'ozon',
         'cabinet',
         'subscription',
+        'maintenance',
     ];
 
     /** @var array<string, mixed> */
@@ -76,6 +77,10 @@ class SettingsService
             }
 
             foreach (Arr::dot([$group => $config]) as $key => $value) {
+                if (str_starts_with($key, 'cabinet.demo.')) {
+                    continue;
+                }
+
                 $setting = Setting::query()->firstOrCreate(
                     ['key' => $key],
                     [

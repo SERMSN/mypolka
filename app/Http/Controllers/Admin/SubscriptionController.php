@@ -7,6 +7,7 @@ use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Services\Admin\AdminAuditLogger;
+use App\Services\Cabinet\CabinetReadCache;
 use App\Services\Subscriptions\SubscriptionService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -161,6 +162,7 @@ class SubscriptionController extends Controller
         User $user,
         SubscriptionService $subscriptions,
         AdminAuditLogger $audit,
+        CabinetReadCache $cache,
     ): RedirectResponse {
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:500'],
@@ -175,6 +177,7 @@ class SubscriptionController extends Controller
 
         $old = $this->snapshot($current);
         $current->forceFill(['ends_at' => now()->subSecond()])->save();
+        $cache->invalidateUser($user);
         $audit->log($request->user('admin'), 'admin.subscriptions.revoke', $user, [
             'old' => $old,
             'new' => $this->snapshot($current->fresh('plan')),
@@ -190,6 +193,7 @@ class SubscriptionController extends Controller
         User $user,
         SubscriptionService $subscriptions,
         AdminAuditLogger $audit,
+        CabinetReadCache $cache,
     ): RedirectResponse {
         $data = $request->validate([
             'ends_at' => ['required', 'date'],
@@ -213,6 +217,7 @@ class SubscriptionController extends Controller
 
         $old = $this->snapshot($current);
         $current->forceFill(['ends_at' => $endsAt])->save();
+        $cache->invalidateUser($user);
         $audit->log($request->user('admin'), 'admin.subscriptions.ends_at', $user, [
             'old' => $old,
             'new' => $this->snapshot($current->fresh('plan')),

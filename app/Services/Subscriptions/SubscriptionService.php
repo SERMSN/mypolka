@@ -5,6 +5,7 @@ namespace App\Services\Subscriptions;
 use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Services\Cabinet\CabinetReadCache;
 use Carbon\CarbonInterface;
 use InvalidArgumentException;
 
@@ -13,6 +14,8 @@ use InvalidArgumentException;
  */
 class SubscriptionService
 {
+    public function __construct(private readonly CabinetReadCache $cache) {}
+
     public const STATUS_TRIAL = 'trial';
 
     public const STATUS_ACTIVE = 'active';
@@ -83,6 +86,8 @@ class SubscriptionService
             'source' => 'manual',
             'ends_at' => $this->periodEnd($base, $period),
         ])->save();
+
+        $this->cache->invalidateUser($user);
 
         return $current->load('plan');
     }
@@ -159,6 +164,7 @@ class SubscriptionService
                     'ends_at' => $now->copy()->addMonths($months),
                 ]);
 
+                $this->cache->invalidateUser($user);
                 $created++;
             });
 
@@ -202,7 +208,7 @@ class SubscriptionService
         CarbonInterface $endsAt,
         string $source,
     ): Subscription {
-        return Subscription::query()->updateOrCreate(
+        $subscription = Subscription::query()->updateOrCreate(
             ['user_id' => $user->id],
             [
                 'plan_id' => $plan->id,
@@ -212,6 +218,10 @@ class SubscriptionService
                 'ends_at' => $endsAt,
             ],
         )->load('plan');
+
+        $this->cache->invalidateUser($user);
+
+        return $subscription;
     }
 
     private function planByCode(string $code): SubscriptionPlan

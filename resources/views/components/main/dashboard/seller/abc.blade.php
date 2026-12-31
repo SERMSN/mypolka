@@ -10,7 +10,7 @@
         </div>
     </div>
 
-    <div x-show="loading" class="flex-1 space-y-4 py-2" aria-hidden="true">
+    <div x-show="widgetsLoading" class="flex-1 space-y-4 py-2" aria-hidden="true">
         <x-ui.skeleton class="h-2.5 w-full rounded-full" />
         @for ($i = 0; $i < 3; $i++)
             <div class="flex items-center justify-between gap-3">
@@ -20,11 +20,11 @@
         @endfor
     </div>
 
-    <div x-show="!loading && !abc.has_data" x-cloak class="flex flex-1 items-center justify-center py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+    <div x-show="!widgetsLoading && !abc.has_data" x-cloak class="flex flex-1 items-center justify-center py-6 text-center text-sm text-gray-500 dark:text-gray-400">
         {{ __('mypolka.dashboard.overview.abc.empty') }}
     </div>
 
-    <div x-show="!loading && abc.has_data" x-cloak class="flex flex-1 flex-col justify-center py-1">
+    <div x-show="!widgetsLoading && abc.has_data" x-cloak class="flex flex-1 flex-col justify-center py-1">
         <div class="flex h-2.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
             <div class="h-full bg-brand-500" x-bind:style="{ width: abc.a.share + '%' }"></div>
             <div class="h-full bg-warning-500" x-bind:style="{ width: abc.b.share + '%' }"></div>

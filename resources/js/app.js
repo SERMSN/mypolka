@@ -1,7 +1,5 @@
 import { createPopper } from "@popperjs/core";
 import Alpine from "alpinejs";
-import flatpickr from "flatpickr";
-import "flatpickr/dist/flatpickr.min.css";
 import "./bootstrap";
 import advertisingDetailDialog from "./components/advertising-detail-dialog";
 import alertResolveDialog from "./components/alert-resolve-dialog";
@@ -13,6 +11,7 @@ import initCharts from "./components/chart";
 import initLanding from "./landing";
 import initAccentPickers from "./accent";
 import ordersTable from "./components/orders-table";
+import phoneInput from "./components/phone-input";
 import priceHistoryDialog from "./components/price-history-dialog";
 import productCardDetailDialog from "./components/product-card-detail-dialog";
 import productCosts from "./components/product-costs";
@@ -23,7 +22,19 @@ import registerUi from "./ui";
 
 window.Alpine = Alpine;
 window.createPopper = createPopper;
-window.flatpickr = flatpickr;
+
+const needsFlatpickr = Boolean(document.querySelector(
+    '#calendar, .dashboard-datepicker, [x-data*="window.flatpickr"], [x-data*="flatpickr("], [x-init*="window.flatpickr"]',
+));
+
+if (needsFlatpickr) {
+    const [flatpickrModule] = await Promise.all([
+        import("flatpickr"),
+        import("flatpickr/dist/flatpickr.min.css"),
+    ]);
+
+    window.flatpickr = flatpickrModule.default;
+}
 
 // Register Alpine.js components before initializing
 Alpine.data("dropdown", () => ({
@@ -71,6 +82,7 @@ Alpine.data("dropdown", () => ({
 
 registerUi(Alpine);
 Alpine.data("ordersTable", ordersTable);
+Alpine.data("phoneInput", phoneInput);
 Alpine.data("cabinetInsights", cabinetInsights);
 Alpine.data("cabinetOverview", cabinetOverview);
 Alpine.data("cabinetTable", cabinetTable);

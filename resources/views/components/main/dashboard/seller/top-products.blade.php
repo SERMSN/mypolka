@@ -13,7 +13,7 @@
         </x-ui.button>
     </div>
 
-    <div x-show="loading" class="flex-1 overflow-hidden" aria-hidden="true">
+    <div x-show="widgetsLoading" class="flex-1 overflow-hidden" aria-hidden="true">
         @for ($i = 0; $i < 6; $i++)
             <div class="flex items-center gap-4 border-b border-gray-100 py-3 last:border-b-0 dark:border-gray-800">
                 <x-ui.skeleton class="size-10 shrink-0 rounded-lg" />
@@ -28,7 +28,7 @@
         @endfor
     </div>
 
-    <div x-show="!loading" x-cloak class="flex-1">
+    <div x-show="!widgetsLoading" x-cloak class="flex-1">
         <div x-show="topProducts.length === 0" class="flex h-full flex-col items-center justify-center py-10 text-center">
             <div class="flex size-12 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
                 <x-svg.box class="size-6" />

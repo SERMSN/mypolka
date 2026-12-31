@@ -43,7 +43,7 @@ test('registration page asks for email, phone and INN but not name or store fiel
         ->assertDontSee('name="name"', false)
         ->assertDontSee('name="store_name"', false)
         ->assertDontSee('name="marketplace"', false)
-        ->assertSee('No demo data is added.');
+        ->assertDontSee('No demo data is added.');
 });
 
 test('registration validates required fields', function () {
@@ -98,7 +98,7 @@ test('a registered seller can sign in and out', function () {
         'password' => 'password123',
     ]);
 
-    $seller = $user->seller()->create(['store_name' => 'Seller Store', 'marketplace' => 'wildberries']);
+    $seller = $user->seller()->create(['store_name' => 'Seller Store', 'marketplace' => 'wildberries', 'data_source' => 'demo']);
     app(DemoDataService::class)->seedForSeller($seller);
 
     $this->post('/login', [

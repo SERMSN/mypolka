@@ -39,6 +39,7 @@ class OrderPresenter
             'external_number' => $order->external_order_number,
             'customer' => $order->customer_name ?: '—',
             'date' => Format::date($order->ordered_at),
+            'date_time' => Format::dateTime($order->ordered_at),
             'marketplace' => [
                 'key' => $order->marketplace,
                 'label' => $order->marketplaceLabel(),

@@ -3,6 +3,7 @@
 namespace App\Services\Ozon;
 
 use App\Models\SyncRun;
+use App\Services\Cabinet\CabinetReadCache;
 use App\Services\Sync\SyncRecorder;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -13,6 +14,8 @@ use Throwable;
  */
 class OzonSyncRunner
 {
+    public function __construct(private readonly CabinetReadCache $cache) {}
+
     /**
      * @return array{retry: bool, failed: bool, delay: int, exception: Throwable|null}
      */
@@ -51,6 +54,8 @@ class OzonSyncRunner
             $this->markConnectionError($run, $exception);
 
             return ['retry' => false, 'failed' => true, 'delay' => 0, 'exception' => $exception];
+        } finally {
+            $this->cache->invalidateStore($run->seller_id);
         }
     }
 
@@ -69,6 +74,7 @@ class OzonSyncRunner
         $this->recordException($recorder, $exception);
         $recorder->fail($exception);
         $this->markConnectionError($run, $exception);
+        $this->cache->invalidateStore($run->seller_id);
     }
 
     private function execute(SyncRun $run, SyncRecorder $recorder): int

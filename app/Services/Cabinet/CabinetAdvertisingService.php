@@ -25,7 +25,10 @@ class CabinetAdvertisingService
     /** @var array<string, array<string, float|int>> */
     private array $aggregates = [];
 
-    public function __construct(private readonly CabinetDataService $data) {}
+    public function __construct(
+        private readonly CabinetDataService $data,
+        private readonly CabinetReadCache $cache,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -103,11 +106,19 @@ class CabinetAdvertisingService
      */
     public function rows(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
     {
-        [$from, $to] = $period->range();
+        return $this->cache->rememberPeriodRows(
+            'advertising_rows',
+            $seller,
+            $period,
+            $marketplace,
+            function () use ($seller, $period, $marketplace): array {
+                [$from, $to] = $period->range();
 
-        return array_map(
-            fn (array $campaign): array => $this->present($campaign, $this->aggregate($seller, $campaign, $from, $to)),
-            $this->filteredCampaigns($seller, $marketplace),
+                return array_map(
+                    fn (array $campaign): array => $this->present($campaign, $this->aggregate($seller, $campaign, $from, $to)),
+                    $this->filteredCampaigns($seller, $marketplace),
+                );
+            },
         );
     }
 

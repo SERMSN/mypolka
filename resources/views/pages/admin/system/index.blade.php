@@ -36,7 +36,7 @@
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.system.subtitle') }}</p>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <x-ui.card class="gap-3 rounded-2xl p-5">
             <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.system.cards.database') }}</p>
             <p class="text-lg font-semibold text-gray-800 dark:text-white/90">
@@ -65,6 +65,20 @@
             <p class="text-xs text-gray-500 dark:text-gray-400">
                 {{ $health['scheduler']['last_run'] ? Format::dateTime($health['scheduler']['last_run']) : '—' }}
             </p>
+        </x-ui.card>
+
+        <x-ui.card class="gap-3 rounded-2xl p-5">
+            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.system.cards.cache') }}</p>
+            <p class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ $formatBytes($cacheUsage['total']['bytes']) }}</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+                {{ __('mypolka.admin.system.cards.cacheKeys', ['count' => number_format($cacheUsage['total']['keys'])]) }} · {{ $cacheUsage['driver'] }}
+            </p>
+            @if (auth('admin')->user()?->hasPermission('admin.cache.view'))
+                <a href="{{ route('admin.cache.index') }}"
+                    class="inline-flex text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300">
+                    {{ __('mypolka.admin.system.cards.cacheOpen') }}
+                </a>
+            @endif
         </x-ui.card>
 
         <x-ui.card class="gap-3 rounded-2xl p-5">

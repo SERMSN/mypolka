@@ -11,6 +11,7 @@ test('business settings and subscription plans are seeded', function () {
         ->and(Setting::query()->where('key', 'marketplaces.ozon.enabled')->first()->label)->toBe('marketplaces.ozon.enabled')
         ->and(Setting::query()->where('key', 'ozon.sync.types.orders.frequency_minutes')->exists())->toBeTrue()
         ->and(Setting::query()->where('key', 'cabinet.analytics.tax_rate')->exists())->toBeTrue()
+        ->and(Setting::query()->where('key', 'like', 'cabinet.demo.%')->doesntExist())->toBeTrue()
         ->and(Setting::query()->where('key', 'subscription.trial_days')->first()->value)->toBe(14)
         ->and(Setting::query()->where('key', 'subscription.expired_visible_products')->first()->value)->toBe(2)
         ->and(Setting::query()->where('key', 'subscription.annual_discount_percent')->first()->value)->toBe(10);

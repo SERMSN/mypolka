@@ -121,12 +121,12 @@
 
                 <div class="space-y-5 border-t border-gray-100 pt-6 dark:border-gray-800">
                     <div>
-                        <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">
-                            {{ __('mypolka.stores.connectionTitle') }}
-                        </h2>
-                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                            {{ __('mypolka.stores.connectionSubtitle') }}
-                        </p>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">
+                                {{ __('mypolka.stores.connectionTitle') }}
+                            </h2>
+                            <x-ui.info-tip :text="__('mypolka.stores.connectionSubtitle')" />
+                        </div>
                     </div>
 
                     @if ($isEdit && $store?->data_source === 'ozon')
@@ -270,15 +270,23 @@
                     <div class="grid grid-cols-1 gap-5">
                         <x-ui.field data-invalid="{{ $errors->has('api_key') ? 'true' : 'false' }}" class="gap-1.5"
                             x-show="requires('api_key')">
-                            <x-ui.field.label for="api_key">{{ __('mypolka.fields.api_key') }}</x-ui.field.label>
-                            <x-ui.input id="api_key" name="api_key" type="password" value=""
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <x-ui.field.label for="api_key">{{ __('mypolka.fields.api_key') }}</x-ui.field.label>
+                                    <x-ui.info-tip
+                                        :text="$store?->hasApiKey() ? __('mypolka.stores.apiKeySavedHint') : __('mypolka.stores.apiKeyHint')" />
+                                </div>
+                                @if ($store?->hasApiKey())
+                                    <x-ui.badge variant="light" color="success" size="sm">
+                                        {{ __('mypolka.stores.credentialSaved') }}
+                                    </x-ui.badge>
+                                @endif
+                            </div>
+                            <x-form.icon-input icon="key" id="api_key" name="api_key" type="password" value=""
                                 autocomplete="new-password" spellcheck="false"
                                 placeholder="{{ __('mypolka.stores.apiKeyPlaceholder') }}"
                                 x-bind:disabled="! requires('api_key')"
                                 aria-invalid="{{ $errors->has('api_key') ? 'true' : 'false' }}" />
-                            <p class="text-xs text-gray-500 dark:text-gray-400">
-                                {{ $store?->hasApiKey() ? __('mypolka.stores.apiKeySavedHint') : __('mypolka.stores.apiKeyHint') }}
-                            </p>
                             @error('api_key')
                                 <x-ui.field.error>{{ $message }}</x-ui.field.error>
                             @enderror
@@ -286,13 +294,15 @@
 
                         <x-ui.field data-invalid="{{ $errors->has('client_id') ? 'true' : 'false' }}" class="gap-1.5"
                             x-show="requires('client_id')" x-cloak>
-                            <x-ui.field.label for="client_id">{{ __('mypolka.fields.client_id') }}</x-ui.field.label>
-                            <x-ui.input id="client_id" name="client_id" type="text"
+                            <div class="flex items-center gap-2">
+                                <x-ui.field.label for="client_id">{{ __('mypolka.fields.client_id') }}</x-ui.field.label>
+                                <x-ui.info-tip :text="__('mypolka.stores.clientIdHint')" />
+                            </div>
+                            <x-form.icon-input icon="globe" id="client_id" name="client_id" type="text"
                                 value="{{ old('client_id', $store?->client_id) }}" autocomplete="off" spellcheck="false"
                                 placeholder="{{ __('mypolka.stores.clientIdPlaceholder') }}"
                                 x-bind:disabled="! requires('client_id')"
                                 aria-invalid="{{ $errors->has('client_id') ? 'true' : 'false' }}" />
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.stores.clientIdHint') }}</p>
                             @error('client_id')
                                 <x-ui.field.error>{{ $message }}</x-ui.field.error>
                             @enderror
@@ -303,29 +313,29 @@
                 <div class="space-y-5 border-t border-gray-100 pt-6 dark:border-gray-800"
                     x-show="marketplace === 'ozon'" x-cloak>
                     <div>
-                        <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">
-                            {{ __('mypolka.stores.performanceTitle') }}
-                        </h2>
-                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                            {{ __('mypolka.stores.performanceSubtitle') }}
-                        </p>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">
+                                {{ __('mypolka.stores.performanceTitle') }}
+                            </h2>
+                            <x-ui.info-tip :text="__('mypolka.stores.performanceSubtitle')" />
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                         <x-ui.field data-invalid="{{ $errors->has('performance_client_id') ? 'true' : 'false' }}"
                             class="gap-1.5">
-                            <x-ui.field.label for="performance_client_id">
-                                {{ __('mypolka.fields.performance_client_id') }}
-                            </x-ui.field.label>
-                            <x-ui.input id="performance_client_id" name="performance_client_id" type="text"
+                            <div class="flex items-center gap-2">
+                                <x-ui.field.label for="performance_client_id">
+                                    {{ __('mypolka.fields.performance_client_id') }}
+                                </x-ui.field.label>
+                                <x-ui.info-tip :text="__('mypolka.stores.performanceClientIdHint')" />
+                            </div>
+                            <x-form.icon-input icon="globe" id="performance_client_id" name="performance_client_id" type="text"
                                 value="{{ old('performance_client_id', $store?->performance_client_id) }}"
                                 autocomplete="off" spellcheck="false"
                                 placeholder="{{ __('mypolka.stores.performanceClientIdPlaceholder') }}"
                                 x-bind:disabled="marketplace !== 'ozon'"
                                 aria-invalid="{{ $errors->has('performance_client_id') ? 'true' : 'false' }}" />
-                            <p class="text-xs text-gray-500 dark:text-gray-400">
-                                {{ __('mypolka.stores.performanceClientIdHint') }}
-                            </p>
                             @error('performance_client_id')
                                 <x-ui.field.error>{{ $message }}</x-ui.field.error>
                             @enderror
@@ -333,19 +343,27 @@
 
                         <x-ui.field data-invalid="{{ $errors->has('performance_client_secret') ? 'true' : 'false' }}"
                             class="gap-1.5">
-                            <x-ui.field.label for="performance_client_secret">
-                                {{ __('mypolka.fields.performance_client_secret') }}
-                            </x-ui.field.label>
-                            <x-ui.input id="performance_client_secret" name="performance_client_secret"
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <x-ui.field.label for="performance_client_secret">
+                                        {{ __('mypolka.fields.performance_client_secret') }}
+                                    </x-ui.field.label>
+                                    <x-ui.info-tip
+                                        :text="$store?->hasPerformanceClientSecret()
+                                            ? __('mypolka.stores.performanceClientSecretSavedHint')
+                                            : __('mypolka.stores.performanceClientSecretHint')" />
+                                </div>
+                                @if ($store?->hasPerformanceClientSecret())
+                                    <x-ui.badge variant="light" color="success" size="sm">
+                                        {{ __('mypolka.stores.credentialSaved') }}
+                                    </x-ui.badge>
+                                @endif
+                            </div>
+                            <x-form.icon-input icon="lock" id="performance_client_secret" name="performance_client_secret"
                                 type="password" value="" autocomplete="new-password" spellcheck="false"
                                 placeholder="{{ __('mypolka.stores.performanceClientSecretPlaceholder') }}"
                                 x-bind:disabled="marketplace !== 'ozon'"
                                 aria-invalid="{{ $errors->has('performance_client_secret') ? 'true' : 'false' }}" />
-                            <p class="text-xs text-gray-500 dark:text-gray-400">
-                                {{ $store?->hasPerformanceClientSecret()
-                                    ? __('mypolka.stores.performanceClientSecretSavedHint')
-                                    : __('mypolka.stores.performanceClientSecretHint') }}
-                            </p>
                             @error('performance_client_secret')
                                 <x-ui.field.error>{{ $message }}</x-ui.field.error>
                             @enderror

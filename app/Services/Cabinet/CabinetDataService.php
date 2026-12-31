@@ -50,6 +50,12 @@ class CabinetDataService
     /** @var array<int, Collection<int, Order>> */
     private array $orders = [];
 
+    /** @var array<string, Collection<int, Order>> */
+    private array $ordersInRange = [];
+
+    /** @var array<int, ProductAccess> */
+    private array $productAccess = [];
+
     /** @var array<int, array<string, mixed>> */
     private array $catalogs = [];
 
@@ -76,7 +82,48 @@ class CabinetDataService
             ->orderBy('id')
             ->get();
 
-        return $this->filterOrders($orders, $this->products->forSeller($seller));
+        return $this->filterOrders($orders, $this->access($seller));
+    }
+
+    /**
+     * Orders for the current or comparison period only.
+     *
+     * The analytics services only need the selected period, so loading the
+     * complete seller history is unnecessary and expensive for large stores.
+     *
+     * @return Collection<int, Order>
+     */
+    public function ordersBetween(Seller $seller, CarbonInterface $start, CarbonInterface $end): Collection
+    {
+        $key = $seller->id.'|'.$start->getTimestamp().'|'.$end->getTimestamp();
+
+        if (isset($this->ordersInRange[$key])) {
+            return $this->ordersInRange[$key];
+        }
+
+        $orders = $seller->orderQuery()
+            ->whereBetween('ordered_at', [$start, $end])
+            ->with(['items' => fn ($query) => $query->select([
+                'id',
+                'order_id',
+                'product_name',
+                'sku',
+                'quantity',
+                'price',
+            ])])
+            ->orderBy('ordered_at')
+            ->orderBy('id')
+            ->get([
+                'id',
+                'seller_id',
+                'marketplace',
+                'status',
+                'total',
+                'items_count',
+                'ordered_at',
+            ]);
+
+        return $this->ordersInRange[$key] = $this->filterOrders($orders, $this->access($seller));
     }
 
     /**
@@ -348,7 +395,7 @@ class CabinetDataService
      */
     private function filterCatalog(Seller $seller, array $listings): array
     {
-        $access = $this->products->forSeller($seller);
+        $access = $this->access($seller);
 
         if (! $access->hasLocked()) {
             return $listings;
@@ -359,6 +406,11 @@ class CabinetDataService
             fn (string $listingId): bool => $access->allows($listingId),
             ARRAY_FILTER_USE_KEY,
         );
+    }
+
+    private function access(Seller $seller): ProductAccess
+    {
+        return $this->productAccess[$seller->id] ??= $this->products->forSeller($seller);
     }
 
     /**

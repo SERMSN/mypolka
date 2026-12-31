@@ -10,7 +10,7 @@
         </div>
     </div>
 
-    <div x-show="loading" class="flex flex-1 flex-col justify-center gap-4 py-2" aria-hidden="true">
+    <div x-show="widgetsLoading" class="flex flex-1 flex-col justify-center gap-4 py-2" aria-hidden="true">
         @for ($i = 0; $i < 4; $i++)
             <div class="flex items-center justify-between gap-3">
                 <x-ui.skeleton class="h-3 w-24" />
@@ -19,7 +19,7 @@
         @endfor
     </div>
 
-    <div x-show="!loading" x-cloak class="flex flex-1 flex-col justify-center gap-4 py-1">
+    <div x-show="!widgetsLoading" x-cloak class="flex flex-1 flex-col justify-center gap-4 py-1">
         <div class="flex items-center justify-between gap-3 text-sm">
             <span class="flex items-center gap-2 text-gray-600 dark:text-gray-300">
                 <span class="size-2 rounded-full bg-error-500"></span>

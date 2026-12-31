@@ -67,7 +67,7 @@ test('the landing and authentication pages are available in Russian', function (
         ->assertOk()
         ->assertSee('Мобильный телефон')
         ->assertSee('ИНН')
-        ->assertSee('Демо-данные не добавляются.')
+        ->assertDontSee('Демо-данные')
         ->assertDontSee('Имя и фамилия')
         ->assertDontSee('Название магазина')
         ->assertDontSee('Маркетплейс');
@@ -219,7 +219,7 @@ test('the stores section is localized in Russian', function () {
         ->get('/stores')
         ->assertOk()
         ->assertSee('<title>Магазины · myPolka</title>', false)
-        ->assertSee('Управляйте магазинами аккаунта.')
+        ->assertSee('Магазины аккаунта и подключения по API.')
         ->assertSee('Создать магазин')
         ->assertSee('Магазинов: 1')
         ->assertSee('Настройки')

@@ -113,6 +113,10 @@ return [
         'title' => 'mypolka.meta.admin.system.title',
         'description' => 'mypolka.meta.admin.system.description',
     ],
+    '/admin/cache' => [
+        'title' => 'mypolka.meta.admin.cache.title',
+        'description' => 'mypolka.meta.admin.cache.description',
+    ],
     '/admin/admins' => [
         'title' => 'mypolka.meta.admin.admins.title',
         'description' => 'mypolka.meta.admin.admins.description',

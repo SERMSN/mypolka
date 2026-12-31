@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreRequest;
 use App\Models\Seller;
 use App\Models\SyncRun;
+use App\Services\Cabinet\CabinetReadCache;
 use App\Services\Ozon\OzonApiException;
 use App\Services\Ozon\OzonConnectionService;
 use App\Services\Ozon\OzonOperationsService;
@@ -60,6 +61,7 @@ class StoreController extends Controller
         StoreLimit $limit,
         StoreContext $context,
         OzonConnectionService $connection,
+        CabinetReadCache $cache,
     ): RedirectResponse {
         $user = $request->user();
 
@@ -95,6 +97,7 @@ class StoreController extends Controller
         });
 
         $context->activate($user, $store);
+        $cache->invalidateUser($user);
         $redirect = redirect()->route('stores.index');
 
         if ($request->boolean('check') && $dataSource === 'ozon') {
@@ -118,8 +121,12 @@ class StoreController extends Controller
         ]);
     }
 
-    public function update(StoreRequest $request, Seller $store, OzonConnectionService $connection): RedirectResponse
-    {
+    public function update(
+        StoreRequest $request,
+        Seller $store,
+        OzonConnectionService $connection,
+        CabinetReadCache $cache,
+    ): RedirectResponse {
         $this->ensureOwnership($request, $store);
         $data = $request->validated();
         $identityLocked = filled($store->marketplace);
@@ -208,6 +215,7 @@ class StoreController extends Controller
         });
 
         $store->refresh();
+        $cache->invalidateStore($store->id);
 
         if ($newDataSource !== 'ozon' || $performanceCredentialsChanged) {
             OzonPerformanceClient::forgetToken($store);
@@ -228,6 +236,7 @@ class StoreController extends Controller
         Request $request,
         Seller $store,
         StoreContext $context,
+        CabinetReadCache $cache,
     ): RedirectResponse {
         $this->ensureOwnership($request, $store);
         $user = $request->user();
@@ -245,6 +254,8 @@ class StoreController extends Controller
         if ($wasActive) {
             $context->clear();
         }
+
+        $cache->invalidateUser($user);
 
         return redirect()
             ->route('stores.index')

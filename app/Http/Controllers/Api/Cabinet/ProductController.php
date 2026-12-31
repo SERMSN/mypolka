@@ -6,20 +6,31 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CabinetFilterRequest;
 use App\Http\Requests\ProductIndexRequest;
 use App\Services\Cabinet\CabinetAnalyticsService;
+use App\Services\Cabinet\CabinetReadCache;
 use App\Services\Subscriptions\ProductAccessService;
 use App\Support\Cabinet\CabinetTable;
 use Illuminate\Http\JsonResponse;
 
 class ProductController extends Controller
 {
-    public function insights(CabinetFilterRequest $request, CabinetAnalyticsService $analytics): JsonResponse
-    {
+    public function insights(
+        CabinetFilterRequest $request,
+        CabinetAnalyticsService $analytics,
+        CabinetReadCache $cache,
+    ): JsonResponse {
         $seller = $request->user()->ensureSeller();
         $period = $request->period();
         $marketplace = $request->marketplace();
+        $data = $cache->rememberPeriodRows(
+            'product_insights',
+            $seller,
+            $period,
+            $marketplace,
+            fn (): array => $analytics->productInsights($seller, $period, $marketplace),
+        );
 
         return response()->json([
-            'data' => $analytics->productInsights($seller, $period, $marketplace),
+            'data' => $data,
             'meta' => $request->filterMeta(),
             'state' => [
                 'period' => $period->value,

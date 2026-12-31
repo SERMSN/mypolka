@@ -35,8 +35,38 @@ final class PhoneNumber
             return '';
         }
 
-        if (preg_match('/^7(\d{3})(\d{3})(\d{2})(\d{2})$/', $normalized, $matches) === 1) {
-            return sprintf('+7 %s %s-%s-%s', $matches[1], $matches[2], $matches[3], $matches[4]);
+        $countries = collect(config('phone.countries', []))
+            ->sortByDesc(fn (array $country): int => strlen((string) $country['dial']));
+
+        foreach ($countries as $country) {
+            $dial = (string) $country['dial'];
+
+            if (! str_starts_with($normalized, $dial)) {
+                continue;
+            }
+
+            $national = substr($normalized, strlen($dial));
+
+            if (strlen($national) !== (int) $country['digits']) {
+                continue;
+            }
+
+            $parts = [];
+            $offset = 0;
+
+            foreach ($country['groups'] as $size) {
+                $parts[] = substr($national, $offset, (int) $size);
+                $offset += (int) $size;
+            }
+
+            $separators = count($parts) >= 4 ? [' ', '-', '-'] : [' ', '-'];
+            $formatted = collect($parts)
+                ->map(fn (string $part, int $index): string => $index === 0
+                    ? $part
+                    : ($separators[$index - 1] ?? ' ').$part)
+                ->implode('');
+
+            return '+'.$dial.' '.$formatted;
         }
 
         return $normalized;

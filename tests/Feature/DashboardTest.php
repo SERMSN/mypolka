@@ -37,6 +37,7 @@ test('the dashboard renders the async filtered overview shell with the full widg
         ->assertSee('Top products by revenue')
         ->assertSee('Revenue structure')
         ->assertSee('Stores')
+        ->assertSee('pathLength="100"', false)
         ->assertSee('aria-label="Cabinet filter"', false)
         ->assertSee('aria-label="Marketplace"', false)
         ->assertDontSee('Demo data')

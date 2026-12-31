@@ -6,7 +6,6 @@ use App\Models\Order;
 use App\Models\Seller;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Format;
-use Carbon\CarbonInterface;
 
 /**
  * Per-product and store-level unit economics built on the demo order fixture.
@@ -28,6 +27,7 @@ class CabinetUnitEconomicsService
     public function __construct(
         private readonly CabinetDataService $data,
         private readonly CabinetAnalyticsService $analytics,
+        private readonly CabinetReadCache $cache,
     ) {}
 
     /**
@@ -35,91 +35,99 @@ class CabinetUnitEconomicsService
      */
     public function summary(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
     {
-        [$from, $to] = $period->range();
-        $totals = $this->analytics->aggregate($seller, $from, $to, $marketplace)['totals'];
-        $revenue = (float) $totals['revenue'];
-        $profit = (float) $totals['net_profit'];
-        $expenses = round($revenue - $profit, 2);
-        $units = (int) $totals['units'];
-        $margin = (float) $totals['margin'];
-        $drr = (float) $totals['drr'];
-        $rows = $this->rows($seller, $period, $marketplace);
+        return $this->cache->rememberPeriodRows(
+            'unit_economics_summary',
+            $seller,
+            $period,
+            $marketplace,
+            function () use ($seller, $period, $marketplace): array {
+                [$from, $to] = $period->range();
+                $totals = $this->analytics->aggregate($seller, $from, $to, $marketplace)['totals'];
+                $revenue = (float) $totals['revenue'];
+                $profit = (float) $totals['net_profit'];
+                $expenses = round($revenue - $profit, 2);
+                $units = (int) $totals['units'];
+                $margin = (float) $totals['margin'];
+                $drr = (float) $totals['drr'];
+                $rows = $this->rows($seller, $period, $marketplace);
 
-        $parts = [
-            ['key' => 'cost', 'amount' => (float) $totals['cogs']],
-            ['key' => 'commission', 'amount' => (float) $totals['commission']],
-            ['key' => 'logistics', 'amount' => (float) $totals['logistics']],
-            ['key' => 'storage', 'amount' => (float) $totals['storage']],
-            ['key' => 'ads', 'amount' => (float) $totals['ads']],
-            ['key' => 'tax', 'amount' => (float) $totals['tax']],
-            ['key' => 'profit', 'amount' => $profit],
-        ];
+                $parts = [
+                    ['key' => 'cost', 'amount' => (float) $totals['cogs']],
+                    ['key' => 'commission', 'amount' => (float) $totals['commission']],
+                    ['key' => 'logistics', 'amount' => (float) $totals['logistics']],
+                    ['key' => 'storage', 'amount' => (float) $totals['storage']],
+                    ['key' => 'ads', 'amount' => (float) $totals['ads']],
+                    ['key' => 'tax', 'amount' => (float) $totals['tax']],
+                    ['key' => 'profit', 'amount' => $profit],
+                ];
 
-        $cards = [
-            [
-                'key' => 'revenue',
-                'icon' => 'bar-chart',
-                'label' => __('mypolka.cabinet.unit_economics.cards.revenue'),
-                'value' => Format::currency($revenue),
-                'hint' => __('mypolka.cabinet.unit_economics.cards.revenue_hint'),
-                'tone' => null,
-            ],
-            [
-                'key' => 'expenses',
-                'icon' => 'receipt',
-                'label' => __('mypolka.cabinet.unit_economics.cards.expenses'),
-                'value' => Format::currency($expenses),
-                'hint' => __('mypolka.cabinet.unit_economics.cards.expenses_hint'),
-                'tone' => null,
-            ],
-            [
-                'key' => 'profit',
-                'icon' => 'trending-up',
-                'label' => __('mypolka.cabinet.unit_economics.cards.profit'),
-                'value' => Format::currency($profit),
-                'hint' => __('mypolka.cabinet.unit_economics.cards.profit_hint'),
-                'tone' => $profit >= 0 ? 'green' : 'red',
-            ],
-            [
-                'key' => 'margin',
-                'icon' => 'percent',
-                'label' => __('mypolka.cabinet.unit_economics.cards.margin'),
-                'value' => Format::percent($margin, 1),
-                'hint' => __('mypolka.cabinet.unit_economics.cards.margin_hint'),
-                'tone' => $margin >= 0 ? 'green' : 'red',
-            ],
-            [
-                'key' => 'drr',
-                'icon' => 'percent',
-                'label' => __('mypolka.cabinet.unit_economics.cards.drr'),
-                'value' => Format::percent($drr, 1),
-                'hint' => __('mypolka.cabinet.unit_economics.cards.drr_hint'),
-                'tone' => $drr > (float) config('cabinet.unit_economics.drr_threshold', 25.0)
-                    ? 'red'
-                    : ($drr > (float) config('cabinet.unit_economics.drr_warning_threshold', 10.0)
-                        ? 'amber'
-                        : 'green'),
-            ],
-        ];
+                $cards = [
+                    [
+                        'key' => 'revenue',
+                        'icon' => 'bar-chart',
+                        'label' => __('mypolka.cabinet.unit_economics.cards.revenue'),
+                        'value' => Format::currency($revenue),
+                        'hint' => __('mypolka.cabinet.unit_economics.cards.revenue_hint'),
+                        'tone' => null,
+                    ],
+                    [
+                        'key' => 'expenses',
+                        'icon' => 'receipt',
+                        'label' => __('mypolka.cabinet.unit_economics.cards.expenses'),
+                        'value' => Format::currency($expenses),
+                        'hint' => __('mypolka.cabinet.unit_economics.cards.expenses_hint'),
+                        'tone' => null,
+                    ],
+                    [
+                        'key' => 'profit',
+                        'icon' => 'trending-up',
+                        'label' => __('mypolka.cabinet.unit_economics.cards.profit'),
+                        'value' => Format::currency($profit),
+                        'hint' => __('mypolka.cabinet.unit_economics.cards.profit_hint'),
+                        'tone' => $profit >= 0 ? 'green' : 'red',
+                    ],
+                    [
+                        'key' => 'margin',
+                        'icon' => 'percent',
+                        'label' => __('mypolka.cabinet.unit_economics.cards.margin'),
+                        'value' => Format::percent($margin, 1),
+                        'hint' => __('mypolka.cabinet.unit_economics.cards.margin_hint'),
+                        'tone' => $margin >= 0 ? 'green' : 'red',
+                    ],
+                    [
+                        'key' => 'drr',
+                        'icon' => 'percent',
+                        'label' => __('mypolka.cabinet.unit_economics.cards.drr'),
+                        'value' => Format::percent($drr, 1),
+                        'hint' => __('mypolka.cabinet.unit_economics.cards.drr_hint'),
+                        'tone' => $drr > (float) config('cabinet.unit_economics.drr_threshold', 25.0)
+                            ? 'red'
+                            : ($drr > (float) config('cabinet.unit_economics.drr_warning_threshold', 10.0)
+                                ? 'amber'
+                                : 'green'),
+                    ],
+                ];
 
-        return [
-            'cards' => $cards,
-            'structure' => $this->structure($revenue, $parts),
-            'potential' => $this->potential($totals, $revenue),
-            'products' => count($rows),
-            'units' => $units,
-            'composition_subtitle' => __('mypolka.cabinet.unit_economics.composition.subtitle', [
-                'products' => Format::number(count($rows)),
-                'units' => Format::number($units),
-            ]),
-            'revenue_formatted' => Format::currency($revenue),
-            'profit_formatted' => Format::currency($profit),
-            'profit_tone' => $profit >= 0 ? 'green' : 'red',
-            'period_label' => $period->label(),
-            'marketplace_label' => $marketplace
-                ? __(config('marketplaces.'.$marketplace.'.label'))
-                : __('mypolka.cabinet.filter.all'),
-        ];
+                return [
+                    'cards' => $cards,
+                    'structure' => $this->structure($revenue, $parts),
+                    'potential' => $this->potential($totals, $revenue),
+                    'products' => count($rows),
+                    'units' => $units,
+                    'composition_subtitle' => __('mypolka.cabinet.unit_economics.composition.subtitle', [
+                        'products' => Format::number(count($rows)),
+                        'units' => Format::number($units),
+                    ]),
+                    'revenue_formatted' => Format::currency($revenue),
+                    'profit_formatted' => Format::currency($profit),
+                    'profit_tone' => $profit >= 0 ? 'green' : 'red',
+                    'period_label' => $period->label(),
+                    'marketplace_label' => $marketplace
+                        ? __(config('marketplaces.'.$marketplace.'.label'))
+                        : __('mypolka.cabinet.filter.all'),
+                ];
+            },
+        );
     }
 
     /**
@@ -127,73 +135,81 @@ class CabinetUnitEconomicsService
      */
     public function rows(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
     {
-        [$from, $to] = $period->range();
-        $metrics = $this->metrics($seller, $from, $to, $marketplace);
-        $catalog = $this->data->catalog($seller);
-        $rows = [];
+        return $this->cache->rememberPeriodRows(
+            'unit_economics_rows',
+            $seller,
+            $period,
+            $marketplace,
+            function () use ($seller, $period, $marketplace): array {
+                [$from, $to] = $period->range();
+                $metrics = $this->metrics($seller, $period, $marketplace);
+                $catalog = $this->data->catalog($seller);
+                $rows = [];
 
-        foreach ($metrics as $listingId => $metric) {
-            $listing = $catalog[$listingId] ?? null;
+                foreach ($metrics as $listingId => $metric) {
+                    $listing = $catalog[$listingId] ?? null;
 
-            if ($listing === null || ($marketplace !== null && $listing['marketplace'] !== $marketplace)) {
-                continue;
-            }
+                    if ($listing === null || ($marketplace !== null && $listing['marketplace'] !== $marketplace)) {
+                        continue;
+                    }
 
-            if ($metric['units'] <= 0) {
-                continue;
-            }
+                    if ($metric['units'] <= 0) {
+                        continue;
+                    }
 
-            $profit = $this->profit($metric);
-            $revenue = (float) $metric['revenue'];
-            $expenses = round($revenue - $profit, 2);
-            $margin = $revenue > 0 ? round($profit / $revenue * 100, 1) : 0.0;
-            $drr = $revenue > 0 ? round($metric['ads'] / $revenue * 100, 1) : 0.0;
-            $profitPerUnit = $metric['units'] > 0 ? round($profit / $metric['units'], 2) : 0.0;
+                    $profit = $this->profit($metric);
+                    $revenue = (float) $metric['revenue'];
+                    $expenses = round($revenue - $profit, 2);
+                    $margin = $revenue > 0 ? round($profit / $revenue * 100, 1) : 0.0;
+                    $drr = $revenue > 0 ? round($metric['ads'] / $revenue * 100, 1) : 0.0;
+                    $profitPerUnit = $metric['units'] > 0 ? round($profit / $metric['units'], 2) : 0.0;
 
-            $rows[] = [
-                'id' => $listingId,
-                'name' => $listing['name'],
-                'sku' => $listing['sku'],
-                'initials' => $listing['initials'],
-                'has_photo' => $listing['has_photo'],
-                'category' => $listing['category'],
-                'marketplace' => [
-                    'key' => $listing['marketplace'],
-                    'label' => $listing['marketplace_label'],
-                    'short_label' => $listing['short_label'],
-                    'dot_class' => $listing['dot_class'],
-                ],
-                'store' => $listing['account_name'],
-                'store_id' => $listing['account_id'],
-                'price' => Format::currency($listing['price']),
-                'price_raw' => $listing['price'],
-                'units' => Format::number($metric['units']),
-                'units_raw' => $metric['units'],
-                'revenue' => Format::currency($revenue),
-                'revenue_raw' => round($revenue, 2),
-                'expenses' => Format::currency($expenses),
-                'expenses_raw' => round($expenses, 2),
-                'profit' => Format::currency($profit),
-                'profit_raw' => round($profit, 2),
-                'profit_tone' => $profit >= 0 ? 'green' : 'red',
-                'margin' => Format::percent($margin, 1),
-                'margin_raw' => $margin,
-                'margin_tone' => $margin < 0
-                    ? 'red'
-                    : ($margin < (float) config('cabinet.analytics.low_margin_percent', 15.0) ? 'amber' : 'green'),
-                'drr' => Format::percent($drr, 1),
-                'drr_raw' => $drr,
-                'drr_tone' => $drr > (float) config('cabinet.unit_economics.drr_threshold', 25.0)
-                    ? 'red'
-                    : ($drr > (float) config('cabinet.unit_economics.drr_warning_threshold', 10.0)
-                        ? 'amber'
-                        : 'green'),
-                'profit_per_unit' => Format::currency($profitPerUnit),
-                'profit_per_unit_raw' => $profitPerUnit,
-            ];
-        }
+                    $rows[] = [
+                        'id' => $listingId,
+                        'name' => $listing['name'],
+                        'sku' => $listing['sku'],
+                        'initials' => $listing['initials'],
+                        'has_photo' => $listing['has_photo'],
+                        'category' => $listing['category'],
+                        'marketplace' => [
+                            'key' => $listing['marketplace'],
+                            'label' => $listing['marketplace_label'],
+                            'short_label' => $listing['short_label'],
+                            'dot_class' => $listing['dot_class'],
+                        ],
+                        'store' => $listing['account_name'],
+                        'store_id' => $listing['account_id'],
+                        'price' => Format::currency($listing['price']),
+                        'price_raw' => $listing['price'],
+                        'units' => Format::number($metric['units']),
+                        'units_raw' => $metric['units'],
+                        'revenue' => Format::currency($revenue),
+                        'revenue_raw' => round($revenue, 2),
+                        'expenses' => Format::currency($expenses),
+                        'expenses_raw' => round($expenses, 2),
+                        'profit' => Format::currency($profit),
+                        'profit_raw' => round($profit, 2),
+                        'profit_tone' => $profit >= 0 ? 'green' : 'red',
+                        'margin' => Format::percent($margin, 1),
+                        'margin_raw' => $margin,
+                        'margin_tone' => $margin < 0
+                            ? 'red'
+                            : ($margin < (float) config('cabinet.analytics.low_margin_percent', 15.0) ? 'amber' : 'green'),
+                        'drr' => Format::percent($drr, 1),
+                        'drr_raw' => $drr,
+                        'drr_tone' => $drr > (float) config('cabinet.unit_economics.drr_threshold', 25.0)
+                            ? 'red'
+                            : ($drr > (float) config('cabinet.unit_economics.drr_warning_threshold', 10.0)
+                                ? 'amber'
+                                : 'green'),
+                        'profit_per_unit' => Format::currency($profitPerUnit),
+                        'profit_per_unit_raw' => $profitPerUnit,
+                    ];
+                }
 
-        return $rows;
+                return $rows;
+            },
+        );
     }
 
     /**
@@ -209,7 +225,7 @@ class CabinetUnitEconomicsService
         }
 
         [$from, $to] = $period->range();
-        $metric = $this->metrics($seller, $from, $to, $marketplace)[$listingId] ?? $this->emptyMetric();
+        $metric = $this->metrics($seller, $period, $marketplace)[$listingId] ?? $this->emptyMetric();
         $profit = $this->profit($metric);
         $revenue = (float) $metric['revenue'];
         $units = (int) $metric['units'];
@@ -278,87 +294,96 @@ class CabinetUnitEconomicsService
     /**
      * @return array<string, array{units: int, revenue: float, cogs: float, commission: float, logistics: float, storage: float, ads: float, tax: float}>
      */
-    private function metrics(Seller $seller, CarbonInterface $from, CarbonInterface $to, ?string $marketplace): array
+    private function metrics(Seller $seller, CabinetPeriod $period, ?string $marketplace): array
     {
-        $catalog = $this->data->catalog($seller);
-        $metrics = [];
-        $actualAds = $this->analytics->usesActualAdvertising($seller, $marketplace)
-            ? $this->analytics->adSpend($seller, $from, $to, $marketplace)
-            : null;
+        return $this->cache->rememberPeriodRows(
+            'unit_economics_metrics',
+            $seller,
+            $period,
+            $marketplace,
+            function () use ($seller, $period, $marketplace): array {
+                [$from, $to] = $period->range();
+                $catalog = $this->data->catalog($seller);
+                $metrics = [];
+                $actualAds = $this->analytics->usesActualAdvertising($seller, $marketplace)
+                    ? $this->analytics->adSpend($seller, $from, $to, $marketplace)
+                    : null;
 
-        foreach ($this->data->orders($seller) as $order) {
-            if ($order->ordered_at->lt($from) || $order->ordered_at->gt($to)) {
-                continue;
-            }
+                foreach ($this->data->ordersBetween($seller, $from, $to) as $order) {
+                    if ($order->ordered_at->lt($from) || $order->ordered_at->gt($to)) {
+                        continue;
+                    }
 
-            if ($marketplace !== null && $order->marketplace !== $marketplace) {
-                continue;
-            }
+                    if ($marketplace !== null && $order->marketplace !== $marketplace) {
+                        continue;
+                    }
 
-            if (! in_array($order->status, Order::BILLABLE_STATUSES, true)) {
-                continue;
-            }
+                    if (! in_array($order->status, Order::BILLABLE_STATUSES, true)) {
+                        continue;
+                    }
 
-            $items = $order->items->filter(
-                fn ($item): bool => $item->sku && isset($catalog[$order->marketplace.':'.$item->sku]),
-            );
+                    $items = $order->items->filter(
+                        fn ($item): bool => $item->sku && isset($catalog[$order->marketplace.':'.$item->sku]),
+                    );
 
-            if ($items->isEmpty()) {
-                continue;
-            }
+                    if ($items->isEmpty()) {
+                        continue;
+                    }
 
-            $orderRevenue = $items->sum(fn ($item): float => (float) $item->price * (int) $item->quantity);
-            $logisticsCost = $this->data->logisticsCost($order->marketplace);
-            $commissionRate = $this->data->commissionRate($order->marketplace);
+                    $orderRevenue = $items->sum(fn ($item): float => (float) $item->price * (int) $item->quantity);
+                    $logisticsCost = $this->data->logisticsCost($order->marketplace);
+                    $commissionRate = $this->data->commissionRate($order->marketplace);
 
-            foreach ($items as $item) {
-                $listingId = $order->marketplace.':'.$item->sku;
-                $lineRevenue = (float) $item->price * (int) $item->quantity;
-                $share = $orderRevenue > 0 ? $lineRevenue / $orderRevenue : 1 / $items->count();
-                $metric = $metrics[$listingId] ?? $this->emptyMetric();
+                    foreach ($items as $item) {
+                        $listingId = $order->marketplace.':'.$item->sku;
+                        $lineRevenue = (float) $item->price * (int) $item->quantity;
+                        $share = $orderRevenue > 0 ? $lineRevenue / $orderRevenue : 1 / $items->count();
+                        $metric = $metrics[$listingId] ?? $this->emptyMetric();
 
-                $metric['units'] += (int) $item->quantity;
-                $metric['revenue'] += $lineRevenue;
-                $fallback = $catalog[$listingId]['cost'] ?? null;
-                $cost = $this->data->costAt($seller, (string) $item->sku, $order->ordered_at, $fallback);
-                $metric['cogs'] += (float) ($cost ?? 0) * (int) $item->quantity;
-                $metric['commission'] += $lineRevenue * $commissionRate;
-                $metric['logistics'] += $logisticsCost * $share;
-                $metric['storage'] += $lineRevenue * $this->analytics->storageRate();
-                if ($actualAds === null) {
-                    $metric['ads'] += $lineRevenue * $this->analytics->adsRate();
+                        $metric['units'] += (int) $item->quantity;
+                        $metric['revenue'] += $lineRevenue;
+                        $fallback = $catalog[$listingId]['cost'] ?? null;
+                        $cost = $this->data->costAt($seller, (string) $item->sku, $order->ordered_at, $fallback);
+                        $metric['cogs'] += (float) ($cost ?? 0) * (int) $item->quantity;
+                        $metric['commission'] += $lineRevenue * $commissionRate;
+                        $metric['logistics'] += $logisticsCost * $share;
+                        $metric['storage'] += $lineRevenue * $this->analytics->storageRate();
+                        if ($actualAds === null) {
+                            $metric['ads'] += $lineRevenue * $this->analytics->adsRate();
+                        }
+                        $metric['tax'] += $lineRevenue * $this->analytics->taxRate();
+                        $metrics[$listingId] = $metric;
+                    }
                 }
-                $metric['tax'] += $lineRevenue * $this->analytics->taxRate();
-                $metrics[$listingId] = $metric;
-            }
-        }
 
-        if ($actualAds !== null) {
-            $totalRevenue = array_sum(array_map(
-                static fn (array $metric): float => (float) $metric['revenue'],
-                $metrics,
-            ));
+                if ($actualAds !== null) {
+                    $totalRevenue = array_sum(array_map(
+                        static fn (array $metric): float => (float) $metric['revenue'],
+                        $metrics,
+                    ));
 
-            if ($totalRevenue > 0) {
+                    if ($totalRevenue > 0) {
+                        foreach ($metrics as &$metric) {
+                            $metric['ads'] = $actualAds * $metric['revenue'] / $totalRevenue;
+                        }
+                        unset($metric);
+                    }
+                }
+
                 foreach ($metrics as &$metric) {
-                    $metric['ads'] = $actualAds * $metric['revenue'] / $totalRevenue;
+                    $metric['revenue'] = round($metric['revenue'], 2);
+                    $metric['cogs'] = round($metric['cogs'], 2);
+                    $metric['commission'] = round($metric['commission'], 2);
+                    $metric['logistics'] = round($metric['logistics'], 2);
+                    $metric['storage'] = round($metric['storage'], 2);
+                    $metric['ads'] = round($metric['ads'], 2);
+                    $metric['tax'] = round($metric['tax'], 2);
                 }
                 unset($metric);
-            }
-        }
 
-        foreach ($metrics as &$metric) {
-            $metric['revenue'] = round($metric['revenue'], 2);
-            $metric['cogs'] = round($metric['cogs'], 2);
-            $metric['commission'] = round($metric['commission'], 2);
-            $metric['logistics'] = round($metric['logistics'], 2);
-            $metric['storage'] = round($metric['storage'], 2);
-            $metric['ads'] = round($metric['ads'], 2);
-            $metric['tax'] = round($metric['tax'], 2);
-        }
-        unset($metric);
-
-        return $metrics;
+                return $metrics;
+            },
+        );
     }
 
     /**
