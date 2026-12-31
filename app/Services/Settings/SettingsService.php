@@ -22,6 +22,9 @@ class SettingsService
         'subscription',
     ];
 
+    /** @var array<string, mixed> */
+    private static array $configDefaults = [];
+
     /**
      * @return Collection<string, Setting>
      */
@@ -102,6 +105,34 @@ class SettingsService
         }
 
         $this->filterMarketplaces();
+    }
+
+    /**
+     * Snapshot the config defaults before the database overlay is applied.
+     */
+    public function captureConfigDefaults(): void
+    {
+        self::$configDefaults = [];
+
+        foreach (self::GROUPS as $group) {
+            $config = config($group);
+
+            if (is_array($config)) {
+                self::$configDefaults[$group] = $config;
+            }
+        }
+    }
+
+    /**
+     * Return the original config default for a stored setting key.
+     */
+    public function configDefault(string $key): mixed
+    {
+        if (self::$configDefaults === []) {
+            $this->captureConfigDefaults();
+        }
+
+        return Arr::get(self::$configDefaults, $key);
     }
 
     public function typeOf(mixed $value): string

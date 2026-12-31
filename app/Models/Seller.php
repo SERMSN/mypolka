@@ -68,6 +68,11 @@ class Seller extends Model
         return $this->hasMany(SyncRun::class);
     }
 
+    public function syncErrors(): HasMany
+    {
+        return $this->hasMany(SyncError::class);
+    }
+
     public function latestSyncRun(): HasOne
     {
         return $this->hasOne(SyncRun::class)->latestOfMany('id');

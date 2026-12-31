@@ -11,7 +11,9 @@ class SettingsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         try {
-            app(SettingsService::class)->applyToConfig();
+            $settings = app(SettingsService::class);
+            $settings->captureConfigDefaults();
+            $settings->applyToConfig();
         } catch (Throwable) {
             // The settings table may not exist yet during install or migrations.
         }

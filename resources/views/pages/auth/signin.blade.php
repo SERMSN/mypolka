@@ -8,6 +8,12 @@
                 <x-ui.alert.description>{{ session('status') }}</x-ui.alert.description>
             </x-ui.alert>
         @endif
+        @if (session('error'))
+            <x-ui.alert variant="destructive" class="mb-5 p-4">
+                <x-svg.octagon-alert class="size-5" />
+                <x-ui.alert.description>{{ session('error') }}</x-ui.alert.description>
+            </x-ui.alert>
+        @endif
 
         <form method="POST" action="{{ route('login.store') }}" class="space-y-5">
             @csrf

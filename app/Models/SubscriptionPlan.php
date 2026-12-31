@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SubscriptionPlan extends Model
 {
@@ -55,5 +56,10 @@ class SubscriptionPlan extends Model
     public function annualPrice(int $discountPercent): float
     {
         return round((float) $this->price_monthly * 12 * (1 - max(0, $discountPercent) / 100), 2);
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class, 'plan_id');
     }
 }

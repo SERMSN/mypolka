@@ -148,6 +148,17 @@ See [ROADMAP.md](ROADMAP.md) for the detailed stage checklist.
 | `/reports` | Auth | Orders, products and finance reports with CSV/XLSX downloads |
 | `/stores` | Auth | Store management: create, edit, switch/All stores, delete and inspect account stores |
 | `/plans` | Auth | Subscription plans: monthly/annual prices, immediate activation and extension without payment |
+| `/admin/login` | Guest | Separate administrator sign-in |
+| `/admin` | Admin | Administrator dashboard: account, store, subscription and sync-error metrics |
+| `/admin/users` | Admin | Seller users list, search, filters and account cards |
+| `/admin/stores` | Admin | Stores list, connection diagnostics and Ozon operation actions |
+| `/admin/plans` | Admin | Public plan CRUD: prices, limits and visibility |
+| `/admin/subscriptions` | Admin | Subscriptions list and manual subscription management |
+| `/admin/settings` | Admin | Grouped business settings with validation and config reset |
+| `/admin/sync` | Admin | Global Ozon sync monitor, runs, errors and retry links |
+| `/admin/system` | Admin | System health: app, DB, queue, scheduler, storage and failed jobs |
+| `/admin/admins` | Admin | Administrator accounts, roles, passwords and access |
+| `/admin/audit` | Admin | Audit log with filters and detailed changes |
 | `/stores/{store}/operations` | Auth | Ozon sync operations: diagnostics, runs, errors, retry and reconciliation |
 | `/sync` | Auth | All-stores Ozon sync overview: latest runs and errors per store |
 | `POST /stores/{store}/sync-runs/{run}/retry` | Auth | Retry a failed or partial sync run |
@@ -508,7 +519,11 @@ the seeded business settings, subscription plans, runtime config overlay and mar
 disabling. Subscription coverage verifies registration trials, existing-account backfill,
 plan activation/extension/switching, plan-aware store/marketplace limits, product caps,
 stable-ID expiry teasers, API redaction, expired-mode scoping, public pricing, the profile
-subscription card and plan activation/extension without payment.
+subscription card and plan activation/extension without payment, plus the separate admin guard,
+admin role foundation, audited login/logout, admin dashboard, admin users/stores management,
+blocking, store limits, Ozon admin actions, plan CRUD, manual subscription management and
+grouped business settings, global sync/system health monitoring, administrator management,
+audit log and seller impersonation.
 
 ## Project structure (highlights)
 

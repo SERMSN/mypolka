@@ -123,4 +123,71 @@
 - Real Wildberries and Yandex Market API integration
 - Production hardening: backups, monitoring, CI and deployment
 
+## Admin panel — in progress
+
+### Admin 1.0 — closed
+
+- Separate `admin` guard, `admins` table, admin login/logout and Russian default locale
+- Role foundation with seeded `super_admin` role and permission checks
+- Admin audit log table and login/logout auditing
+- Separate TailAdmin-style admin layout, sidebar and header
+- Basic admin dashboard with account, store, subscription, product and sync-error metrics
+- `admin:create` command for provisioning super administrators
+
+### Admin 1.1 — closed
+
+- Users list with search, filters and pagination
+- User card with subscription, usage, stores and manual store-limit override
+- Seller blocking/unblocking with login protection and audit logging
+- Stores list with search, marketplace and connection filters
+- Store card with owner, subscription, connection diagnostics and read-only API credentials
+- Ozon check connection, catalog sync, retry and reconciliation actions from the admin panel
+- Admin audit entries for user, store and sync actions
+
+### Admin 1.2 — closed
+
+- Public plan CRUD with RU/EN names and descriptions
+- Plan price, store/marketplace/product limits, visibility, activity and sort order
+- Protection against deleting used or system plans
+- Subscriptions list with search, plan, status, expiring and source filters
+- Subscription card with status, period, source, dates and remaining days
+- Manual plan assignment, plan switching, extension, end-date changes and revocation
+- Required reasons and audit entries for subscription actions
+
+### Admin 1.3 — closed
+
+- Settings overview with marketplace, store, Ozon, cabinet and subscription groups
+- Global settings search by label and technical key
+- Grouped settings pages with human-readable labels and typed inputs
+- Type-aware validation for booleans, integers, floats, strings, URLs, colors and JSON
+- Runtime config application after saving settings
+- Per-setting reset to the original config default
+- Audit entries for settings updates and resets
+
+### Admin 1.4 — closed
+
+- Global Ozon sync monitor across all stores with store, run and error tables
+- Filters by store, connection state, run status and run type
+- Global retry action for failed/partial runs
+- Scheduler heartbeat stored in cache for health checks
+- System health page with application, database, queue, cache, storage, scheduler,
+  last sync and failed-job diagnostics
+- Theme initialization moved to the document head for all layouts to prevent dark-mode flashes
+
+### Admin 1.5 — closed
+
+- Administrators list, search, create, edit, activate/deactivate and delete
+- Optional password reset for administrators
+- Protection against removing, deactivating or demoting the current/last super administrator
+- Audit list with administrator, action and date filters
+- Audit entry detail with reason, IP, user-agent and stored JSON changes
+- Seller impersonation from the user card, with a seller-cabinet banner and return action
+- Impersonation audit entries and cleanup on admin/seller logout
+- Completed admin sidebar without placeholder sections
+
+### Next admin work
+
+- Role/permission editor and additional admin roles when needed
+- Payment provider management when payments are added
+
 Keep this file, `AGENTS.md` and `README.md` in sync when the roadmap changes.

@@ -27,6 +27,7 @@ class User extends Authenticatable
         'inn',
         'avatar_path',
         'store_limit',
+        'blocked_at',
         'password',
     ];
 
@@ -116,6 +117,12 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'store_limit' => 'integer',
+            'blocked_at' => 'datetime',
         ];
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->blocked_at !== null;
     }
 }

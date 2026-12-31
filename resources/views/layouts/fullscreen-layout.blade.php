@@ -8,6 +8,7 @@
     @include('layouts.favicons')
 
     @include('layouts.head-meta')
+    @include('layouts.theme-init')
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -117,24 +118,9 @@
         });
     </script>
 
-    <!-- Apply dark mode immediately to prevent flash -->
-
 </head>
 
 <body x-data>
-
-    <!-- Apply dark mode immediately to prevent flash -->
-    <script>
-        (function() {
-            const savedTheme = localStorage.getItem('theme');
-            const isDark = savedTheme === 'dark';
-            if (isDark) {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
-        })();
-    </script>
 
     @yield('content')
 

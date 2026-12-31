@@ -77,6 +77,50 @@ return [
         'title' => 'mypolka.meta.plans.title',
         'description' => 'mypolka.meta.plans.description',
     ],
+    '/admin' => [
+        'title' => 'mypolka.meta.admin.dashboard.title',
+        'description' => 'mypolka.meta.admin.dashboard.description',
+    ],
+    '/admin/login' => [
+        'title' => 'mypolka.meta.admin.login.title',
+        'description' => 'mypolka.meta.admin.login.description',
+    ],
+    '/admin/users' => [
+        'title' => 'mypolka.meta.admin.users.title',
+        'description' => 'mypolka.meta.admin.users.description',
+    ],
+    '/admin/stores' => [
+        'title' => 'mypolka.meta.admin.stores.title',
+        'description' => 'mypolka.meta.admin.stores.description',
+    ],
+    '/admin/plans' => [
+        'title' => 'mypolka.meta.admin.plans.title',
+        'description' => 'mypolka.meta.admin.plans.description',
+    ],
+    '/admin/subscriptions' => [
+        'title' => 'mypolka.meta.admin.subscriptions.title',
+        'description' => 'mypolka.meta.admin.subscriptions.description',
+    ],
+    '/admin/settings' => [
+        'title' => 'mypolka.meta.admin.settings.title',
+        'description' => 'mypolka.meta.admin.settings.description',
+    ],
+    '/admin/sync' => [
+        'title' => 'mypolka.meta.admin.sync.title',
+        'description' => 'mypolka.meta.admin.sync.description',
+    ],
+    '/admin/system' => [
+        'title' => 'mypolka.meta.admin.system.title',
+        'description' => 'mypolka.meta.admin.system.description',
+    ],
+    '/admin/admins' => [
+        'title' => 'mypolka.meta.admin.admins.title',
+        'description' => 'mypolka.meta.admin.admins.description',
+    ],
+    '/admin/audit' => [
+        'title' => 'mypolka.meta.admin.audit.title',
+        'description' => 'mypolka.meta.admin.audit.description',
+    ],
     '/sync' => [
         'title' => 'mypolka.meta.sync.title',
         'description' => 'mypolka.meta.sync.description',

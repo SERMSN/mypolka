@@ -53,8 +53,8 @@ class LoginRequest extends FormRequest
 
         $identifier = (string) $this->validated('identifier');
         $credentials = str_contains($identifier, '@')
-            ? ['email' => $identifier, 'password' => (string) $this->validated('password')]
-            : ['phone' => $identifier, 'password' => (string) $this->validated('password')];
+            ? ['email' => $identifier, 'password' => (string) $this->validated('password'), 'blocked_at' => null]
+            : ['phone' => $identifier, 'password' => (string) $this->validated('password'), 'blocked_at' => null];
 
         if (! Auth::attempt($credentials, $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());

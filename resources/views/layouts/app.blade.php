@@ -8,6 +8,7 @@
     @include('layouts.favicons')
 
     @include('layouts.head-meta')
+    @include('layouts.theme-init')
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -376,20 +377,6 @@
         });
     </script>
 
-    <!-- Apply dark mode immediately to prevent flash -->
-    <script>
-        (function() {
-            const savedTheme = localStorage.getItem('theme');
-            const isDark = savedTheme === 'dark';
-            if (isDark) {
-                document.documentElement.classList.add('dark');
-                document.documentElement.setAttribute('data-color-scheme', 'dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-                document.documentElement.setAttribute('data-color-scheme', 'light');
-            }
-        })();
-    </script>
 </head>
 
 <body>
@@ -406,6 +393,25 @@
             @include('layouts.app-header')
             <!-- app header end -->
             <div class="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
+                @if (session('admin_impersonation') && auth()->check())
+                    <x-ui.alert variant="warning" class="mb-6 p-4">
+                        <x-svg.alert-triangle class="size-5" />
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-semibold text-warning-700 dark:text-warning-400">
+                                {{ __('mypolka.admin.impersonation.bannerTitle', ['name' => auth()->user()->name]) }}
+                            </p>
+                            <p class="mt-0.5 text-sm text-warning-700 dark:text-warning-300">
+                                {{ __('mypolka.admin.impersonation.bannerText') }}
+                            </p>
+                        </div>
+                        <form method="POST" action="{{ route('admin.impersonation.stop') }}">
+                            @csrf
+                            <x-ui.button type="submit" variant="outline" size="sm">
+                                {{ __('mypolka.admin.impersonation.stop') }}
+                            </x-ui.button>
+                        </form>
+                    </x-ui.alert>
+                @endif
                 @if (session('status'))
                     <x-ui.alert variant="success" class="mb-6 p-4">
                         <x-svg.check-circle class="size-5" />

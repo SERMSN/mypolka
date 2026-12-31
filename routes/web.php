@@ -1,5 +1,17 @@
 <?php
 
+use App\Http\Controllers\Admin\AdministratorController as AdminAdministratorController;
+use App\Http\Controllers\Admin\AuditController as AdminAuditController;
+use App\Http\Controllers\Admin\Auth\AuthenticatedSessionController as AdminAuthenticatedSessionController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\ImpersonationController as AdminImpersonationController;
+use App\Http\Controllers\Admin\PlanController as AdminPlanController;
+use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
+use App\Http\Controllers\Admin\StoreController as AdminStoreController;
+use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
+use App\Http\Controllers\Admin\SyncController as AdminSyncController;
+use App\Http\Controllers\Admin\SystemController as AdminSystemController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AdvertisingController;
 use App\Http\Controllers\AlertsController;
 use App\Http\Controllers\Api\Cabinet\AdvertisingController as CabinetAdvertisingController;
@@ -37,7 +49,10 @@ use App\Http\Controllers\StocksController;
 use App\Http\Controllers\StoreController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\UnitEconomicsController;
+use App\Http\Middleware\AdminAuthenticate;
+use App\Http\Middleware\AdminLocale;
 use App\Http\Middleware\EnsureStoreExists;
+use App\Http\Middleware\EnsureUserNotBlocked;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -83,7 +98,7 @@ Route::middleware('guest')->group(function () {
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', EnsureUserNotBlocked::class])->group(function () {
     Route::get('/stores', [StoreController::class, 'index'])->name('stores.index');
     Route::get('/plans', [SubscriptionController::class, 'index'])->name('plans.index');
     Route::post('/subscription/activate', [SubscriptionController::class, 'activate'])->name('subscription.activate');
@@ -108,7 +123,100 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });
 
-Route::middleware(['auth', EnsureStoreExists::class])->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(AdminLocale::class)->group(function () {
+    Route::get('/login', [AdminAuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('/login', [AdminAuthenticatedSessionController::class, 'store'])->name('login.store');
+    Route::post('/logout', [AdminAuthenticatedSessionController::class, 'destroy'])
+        ->middleware(AdminAuthenticate::class)
+        ->name('logout');
+    Route::get('/', [AdminDashboardController::class, 'index'])
+        ->middleware(AdminAuthenticate::class.':admin.dashboard')
+        ->name('dashboard');
+
+    Route::middleware(AdminAuthenticate::class.':admin.users.view')->group(function () {
+        Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::get('/users/{user}', [AdminUserController::class, 'show'])->name('users.show');
+    });
+    Route::middleware(AdminAuthenticate::class.':admin.users.manage')->group(function () {
+        Route::post('/users/{user}/block', [AdminUserController::class, 'block'])->name('users.block');
+        Route::post('/users/{user}/unblock', [AdminUserController::class, 'unblock'])->name('users.unblock');
+        Route::patch('/users/{user}/store-limit', [AdminUserController::class, 'updateStoreLimit'])->name('users.store-limit');
+    });
+
+    Route::middleware(AdminAuthenticate::class.':admin.stores.view')->group(function () {
+        Route::get('/stores', [AdminStoreController::class, 'index'])->name('stores.index');
+        Route::get('/stores/{store}', [AdminStoreController::class, 'show'])->name('stores.show');
+    });
+    Route::middleware(AdminAuthenticate::class.':admin.stores.manage')->group(function () {
+        Route::post('/stores/{store}/check', [AdminStoreController::class, 'checkConnection'])->name('stores.check');
+        Route::post('/stores/{store}/sync-catalog', [AdminStoreController::class, 'syncCatalog'])->name('stores.sync-catalog');
+        Route::post('/stores/{store}/sync-runs/{run}/retry', [AdminStoreController::class, 'retrySync'])->name('stores.sync-runs.retry');
+        Route::post('/stores/{store}/reconcile', [AdminStoreController::class, 'reconcile'])->name('stores.reconcile');
+    });
+
+    Route::middleware(AdminAuthenticate::class.':admin.plans.view')->group(function () {
+        Route::get('/plans', [AdminPlanController::class, 'index'])->name('plans.index');
+        Route::get('/plans/create', [AdminPlanController::class, 'create'])->name('plans.create');
+        Route::get('/plans/{plan}/edit', [AdminPlanController::class, 'edit'])->name('plans.edit');
+    });
+    Route::middleware(AdminAuthenticate::class.':admin.plans.manage')->group(function () {
+        Route::post('/plans', [AdminPlanController::class, 'store'])->name('plans.store');
+        Route::patch('/plans/{plan}', [AdminPlanController::class, 'update'])->name('plans.update');
+        Route::delete('/plans/{plan}', [AdminPlanController::class, 'destroy'])->name('plans.destroy');
+    });
+
+    Route::middleware(AdminAuthenticate::class.':admin.subscriptions.view')->group(function () {
+        Route::get('/subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');
+        Route::get('/subscriptions/{user}', [AdminSubscriptionController::class, 'show'])->name('subscriptions.show');
+    });
+    Route::middleware(AdminAuthenticate::class.':admin.subscriptions.manage')->group(function () {
+        Route::post('/subscriptions/{user}/activate', [AdminSubscriptionController::class, 'activate'])->name('subscriptions.activate');
+        Route::post('/subscriptions/{user}/extend', [AdminSubscriptionController::class, 'extend'])->name('subscriptions.extend');
+        Route::post('/subscriptions/{user}/revoke', [AdminSubscriptionController::class, 'revoke'])->name('subscriptions.revoke');
+        Route::patch('/subscriptions/{user}/ends-at', [AdminSubscriptionController::class, 'updateEndsAt'])->name('subscriptions.ends-at');
+    });
+
+    Route::middleware(AdminAuthenticate::class.':admin.settings.view')->group(function () {
+        Route::get('/settings', [AdminSettingsController::class, 'index'])->name('settings.index');
+        Route::get('/settings/{group}', [AdminSettingsController::class, 'show'])->name('settings.show');
+    });
+    Route::middleware(AdminAuthenticate::class.':admin.settings.manage')->group(function () {
+        Route::patch('/settings/{group}', [AdminSettingsController::class, 'update'])->name('settings.update');
+        Route::post('/settings/{setting}/reset', [AdminSettingsController::class, 'reset'])->name('settings.reset');
+    });
+
+    Route::middleware(AdminAuthenticate::class.':admin.sync.view')->group(function () {
+        Route::get('/sync', [AdminSyncController::class, 'index'])->name('sync.index');
+    });
+    Route::middleware(AdminAuthenticate::class.':admin.system.view')->group(function () {
+        Route::get('/system', [AdminSystemController::class, 'index'])->name('system.index');
+    });
+
+    Route::middleware(AdminAuthenticate::class.':admin.admins.view')->group(function () {
+        Route::get('/admins', [AdminAdministratorController::class, 'index'])->name('admins.index');
+        Route::get('/admins/create', [AdminAdministratorController::class, 'create'])->name('admins.create');
+        Route::get('/admins/{admin}/edit', [AdminAdministratorController::class, 'edit'])->name('admins.edit');
+    });
+    Route::middleware(AdminAuthenticate::class.':admin.admins.manage')->group(function () {
+        Route::post('/admins', [AdminAdministratorController::class, 'store'])->name('admins.store');
+        Route::patch('/admins/{admin}', [AdminAdministratorController::class, 'update'])->name('admins.update');
+        Route::delete('/admins/{admin}', [AdminAdministratorController::class, 'destroy'])->name('admins.destroy');
+    });
+
+    Route::middleware(AdminAuthenticate::class.':admin.audit.view')->group(function () {
+        Route::get('/audit', [AdminAuditController::class, 'index'])->name('audit.index');
+        Route::get('/audit/{log}', [AdminAuditController::class, 'show'])->name('audit.show');
+    });
+
+    Route::middleware(AdminAuthenticate::class.':admin.users.impersonate')->group(function () {
+        Route::post('/users/{user}/impersonate', [AdminImpersonationController::class, 'start'])
+            ->name('users.impersonate');
+        Route::post('/impersonation/stop', [AdminImpersonationController::class, 'stop'])
+            ->name('impersonation.stop');
+    });
+});
+
+Route::middleware(['auth', EnsureUserNotBlocked::class, EnsureStoreExists::class])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/orders', [OrdersController::class, 'index'])->name('orders.index');
     Route::get('/products', [ProductsController::class, 'index'])->name('products.index');

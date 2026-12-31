@@ -29,6 +29,33 @@ and Ozon alert resolutions are persisted locally.
    settings; payment provider integration is a future phase. Wildberries/Yandex integration
    and production hardening remain.
 
+## Admin panel
+
+- **Admin 1.0 — closed:** separate `admin` guard and `admins` table, `admin_roles` with a
+  seeded `super_admin` role, `admin_audit_logs`, separate `layouts/admin` TailAdmin-style
+  layout, login/logout, `admin:create` command and the read-only admin dashboard.
+- Admin routes live under `/admin`; the admin guard is separate from the seller `web` guard.
+  Admin UI defaults to Russian (`config/admin.php`), while admin translations exist in both
+  ru and en.
+- **Admin 1.1 — closed:** seller users list/search/filters, user card with subscription and
+  usage, manual store limit override, block/unblock with login protection and audit, stores
+  list/search/filters, store card with read-only API credentials, Ozon diagnostics and
+  check/sync/retry/reconcile actions.
+- **Admin 1.2 — closed:** plans CRUD with RU/EN content, price and limit fields, visibility
+  and deletion guards; subscriptions list/filters/card; manual plan assignment, switching,
+  extension, end-date changes and revocation with required reasons and audit entries.
+- **Admin 1.3 — closed:** grouped settings overview and search, human-readable labels,
+  typed inputs, type-aware validation, config default snapshot/reset and audit entries for
+  settings updates/resets.
+- **Admin 1.4 — closed:** global Ozon sync monitor with filters and retry links, scheduler
+  heartbeat and system health page (app, DB, queue, cache, storage, failed jobs, last sync).
+  Theme initialization now runs from a shared head partial in app, fullscreen and admin
+  layouts to prevent light/dark flashes.
+- **Admin 1.5 — closed:** administrator CRUD with password reset and last-super-admin/self
+  protection, audit list/detail with filters and JSON changes, seller impersonation with
+  cabinet banner/stop action and audit entries. The admin sidebar now has no placeholder
+  sections; additional roles remain available in the role table when needed.
+
 Keep this list and the stage sections in `README.md` in sync when the roadmap changes.
 The detailed checklist lives in `ROADMAP.md`.
 
@@ -188,6 +215,25 @@ JSON endpoints:
 - `POST /stores/activate-all` (aggregate all stores);
 - `GET /plans`, `POST /subscription/activate`, `POST /subscription/extend` (subscription UI and
   immediate plan activation/extension; no payment provider);
+- `GET /admin/login`, `POST /admin/login`, `POST /admin/logout` (separate admin guard);
+- `GET /admin` (admin dashboard; requires the `admin.dashboard` permission);
+- `GET /admin/users`, `GET /admin/users/{user}` and user block/unblock/store-limit actions
+  (admin users view/manage permissions);
+- `GET /admin/stores`, `GET /admin/stores/{store}` and Ozon check/sync/retry/reconcile actions
+  (admin stores view/manage permissions);
+- `GET /admin/plans`, plan create/edit/update/delete actions (admin plans view/manage
+  permissions);
+- `GET /admin/subscriptions`, `GET /admin/subscriptions/{user}` and subscription
+  assign/extend/end-date/revoke actions (admin subscriptions view/manage permissions);
+- `GET /admin/settings`, `GET /admin/settings/{group}`, update and per-setting reset actions
+  (admin settings view/manage permissions);
+- `GET /admin/sync` (global Ozon sync monitor and retry links; admin sync view permission);
+- `GET /admin/system` (system health; admin system view permission);
+- `GET /admin/admins`, create/edit/update/delete administrator actions (admin admins
+  view/manage permissions);
+- `GET /admin/audit`, `GET /admin/audit/{log}` (admin audit view permission);
+- `POST /admin/users/{user}/impersonate`, `POST /admin/impersonation/stop`
+  (admin users impersonate permission);
 - `DELETE /stores/{store}` (cannot remove the last store).
 
 Product cost routes:
@@ -870,6 +916,19 @@ Important Alpine details:
   order/dashboard scoping, banners and locked-count metadata;
   `SubscriptionUiTest` covers public pricing on the landing, the profile subscription card and
   plan activation/extension without payment;
+  `AdminFoundationTest` covers the separate admin guard, Russian login default, active/inactive
+  login, role permissions, audited login/logout and the admin:create command;
+  `AdminUsersStoresTest` covers admin users search/filters, user card, blocking, store limits,
+  admin store cards, credential visibility and Ozon sync/reconcile actions;
+  `AdminPlansSubscriptionsTest` covers plan CRUD and deletion guards, subscription filters,
+  manual activation/extension/end-date/revocation, required reasons and audit entries;
+  `AdminSettingsTest` covers settings groups/search, typed config updates, marketplace
+  disabling, validation, config-default reset and audit entries;
+  `AdminSyncSystemTest` covers the global sync monitor, run filtering, retry visibility and
+  system health data; `ThemeInitTest` verifies that every layout applies the saved theme in
+  the document head;
+  `AdminAdminsAuditImpersonationTest` covers administrator CRUD/self protection, audit
+  filters/detail, seller impersonation/stop and blocked-user impersonation;
   `AuthTest` covers email/phone/INN registration uniqueness, phone/email login and no-store
   onboarding; `CabinetPagesTest` covers the Store settings
   menu link, removed Support/Account settings items, exactly one main `<h1>` per seller page;
