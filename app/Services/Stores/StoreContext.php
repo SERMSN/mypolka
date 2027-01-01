@@ -69,7 +69,9 @@ class StoreContext
         $hasNonDemoSource = $dataSources->contains(fn ($source): bool => $source !== 'demo');
         $dataSource = $dataSources->contains('ozon')
             ? 'ozon'
-            : ($hasNonDemoSource ? 'none' : 'demo');
+            : ($dataSources->contains('wb')
+                ? 'wb'
+                : ($hasNonDemoSource ? 'none' : 'demo'));
 
         $store = new Seller([
             'user_id' => $user->id,

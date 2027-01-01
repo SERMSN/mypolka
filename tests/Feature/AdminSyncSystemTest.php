@@ -120,5 +120,5 @@ test('the system health page shows application, scheduler and infrastructure sta
         ->assertSee('Laravel')
         ->assertSee('PHP')
         ->assertSee('Работает')
-        ->assertSee('Ozon-магазины');
+        ->assertSee('API-магазины');
 });

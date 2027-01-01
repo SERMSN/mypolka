@@ -28,7 +28,7 @@ class AlertController extends Controller
             $period,
             $marketplace,
             fn (): array => $service->insights($seller, $period, $marketplace),
-            $seller->data_source !== 'ozon',
+            ! $seller->usesRealData(),
         );
 
         return response()->json([

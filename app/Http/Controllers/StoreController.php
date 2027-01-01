@@ -11,6 +11,9 @@ use App\Services\Ozon\OzonConnectionService;
 use App\Services\Ozon\OzonOperationsService;
 use App\Services\Ozon\OzonPerformanceClient;
 use App\Services\Ozon\OzonSyncDispatcher;
+use App\Services\Wb\WbApiException;
+use App\Services\Wb\WbConnectionService;
+use App\Services\Wb\WbSyncDispatcher;
 use App\Services\Stores\StoreContext;
 use App\Services\Stores\StoreLimit;
 use Illuminate\Http\RedirectResponse;
@@ -61,6 +64,7 @@ class StoreController extends Controller
         StoreLimit $limit,
         StoreContext $context,
         OzonConnectionService $connection,
+        WbConnectionService $wbConnection,
         CabinetReadCache $cache,
     ): RedirectResponse {
         $user = $request->user();
@@ -100,8 +104,10 @@ class StoreController extends Controller
         $cache->invalidateUser($user);
         $redirect = redirect()->route('stores.index');
 
-        if ($request->boolean('check') && $dataSource === 'ozon') {
-            $result = $connection->check($store);
+        if ($request->boolean('check') && in_array($dataSource, ['ozon', 'wb'], true)) {
+            $result = $dataSource === 'wb'
+                ? $wbConnection->check($store)
+                : $connection->check($store);
 
             return $redirect->with($result['ok'] ? 'status' : 'error', $result['message']);
         }
@@ -125,6 +131,7 @@ class StoreController extends Controller
         StoreRequest $request,
         Seller $store,
         OzonConnectionService $connection,
+        WbConnectionService $wbConnection,
         CabinetReadCache $cache,
     ): RedirectResponse {
         $this->ensureOwnership($request, $store);
@@ -169,6 +176,7 @@ class StoreController extends Controller
         $credentialsChanged = $newApiKey !== $oldApiKey || $newClientId !== $oldClientId;
         $performanceCredentialsChanged = $newPerformanceClientId !== $oldPerformanceClientId
             || $newPerformanceSecret !== $oldPerformanceSecret;
+        $connectionChanged = $newDataSource !== $oldDataSource || $credentialsChanged;
 
         DB::transaction(function () use (
             $store,
@@ -181,6 +189,7 @@ class StoreController extends Controller
             $newDataSource,
             $credentialsChanged,
             $performanceCredentialsChanged,
+            $connectionChanged,
         ): void {
             $store->store_name = $storeName;
             $store->marketplace = $marketplace;
@@ -190,7 +199,7 @@ class StoreController extends Controller
             $store->performance_client_id = $newPerformanceClientId;
             $store->performance_client_secret = $newPerformanceSecret;
 
-            if ($newDataSource !== 'ozon' || $credentialsChanged) {
+            if ($connectionChanged) {
                 $store->connection_status = 'unchecked';
                 $store->connection_error = null;
                 $store->connection_checked_at = null;
@@ -223,8 +232,10 @@ class StoreController extends Controller
 
         $redirect = redirect()->route('stores.index');
 
-        if ($request->boolean('check') && $newDataSource === 'ozon') {
-            $result = $connection->check($store);
+        if ($request->boolean('check') && in_array($newDataSource, ['ozon', 'wb'], true)) {
+            $result = $newDataSource === 'wb'
+                ? $wbConnection->check($store)
+                : $connection->check($store);
 
             return $redirect->with($result['ok'] ? 'status' : 'error', $result['message']);
         }
@@ -262,29 +273,41 @@ class StoreController extends Controller
             ->with('status', __('mypolka.stores.deleted'));
     }
 
-    public function checkConnection(Request $request, Seller $store, OzonConnectionService $connection): RedirectResponse
+    public function checkConnection(
+        Request $request,
+        Seller $store,
+        OzonConnectionService $connection,
+        WbConnectionService $wbConnection,
+    ): RedirectResponse
     {
         $this->ensureOwnership($request, $store);
 
-        if ($store->marketplace !== 'ozon' || $store->data_source !== 'ozon') {
+        if (! $store->usesRealData()) {
             return redirect()
                 ->route('stores.index')
                 ->with('error', __('mypolka.stores.connection.unsupported'));
         }
 
-        $result = $connection->check($store);
+        $result = $store->isWildberries()
+            ? $wbConnection->check($store)
+            : $connection->check($store);
 
         return redirect()
             ->route('stores.index')
             ->with($result['ok'] ? 'status' : 'error', $result['message']);
     }
 
-    public function syncCatalog(Request $request, Seller $store, OzonSyncDispatcher $dispatcher): RedirectResponse
+    public function syncCatalog(
+        Request $request,
+        Seller $store,
+        OzonSyncDispatcher $dispatcher,
+        WbSyncDispatcher $wbDispatcher,
+    ): RedirectResponse
     {
         $this->ensureOwnership($request, $store);
         $redirect = redirect()->route('stores.index');
 
-        if ($store->marketplace !== 'ozon' || $store->data_source !== 'ozon') {
+        if (! $store->usesRealData()) {
             return $redirect->with('error', __('mypolka.stores.syncCatalog.unsupported'));
         }
 
@@ -293,8 +316,8 @@ class StoreController extends Controller
         }
 
         try {
-            $run = $dispatcher->dispatch($store, 'catalog', 'manual');
-        } catch (OzonApiException $exception) {
+            $run = $this->dispatchSync($store, 'catalog', 'manual', $dispatcher, $wbDispatcher);
+        } catch (OzonApiException|WbApiException $exception) {
             report($exception);
 
             return $redirect->with('error', __('mypolka.stores.syncCatalog.failed'));
@@ -311,7 +334,7 @@ class StoreController extends Controller
     {
         $this->ensureOwnership($request, $store);
 
-        if ($store->marketplace !== 'ozon' || $store->data_source !== 'ozon') {
+        if (! $store->usesRealData()) {
             return redirect()
                 ->route('stores.index')
                 ->with('error', __('mypolka.stores.operations.unsupported'));
@@ -339,6 +362,7 @@ class StoreController extends Controller
         Seller $store,
         SyncRun $run,
         OzonSyncDispatcher $dispatcher,
+        WbSyncDispatcher $wbDispatcher,
     ): RedirectResponse {
         $this->ensureOwnership($request, $store);
         abort_unless($run->seller_id === $store->id, 404);
@@ -349,8 +373,8 @@ class StoreController extends Controller
         }
 
         try {
-            $queued = $dispatcher->dispatch($store, $run->type, $run->mode);
-        } catch (OzonApiException $exception) {
+            $queued = $this->dispatchSync($store, $run->type, $run->mode, $dispatcher, $wbDispatcher);
+        } catch (OzonApiException|WbApiException $exception) {
             report($exception);
 
             return $redirect->with('error', __('mypolka.stores.operations.retry.failed'));
@@ -367,22 +391,25 @@ class StoreController extends Controller
         Request $request,
         Seller $store,
         OzonSyncDispatcher $dispatcher,
+        WbSyncDispatcher $wbDispatcher,
     ): RedirectResponse {
         $this->ensureOwnership($request, $store);
         $redirect = redirect()->route('stores.operations', $store);
         $type = (string) $request->input('type', '');
 
-        if ($store->marketplace !== 'ozon' || $store->data_source !== 'ozon') {
+        if (! $store->usesRealData()) {
             return $redirect->with('error', __('mypolka.stores.operations.unsupported'));
         }
 
-        if ($type === '' || ! config('ozon.sync.types.'.$type.'.enabled', false)) {
+        $configPrefix = $store->isWildberries() ? 'wb' : 'ozon';
+
+        if ($type === '' || ! config($configPrefix.'.sync.types.'.$type.'.enabled', false)) {
             return $redirect->with('error', __('mypolka.stores.operations.reconcile.unsupported'));
         }
 
         try {
-            $queued = $dispatcher->dispatch($store, $type, 'reconciliation');
-        } catch (OzonApiException $exception) {
+            $queued = $this->dispatchSync($store, $type, 'reconciliation', $dispatcher, $wbDispatcher);
+        } catch (OzonApiException|WbApiException $exception) {
             report($exception);
 
             return $redirect->with('error', __('mypolka.stores.operations.reconcile.failed'));
@@ -442,6 +469,22 @@ class StoreController extends Controller
 
     private function dataSourceFor(string $marketplace): string
     {
-        return $marketplace === 'ozon' ? 'ozon' : 'none';
+        return match ($marketplace) {
+            'ozon' => 'ozon',
+            'wildberries' => 'wb',
+            default => 'none',
+        };
+    }
+
+    private function dispatchSync(
+        Seller $store,
+        string $type,
+        string $mode,
+        OzonSyncDispatcher $dispatcher,
+        WbSyncDispatcher $wbDispatcher,
+    ): ?SyncRun {
+        return $store->isWildberries()
+            ? $wbDispatcher->dispatch($store, $type, $mode)
+            : $dispatcher->dispatch($store, $type, $mode);
     }
 }

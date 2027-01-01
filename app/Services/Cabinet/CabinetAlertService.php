@@ -14,7 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 /**
- * Per-seller alert feed derived from the current fixture conditions.
+ * Per-seller alert feed derived from fixture or synced market conditions.
  */
 class CabinetAlertService
 {
@@ -97,7 +97,7 @@ class CabinetAlertService
             function () use ($seller, $period, $marketplace, $present): array {
                 return $this->buildAlerts($seller, $period, $marketplace, $present);
             },
-            $seller->data_source !== 'ozon',
+            $this->data->realMarketplaces($seller) === [],
         );
     }
 
@@ -109,7 +109,7 @@ class CabinetAlertService
     ): array {
         [$from, $to] = $period->range();
         $alerts = [];
-        $real = $seller->data_source === 'ozon';
+        $real = $this->data->realMarketplaces($seller) !== [];
 
         foreach ($this->analytics->stockRows($seller, $period, $marketplace) as $row) {
             $days = $row['days_of_stock_raw'];
@@ -236,7 +236,7 @@ class CabinetAlertService
         }
 
         if ($real) {
-            $alerts = array_merge($alerts, $this->syncErrorAlerts($seller));
+            $alerts = array_merge($alerts, $this->syncErrorAlerts($seller, $marketplace));
         } else {
             $accounts = array_values(array_filter(
                 $this->data->accounts($seller),
@@ -321,7 +321,7 @@ class CabinetAlertService
             return false;
         }
 
-        if ($seller->data_source === 'ozon') {
+        if ($this->data->realMarketplaces($seller) !== []) {
             AlertResolution::query()->updateOrCreate(
                 [
                     'seller_id' => $seller->dataStoreIds()[0] ?? $seller->id,
@@ -433,7 +433,7 @@ class CabinetAlertService
 
     private function observedAt(Seller $seller, string $type, string $id): CarbonImmutable
     {
-        if ($seller->data_source !== 'ozon') {
+        if ($this->data->realMarketplaces($seller) === []) {
             return $this->generatedAt($seller, $id);
         }
 
@@ -460,7 +460,7 @@ class CabinetAlertService
     /**
      * @return list<array<string, mixed>>
      */
-    private function syncErrorAlerts(Seller $seller): array
+    private function syncErrorAlerts(Seller $seller, ?string $marketplace = null): array
     {
         $alerts = [];
         $stores = $seller->isAggregate()
@@ -468,9 +468,22 @@ class CabinetAlertService
             : collect([$seller]);
 
         foreach ($stores as $store) {
-            foreach (array_keys((array) config('ozon.sync.types', [])) as $type) {
+            $storeMarketplace = $this->data->realMarketplace($store);
+
+            if ($storeMarketplace === null) {
+                continue;
+            }
+
+            if ($marketplace !== null && $storeMarketplace !== $marketplace) {
+                continue;
+            }
+
+            $configPrefix = $storeMarketplace === 'wildberries' ? 'wb' : 'ozon';
+
+            foreach (array_keys((array) config($configPrefix.'.sync.types', [])) as $type) {
                 $run = SyncRun::query()
                     ->where('seller_id', $store->id)
+                    ->where('marketplace', $storeMarketplace)
                     ->where('type', $type)
                     ->whereIn('status', [SyncRun::STATUS_SUCCESS, SyncRun::STATUS_PARTIAL, SyncRun::STATUS_FAILED])
                     ->with('latestError')
@@ -500,7 +513,7 @@ class CabinetAlertService
                     ]),
                     CarbonImmutable::instance($finishedAt),
                     null,
-                    'ozon',
+                    $storeMarketplace,
                     route('stores.operations', $store),
                     'account',
                     (string) $store->id,

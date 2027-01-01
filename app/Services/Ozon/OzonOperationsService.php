@@ -27,8 +27,8 @@ class OzonOperationsService
     public function allStores(User $user): array
     {
         $stores = $user->stores()
-            ->where('marketplace', 'ozon')
-            ->where('data_source', 'ozon')
+            ->whereIn('marketplace', ['ozon', 'wildberries'])
+            ->whereIn('data_source', ['ozon', 'wb'])
             ->orderBy('id')
             ->get();
 
@@ -150,7 +150,10 @@ class OzonOperationsService
                     : null,
                 'methods_count' => is_array($store->api_methods) ? count($store->api_methods) : 0,
             ],
-            'types' => collect(config('ozon.sync.types', []))
+            'types' => collect(config(
+                $store->isWildberries() ? 'wb.sync.types' : 'ozon.sync.types',
+                [],
+            ))
                 ->filter(fn (array $settings): bool => (bool) ($settings['enabled'] ?? false))
                 ->map(fn (array $settings, string $type): array => [
                     'key' => $type,
@@ -360,7 +363,7 @@ class OzonOperationsService
      */
     private function syncTypeLabels(): array
     {
-        return collect(config('ozon.sync.types', []))
+        return collect(config('ozon.sync.types', []) + config('wb.sync.types', []))
             ->mapWithKeys(fn (array $settings, string $type): array => [
                 $type => __('mypolka.sync.types.'.$type),
             ])

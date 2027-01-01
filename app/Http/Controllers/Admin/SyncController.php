@@ -25,12 +25,12 @@ class SyncController extends Controller
                 SyncRun::STATUS_PARTIAL,
                 SyncRun::STATUS_FAILED,
             ])],
-            'run_type' => ['nullable', 'string', Rule::in(array_keys(config('ozon.sync.types', [])))],
+            'run_type' => ['nullable', 'string', Rule::in(array_keys(config('ozon.sync.types', []) + config('wb.sync.types', [])))],
         ]);
         $search = trim((string) ($filters['store_search'] ?? ''));
         $ozonStores = Seller::query()
-            ->where('marketplace', 'ozon')
-            ->where('data_source', 'ozon');
+            ->whereIn('marketplace', ['ozon', 'wildberries'])
+            ->whereIn('data_source', ['ozon', 'wb']);
         $storeIds = (clone $ozonStores)->pluck('id');
         $lastSuccess = SyncRun::query()
             ->whereIn('seller_id', $storeIds)
@@ -78,8 +78,8 @@ class SyncController extends Controller
                 'value' => (string) SyncError::query()
                     ->where('occurred_at', '>=', now()->subDay())
                     ->whereHas('seller', fn ($query) => $query
-                        ->where('marketplace', 'ozon')
-                        ->where('data_source', 'ozon'))
+                        ->whereIn('marketplace', ['ozon', 'wildberries'])
+                        ->whereIn('data_source', ['ozon', 'wb']))
                     ->count(),
                 'hint' => __('mypolka.admin.sync.cards.errorsHint'),
                 'icon' => 'bell',
@@ -88,8 +88,8 @@ class SyncController extends Controller
         ];
 
         $stores = Seller::query()
-            ->where('marketplace', 'ozon')
-            ->where('data_source', 'ozon')
+            ->whereIn('marketplace', ['ozon', 'wildberries'])
+            ->whereIn('data_source', ['ozon', 'wb'])
             ->with(['user', 'latestSyncRun.latestError'])
             ->withCount([
                 'orders',
@@ -108,8 +108,8 @@ class SyncController extends Controller
 
         $runs = SyncRun::query()
             ->whereHas('seller', fn ($query) => $query
-                ->where('marketplace', 'ozon')
-                ->where('data_source', 'ozon'))
+                ->whereIn('marketplace', ['ozon', 'wildberries'])
+                ->whereIn('data_source', ['ozon', 'wb']))
             ->with(['seller.user', 'latestError'])
             ->when($search !== '', fn ($query) => $query
                 ->whereHas('seller', fn ($seller) => $this->applyStoreSearch($seller, $search)))
@@ -123,8 +123,8 @@ class SyncController extends Controller
 
         $errors = SyncError::query()
             ->whereHas('seller', fn ($query) => $query
-                ->where('marketplace', 'ozon')
-                ->where('data_source', 'ozon'))
+                ->whereIn('marketplace', ['ozon', 'wildberries'])
+                ->whereIn('data_source', ['ozon', 'wb']))
             ->with(['seller.user', 'syncRun'])
             ->when($search !== '', fn ($query) => $query
                 ->whereHas('seller', fn ($seller) => $this->applyStoreSearch($seller, $search)))
@@ -141,7 +141,7 @@ class SyncController extends Controller
             'runs' => $runs,
             'errors' => $errors,
             'lastSuccessAt' => $lastSuccess !== null ? Carbon::parse($lastSuccess) : null,
-            'runTypes' => array_keys(config('ozon.sync.types', [])),
+            'runTypes' => array_keys(config('ozon.sync.types', []) + config('wb.sync.types', [])),
         ]);
     }
 

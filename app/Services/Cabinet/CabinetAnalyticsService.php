@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 /**
- * Period-aware analytics over the seller's demo orders and fixture catalog.
+ * Period-aware analytics over the seller's orders and catalog.
  */
 class CabinetAnalyticsService
 {
@@ -58,8 +58,10 @@ class CabinetAnalyticsService
 
     public function usesActualAdvertising(Seller $seller, ?string $marketplace = null): bool
     {
-        return $seller->data_source === 'ozon'
-            && ($marketplace === null || $marketplace === 'ozon');
+        $marketplaces = $this->data->realMarketplaces($seller);
+
+        return $marketplaces !== []
+            && ($marketplace === null || in_array($marketplace, $marketplaces, true));
     }
 
     public function adSpend(
@@ -72,9 +74,13 @@ class CabinetAnalyticsService
             return 0.0;
         }
 
+        $marketplaces = $marketplace !== null
+            ? [$marketplace]
+            : $this->data->realMarketplaces($seller);
+
         return round((float) AdCampaignStat::query()
-            ->whereIn('seller_id', $seller->dataStoreIds())
-            ->where('marketplace', 'ozon')
+            ->whereIn('seller_id', $this->data->realStoreIds($seller))
+            ->whereIn('marketplace', $marketplaces)
             ->whereDate('date', '>=', $start->toDateString())
             ->whereDate('date', '<=', $end->toDateString())
             ->sum('spend'), 2);
@@ -93,11 +99,14 @@ class CabinetAnalyticsService
             return [];
         }
 
+        $marketplaces = $marketplace !== null
+            ? [$marketplace]
+            : $this->data->realMarketplaces($seller);
         $daily = [];
 
         AdCampaignStat::query()
-            ->whereIn('seller_id', $seller->dataStoreIds())
-            ->where('marketplace', 'ozon')
+            ->whereIn('seller_id', $this->data->realStoreIds($seller))
+            ->whereIn('marketplace', $marketplaces)
             ->whereDate('date', '>=', $start->toDateString())
             ->whereDate('date', '<=', $end->toDateString())
             ->get(['date', 'spend'])
@@ -479,26 +488,35 @@ class CabinetAnalyticsService
      */
     public function accountBreakdown(Seller $seller, CarbonInterface $start, CarbonInterface $end, ?string $marketplace = null): array
     {
-        if ($seller->isAggregate() && $seller->data_source === 'ozon') {
-            if ($marketplace !== null && $marketplace !== 'ozon') {
-                return ['rows' => [], 'accounts_count' => 0];
-            }
-
-            $config = config('marketplaces.ozon');
-            $label = __($config['short_label'] ?? $config['label']);
+        if ($seller->isAggregate() && $this->data->realMarketplaces($seller) !== []) {
             $rows = [];
             $totalRevenue = 0.0;
 
-            foreach (Seller::query()->whereIn('id', $seller->aggregateStoreIds())->orderBy('id')->get() as $store) {
-                $totals = $this->aggregate($store, $start, $end, $marketplace)['totals'];
+            foreach (Seller::query()
+                ->whereIn('id', $this->data->realStoreIds($seller))
+                ->orderBy('id')
+                ->get() as $store) {
+                $storeMarketplace = $this->data->realMarketplace($store);
+
+                if ($storeMarketplace === null) {
+                    continue;
+                }
+
+                if ($marketplace !== null && $marketplace !== $storeMarketplace) {
+                    continue;
+                }
+
+                $config = config('marketplaces.'.$storeMarketplace);
+                $label = __($config['short_label'] ?? $config['label']);
+                $totals = $this->aggregate($store, $start, $end, $storeMarketplace)['totals'];
                 $revenue = round((float) $totals['revenue'], 2);
                 $profit = round((float) $totals['net_profit'], 2);
                 $totalRevenue += $revenue;
 
                 $rows[] = [
-                    'id' => 'ozon-'.$store->id,
+                    'id' => $storeMarketplace.'-'.$store->id,
                     'name' => $store->store_name.' · '.$label,
-                    'code' => 'ozon',
+                    'code' => $storeMarketplace,
                     'dot_class' => $config['dot_class'],
                     'revenue' => $revenue,
                     'profit' => $profit,
@@ -944,11 +962,11 @@ class CabinetAnalyticsService
                 $sales = $this->listingSales($seller, $from, $to, $marketplace);
                 $daysInPeriod = max(1, (int) $from->diffInDays($to->startOfDay()) + 1);
 
-                if ($seller->data_source === 'ozon') {
-                    $ozonRows = $this->ozonStockRows($seller, $marketplace, $sales, $daysInPeriod);
+                if ($this->data->realMarketplaces($seller) !== []) {
+                    $realRows = $this->snapshotStockRows($seller, $marketplace, $sales, $daysInPeriod);
 
-                    if ($ozonRows !== []) {
-                        return $ozonRows;
+                    if ($realRows !== []) {
+                        return $realRows;
                     }
                 }
 
@@ -1006,13 +1024,22 @@ class CabinetAnalyticsService
      * @param  array<string, array{units: int, revenue: float}>  $sales
      * @return list<array<string, mixed>>
      */
-    private function ozonStockRows(Seller $seller, ?string $marketplace, array $sales, int $daysInPeriod): array
+    private function snapshotStockRows(Seller $seller, ?string $marketplace, array $sales, int $daysInPeriod): array
     {
+        $marketplaces = $this->data->realMarketplaces($seller);
+
+        if ($marketplace !== null) {
+            if (! in_array($marketplace, $marketplaces, true)) {
+                return [];
+            }
+
+            $marketplaces = [$marketplace];
+        }
+
         $snapshots = ProductStockSnapshot::query()
-            ->whereIn('seller_id', $seller->dataStoreIds())
-            ->where('marketplace', 'ozon')
+            ->whereIn('seller_id', $this->data->realStoreIds($seller))
+            ->whereIn('marketplace', $marketplaces)
             ->current()
-            ->when($marketplace !== null && $marketplace !== 'ozon', fn ($query) => $query->whereRaw('1 = 0'))
             ->orderBy('warehouse_name')
             ->orderBy('sku')
             ->get();
@@ -1022,18 +1049,19 @@ class CabinetAnalyticsService
         }
 
         $catalog = $this->data->catalog($seller);
-        $marketplaceData = $this->data->marketplace('ozon');
         $rows = [];
 
         foreach ($snapshots as $snapshot) {
+            $marketplaceKey = (string) $snapshot->marketplace;
             $sku = (string) ($snapshot->sku ?: ($snapshot->offer_id ?: $snapshot->external_product_id));
-            $listingId = 'ozon:'.$sku;
+            $listingId = $marketplaceKey.':'.$sku;
             $listing = $catalog[$listingId] ?? null;
 
             if ($listing === null) {
                 continue;
             }
 
+            $marketplaceData = $this->data->marketplace($marketplaceKey);
             $units = (int) ($sales[$listingId]['units'] ?? 0);
             $days = $this->daysOfStock(['available' => (int) $snapshot->available], $units, $daysInPeriod);
             $tone = $this->daysTone($days);
@@ -1044,7 +1072,7 @@ class CabinetAnalyticsService
                 'sku' => $sku,
                 'initials' => $listing['initials'],
                 'marketplace' => [
-                    'key' => 'ozon',
+                    'key' => $marketplaceKey,
                     'label' => $marketplaceData['label'],
                     'short_label' => $marketplaceData['short_label'],
                     'dot_class' => $marketplaceData['dot_class'],
@@ -1056,7 +1084,7 @@ class CabinetAnalyticsService
                 'scheme' => (string) $snapshot->scheme,
                 'warehouse' => [
                     'id' => (string) $snapshot->warehouse_id,
-                    'name' => $snapshot->warehouse_name ?: __('mypolka.cabinet.warehouses.ozon'),
+                    'name' => $snapshot->warehouse_name ?: __('mypolka.cabinet.warehouses.'.$marketplaceKey),
                 ],
                 'available' => Format::number((int) $snapshot->available).' '.__('mypolka.cabinet.units.pcs'),
                 'available_raw' => (int) $snapshot->available,
@@ -1093,10 +1121,11 @@ class CabinetAnalyticsService
 
         [$from, $to] = $period->range();
         $points = [];
+        $marketplace = (string) $listing['marketplace'];
         $currentAvailable = (int) $listing['available'];
         $currentInTransit = (int) $listing['in_transit'];
         $currentSnapshot = null;
-        $warehouseName = $listing['warehouse_name'] ?: __('mypolka.cabinet.warehouses.ozon');
+        $warehouseName = $listing['warehouse_name'] ?: __('mypolka.cabinet.warehouses.'.$marketplace);
 
         if ($seller->usesDemoData()) {
             $points = $this->demoStockPoints($seller, $listingId, $warehouseId, $scheme, $from, $to, $currentAvailable, $currentInTransit);
@@ -1104,7 +1133,7 @@ class CabinetAnalyticsService
             $listingSellerId = (int) ($listing['seller_id'] ?? $seller->id);
             $snapshots = ProductStockSnapshot::query()
                 ->where('seller_id', $listingSellerId)
-                ->where('marketplace', 'ozon')
+                ->where('marketplace', $marketplace)
                 ->where('sku', (string) $listing['sku'])
                 ->where('warehouse_id', $warehouseId)
                 ->where('scheme', $scheme)
@@ -1116,7 +1145,7 @@ class CabinetAnalyticsService
                 ->get();
             $currentSnapshot = ProductStockSnapshot::query()
                 ->where('seller_id', $listingSellerId)
-                ->where('marketplace', 'ozon')
+                ->where('marketplace', $marketplace)
                 ->where('sku', (string) $listing['sku'])
                 ->where('warehouse_id', $warehouseId)
                 ->where('scheme', $scheme)
@@ -1412,20 +1441,17 @@ class CabinetAnalyticsService
     }
 
     /**
-     * Ozon stores have a single marketplace. Using that key internally lets
-     * the overview, breakdowns and alerts share one aggregate pass instead of
-     * computing the same figures once for "all" and again for Ozon.
+     * Real stores have a single marketplace each. Using that key internally
+     * lets the overview, breakdowns and alerts share one aggregate pass
+     * instead of computing the same figures once for "all" and again for it.
      */
     private function normalizedMarketplace(Seller $seller, ?string $marketplace): ?string
     {
-        if ($marketplace !== null || $seller->data_source !== 'ozon') {
+        if ($marketplace !== null) {
             return $marketplace;
         }
 
-        $keys = array_values(array_unique(array_column(
-            $this->data->accounts($seller),
-            'marketplace',
-        )));
+        $keys = $this->data->realMarketplaces($seller);
 
         return count($keys) === 1 ? $keys[0] : null;
     }

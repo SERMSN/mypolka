@@ -335,7 +335,7 @@ class CabinetReadCache
         // Demo replies and alert resolutions are stored in the session. Keep
         // those counters scoped to the session so they cannot leak between
         // two browser sessions of the same account.
-        if ($type === 'counters' && $seller->data_source !== 'ozon') {
+        if ($type === 'counters' && ! $seller->usesRealData()) {
             $parts[] = 'session_'.$this->sessionId();
         }
 

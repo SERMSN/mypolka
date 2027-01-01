@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 /**
- * Per-seller advertising fixture: campaigns and deterministic daily stats.
+ * Per-seller advertising: demo fixtures and synced marketplace campaigns.
  */
 class CabinetAdvertisingService
 {
@@ -57,7 +57,7 @@ class CabinetAdvertisingService
         usort($rows, fn (array $a, array $b): int => $b['aggregate']['spend'] <=> $a['aggregate']['spend']);
 
         $top = array_map(fn (array $row): array => $this->topCampaign($row['campaign'], $row['aggregate']), array_slice($rows, 0, 3));
-        $notice = $seller->data_source === 'ozon' && $campaigns === []
+        $notice = $this->data->realMarketplaces($seller) !== [] && $campaigns === []
             ? __('mypolka.cabinet.advertising.notice.empty')
             : null;
 
@@ -135,8 +135,8 @@ class CabinetAdvertisingService
 
         [$from, $to] = $period->range();
         $aggregate = $this->aggregate($seller, $campaign, $from, $to);
-        $isOzon = $this->usesOzonCampaign($seller, $campaign);
-        $ozonStats = $isOzon ? $this->ozonDailyStats($campaign, $from, $to) : [];
+        $isReal = $this->usesRealCampaign($seller, $campaign);
+        $realStats = $isReal ? $this->realDailyStats($campaign, $from, $to) : [];
         $labels = [];
         $spend = [];
         $revenue = [];
@@ -144,8 +144,8 @@ class CabinetAdvertisingService
         $last = $to->startOfDay();
 
         while ($cursor->lte($last)) {
-            $stat = $isOzon
-                ? ($ozonStats[$cursor->toDateString()] ?? $this->emptyStat())
+            $stat = $isReal
+                ? ($realStats[$cursor->toDateString()] ?? $this->emptyStat())
                 : $this->dailyStat($campaign, $cursor);
             $labels[] = Format::dayMonth($cursor);
             $spend[] = $stat['spend'];
@@ -178,8 +178,8 @@ class CabinetAdvertisingService
             return $this->campaigns[$seller->id];
         }
 
-        if ($seller->data_source === 'ozon') {
-            return $this->campaigns[$seller->id] = $this->ozonCampaigns($seller);
+        if ($this->data->realMarketplaces($seller) !== []) {
+            return $this->campaigns[$seller->id] = $this->realCampaigns($seller);
         }
 
         if (! $seller->usesDemoData()) {
@@ -252,21 +252,25 @@ class CabinetAdvertisingService
     /**
      * @return list<array<string, mixed>>
      */
-    private function ozonCampaigns(Seller $seller): array
+    private function realCampaigns(Seller $seller): array
     {
-        $config = config('marketplaces.ozon');
-        $label = __($config['short_label'] ?? $config['label']);
+        $marketplaces = $this->data->realMarketplaces($seller);
         $stores = Seller::query()
-            ->whereIn('id', $seller->dataStoreIds())
+            ->whereIn('id', $this->data->realStoreIds($seller))
             ->get()
             ->keyBy('id');
 
         return AdCampaign::query()
-            ->whereIn('seller_id', $seller->dataStoreIds())
-            ->where('marketplace', 'ozon')
+            ->whereIn('seller_id', $this->data->realStoreIds($seller))
+            ->whereIn('marketplace', $marketplaces)
             ->orderBy('name')
             ->get()
-            ->map(function (AdCampaign $campaign) use ($stores, $seller, $label): array {
+            ->map(function (AdCampaign $campaign) use ($stores, $seller, $marketplaces): array {
+                $marketplace = in_array($campaign->marketplace, $marketplaces, true)
+                    ? $campaign->marketplace
+                    : $marketplaces[0];
+                $config = config('marketplaces.'.$marketplace);
+                $label = __($config['short_label'] ?? $config['label']);
                 $store = $stores->get($campaign->seller_id);
                 $storeName = $store !== null
                     ? $store->store_name.' · '.$label
@@ -277,9 +281,9 @@ class CabinetAdvertisingService
                     'db_id' => $campaign->getKey(),
                     'name' => $campaign->name,
                     'seller_id' => (int) $campaign->seller_id,
-                    'account_id' => 'ozon-'.$campaign->seller_id,
+                    'account_id' => $marketplace.'-'.$campaign->seller_id,
                     'account_name' => $storeName,
-                    'marketplace' => 'ozon',
+                    'marketplace' => $marketplace,
                     'type' => $campaign->type,
                     'status' => $campaign->status,
                     'daily_budget' => $campaign->daily_budget !== null ? (float) $campaign->daily_budget : 0.0,
@@ -298,21 +302,25 @@ class CabinetAdvertisingService
     /**
      * @param  array<string, mixed>  $campaign
      */
-    private function usesOzonCampaign(Seller $seller, array $campaign): bool
+    private function usesRealCampaign(Seller $seller, array $campaign): bool
     {
-        return $seller->data_source === 'ozon' && ($campaign['marketplace'] ?? null) === 'ozon';
+        $marketplace = $campaign['marketplace'] ?? null;
+
+        return $marketplace !== null
+            && in_array($marketplace, $this->data->realMarketplaces($seller), true);
     }
 
     /**
      * @param  array<string, mixed>  $campaign
      * @return array<string, array{impressions: int, clicks: int, spend: float, revenue: float, orders: int}>
      */
-    private function ozonDailyStats(array $campaign, CarbonInterface $start, CarbonInterface $end): array
+    private function realDailyStats(array $campaign, CarbonInterface $start, CarbonInterface $end): array
     {
         $stats = [];
 
         AdCampaignStat::query()
             ->where('campaign_id', $campaign['db_id'])
+            ->where('marketplace', $campaign['marketplace'])
             ->whereDate('date', '>=', $start->toDateString())
             ->whereDate('date', '<=', $end->toDateString())
             ->get()
@@ -371,9 +379,10 @@ class CabinetAdvertisingService
             return $this->aggregates[$cacheKey];
         }
 
-        if ($this->usesOzonCampaign($seller, $campaign)) {
+        if ($this->usesRealCampaign($seller, $campaign)) {
             $rows = AdCampaignStat::query()
                 ->where('campaign_id', $campaign['db_id'])
+                ->where('marketplace', $campaign['marketplace'])
                 ->whereDate('date', '>=', $start->toDateString())
                 ->whereDate('date', '<=', $end->toDateString())
                 ->get(['impressions', 'clicks', 'spend', 'orders', 'revenue']);

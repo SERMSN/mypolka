@@ -104,12 +104,12 @@
                                             {{ __('mypolka.stores.orders') }}:
                                             <strong class="font-medium text-gray-700 dark:text-gray-300">{{ Format::number($store->orders_count ?? 0) }}</strong>
                                         </span>
-                                        @if ($store->data_source === 'ozon' && $store->ozon_company_name)
+                                        @if ($store->usesRealData() && $store->ozon_company_name)
                                             <span class="max-w-[260px] truncate">
                                                 {{ __('mypolka.stores.connection.company') }}: {{ $store->ozon_company_name }}
                                             </span>
                                         @endif
-                                        @if ($store->data_source === 'ozon')
+                                        @if ($store->usesRealData())
                                             <span>
                                                 {{ __('mypolka.stores.syncCatalog.lastSynced') }}:
                                                 @if ($store->last_synced_at)
@@ -137,7 +137,7 @@
                                 </div>
                             </div>
 
-                            @if ($store->data_source === 'ozon')
+                            @if ($store->usesRealData())
                                 <div class="w-full shrink-0 xl:w-80">
                                     <div class="grid gap-2 rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs dark:border-gray-800 dark:bg-white/[0.02]">
                                         <div class="flex items-center justify-between gap-4">
@@ -208,7 +208,7 @@
                                 {{ __('mypolka.stores.settings') }}
                             </x-ui.button>
 
-                            @if ($store->data_source === 'ozon')
+                            @if ($store->usesRealData())
                                 <form method="POST" action="{{ route('stores.check', $store) }}">
                                     @csrf
                                     <x-ui.button type="submit" variant="outline" size="xs">
@@ -218,7 +218,7 @@
                                 </form>
                             @endif
 
-                            @if ($store->data_source === 'ozon' && $store->connection_status === 'connected')
+                            @if ($store->usesRealData() && $store->connection_status === 'connected')
                                 <form method="POST" action="{{ route('stores.sync-catalog', $store) }}">
                                     @csrf
                                     <x-ui.button type="submit" variant="outline" size="xs">
@@ -228,7 +228,7 @@
                                 </form>
                             @endif
 
-                            @if ($store->data_source === 'ozon')
+                            @if ($store->usesRealData())
                                 <x-ui.button as="a" :href="route('stores.operations', $store)" variant="outline" size="xs">
                                     <x-svg.list class="size-4" />
                                     {{ __('mypolka.stores.operations.button') }}

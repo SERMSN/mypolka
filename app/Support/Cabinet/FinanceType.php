@@ -75,4 +75,49 @@ enum FinanceType: string
             default => self::Other,
         };
     }
+
+    /**
+     * WB accruals normally carry a FinanceType value in `category`; fall back
+     * to the report type name and component id for older rows.
+     */
+    public static function fromWbType(
+        ?string $category,
+        ?string $typeName = null,
+        int|string|null $typeId = null,
+    ): self {
+        if ($category !== null) {
+            $type = self::tryFrom(mb_strtolower(trim($category)));
+
+            if ($type !== null) {
+                return $type;
+            }
+        }
+
+        $name = mb_strtolower(trim((string) $typeName));
+
+        if ($name !== '') {
+            $type = match (true) {
+                str_contains($name, 'commission') || str_contains($name, 'комисс') => self::Commission,
+                str_contains($name, 'logistic') || str_contains($name, 'логист') || str_contains($name, 'delivery') || str_contains($name, 'доставк') => self::Logistics,
+                str_contains($name, 'storage') || str_contains($name, 'хранен') => self::Storage,
+                str_contains($name, 'acquiring') || str_contains($name, 'эквайр') => self::Acquiring,
+                str_contains($name, 'penalt') || str_contains($name, 'штраф') => self::Penalty,
+                str_contains($name, 'refund') || str_contains($name, 'возврат') => self::Refund,
+                str_contains($name, 'payout') || str_contains($name, 'выплат') => self::Payout,
+                str_contains($name, 'adjust') || str_contains($name, 'корректир') => self::Adjustment,
+                str_contains($name, 'sale') || str_contains($name, 'продаж') || str_contains($name, 'реализац') || str_contains($name, 'retail') => self::Sale,
+                default => null,
+            };
+
+            if ($type !== null) {
+                return $type;
+            }
+        }
+
+        if ($typeId !== null && $typeId !== '') {
+            return self::fromOzonTypeId($typeId);
+        }
+
+        return self::Other;
+    }
 }

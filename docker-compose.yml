@@ -104,6 +104,49 @@ services:
             retries: 5
             start_period: 5s
         restart: unless-stopped
+    mock-wb:
+        build:
+            context: './vendor/laravel/sail/runtimes/8.4'
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP}'
+        image: 'sail-8.4/app'
+        working_dir: /app
+        entrypoint: ['python3', 'server.py']
+        volumes:
+            - './mock-wb:/app'
+            - 'mock-wb-data:/app/data'
+        environment:
+            MOCK_WB_HOST: '0.0.0.0'
+            MOCK_WB_PORT: '8090'
+            MOCK_WB_DB: '/app/data/wb.sqlite'
+            MOCK_WB_JWT_SECRET: '${MOCK_WB_JWT_SECRET:-mock-wb-jwt-secret}'
+        ports:
+            - '${FORWARD_MOCK_WB_PORT:-8092}:8090'
+        networks:
+            sail:
+                aliases:
+                    - common-api.wb-mock.test
+                    - content-api.wb-mock.test
+                    - discounts-prices-api.wb-mock.test
+                    - marketplace-api.wb-mock.test
+                    - seller-analytics-api.wb-mock.test
+                    - finance-api.wb-mock.test
+                    - advert-api.wb-mock.test
+                    - feedbacks-api.wb-mock.test
+                    - returns-api.wb-mock.test
+                    - statistics-api.wb-mock.test
+        healthcheck:
+            test:
+                - CMD
+                - python3
+                - -c
+                - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/__mock/health')"
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 5s
+        restart: unless-stopped
     queue:
         build:
             context: './vendor/laravel/sail/runtimes/8.4'
@@ -153,4 +196,6 @@ volumes:
     sail-redis:
         driver: local
     mock-ozon-data:
+        driver: local
+    mock-wb-data:
         driver: local

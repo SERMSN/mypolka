@@ -14,6 +14,10 @@ Schedule::command('ozon:sync-dispatch')
     ->everyMinute()
     ->withoutOverlapping();
 
+Schedule::command('wb:sync-dispatch')
+    ->everyMinute()
+    ->withoutOverlapping();
+
 Schedule::call(function () {
     Cache::forever(SystemHealthService::SCHEDULER_HEARTBEAT, now()->toIso8601String());
 })->everyMinute();

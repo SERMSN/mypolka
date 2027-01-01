@@ -26,6 +26,7 @@
     @php
         $dataSource = match ($store->data_source) {
             'ozon' => __('mypolka.admin.stores.dataSources.ozon'),
+            'wb' => __('mypolka.admin.stores.dataSources.wb'),
             'demo' => __('mypolka.admin.stores.dataSources.demo'),
             default => $store->data_source ?: '—',
         };
@@ -129,20 +130,22 @@
                 </p>
             </div>
 
-            @if (! $isOzon)
+            @if (! $isReal)
                 <p class="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-300">
                     {{ __('mypolka.admin.stores.connection.unsupported') }}
                 </p>
             @else
                 <div class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-                    <div>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.clientId') }}</p>
-                        <p class="mt-1 break-all font-medium text-gray-800 dark:text-white/90">{{ $store->client_id ?: '—' }}</p>
-                    </div>
-                    <div>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.performanceClientId') }}</p>
-                        <p class="mt-1 break-all font-medium text-gray-800 dark:text-white/90">{{ $store->performance_client_id ?: '—' }}</p>
-                    </div>
+                    @if ($isOzon)
+                        <div>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.clientId') }}</p>
+                            <p class="mt-1 break-all font-medium text-gray-800 dark:text-white/90">{{ $store->client_id ?: '—' }}</p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.performanceClientId') }}</p>
+                            <p class="mt-1 break-all font-medium text-gray-800 dark:text-white/90">{{ $store->performance_client_id ?: '—' }}</p>
+                        </div>
+                    @endif
                     <div class="sm:col-span-2">
                         <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.apiKey') }}</p>
                         @if ($store->hasApiKey())
@@ -176,8 +179,9 @@
                             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.notConfigured') }}</p>
                         @endif
                     </div>
-                    <div class="sm:col-span-2">
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.performanceSecret') }}</p>
+                    @if ($isOzon)
+                        <div class="sm:col-span-2">
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.performanceSecret') }}</p>
                         @if ($store->hasPerformanceClientSecret())
                             <div class="mt-1 flex items-start gap-2"
                                 x-data="{ show: false, copied: false }">
@@ -205,10 +209,11 @@
                                     </button>
                                 </div>
                             </div>
-                        @else
-                            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.notConfigured') }}</p>
-                        @endif
-                    </div>
+                            @else
+                                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.stores.connection.notConfigured') }}</p>
+                            @endif
+                        </div>
+                    @endif
                 </div>
 
                 <div class="border-t border-gray-100 pt-5 dark:border-gray-800">
@@ -342,7 +347,7 @@
                                 {{ $run->finished_at ? Format::dateTime($run->finished_at) : '—' }}
                             </td>
                             <td class="px-5 py-3.5 text-end">
-                                @if ($isOzon && in_array($run->status, [\App\Models\SyncRun::STATUS_FAILED, \App\Models\SyncRun::STATUS_PARTIAL], true))
+                                @if ($isReal && in_array($run->status, [\App\Models\SyncRun::STATUS_FAILED, \App\Models\SyncRun::STATUS_PARTIAL], true))
                                     <form method="POST" action="{{ route('admin.stores.sync-runs.retry', [$store, $run]) }}">
                                         @csrf
                                         <x-ui.button type="submit" variant="outline" size="xs">

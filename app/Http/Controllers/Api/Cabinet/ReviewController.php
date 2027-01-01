@@ -11,6 +11,7 @@ use App\Services\Cabinet\CabinetReadCache;
 use App\Services\Cabinet\CabinetReviewService;
 use App\Services\Ozon\OzonApiException;
 use App\Services\Subscriptions\ProductAccessService;
+use App\Services\Wb\WbApiException;
 use App\Support\Cabinet\CabinetTable;
 use Illuminate\Http\JsonResponse;
 
@@ -30,7 +31,7 @@ class ReviewController extends Controller
             $period,
             $marketplace,
             fn (): array => $service->insights($seller, $period, $marketplace),
-            $seller->data_source !== 'ozon',
+            ! $seller->usesRealData(),
         );
 
         return response()->json([
@@ -130,7 +131,7 @@ class ReviewController extends Controller
 
         try {
             $replied = $service->reply($seller, $review, $answer);
-        } catch (OzonApiException $exception) {
+        } catch (OzonApiException|WbApiException $exception) {
             return response()->json([
                 'message' => $exception->status === 403
                     ? __('mypolka.cabinet.reviews.availability.unavailable')

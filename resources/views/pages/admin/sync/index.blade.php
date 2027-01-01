@@ -91,7 +91,7 @@
                 <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">{{ __('mypolka.admin.sync.storesTitle') }}</h2>
                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('mypolka.admin.sync.storesHint') }}</p>
             </div>
-            <a href="{{ route('admin.stores.index', ['marketplace' => 'ozon']) }}"
+            <a href="{{ route('admin.stores.index') }}"
                 class="text-sm font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400 dark:hover:text-brand-300">
                 {{ __('mypolka.admin.sync.openStores') }}
             </a>

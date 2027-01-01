@@ -9,7 +9,7 @@ use App\Support\Format;
 use App\Support\Ui\BadgeVariants;
 
 /**
- * Deterministic product-card quality checklist for the demo catalog.
+ * Product-card quality checklist for demo fixtures and real catalog rows.
  */
 class CabinetProductCardService
 {
@@ -28,12 +28,13 @@ class CabinetProductCardService
             $seller,
             $marketplace,
             function () use ($seller, $marketplace): array {
+                $realStore = $this->data->realMarketplaces($seller) !== [];
                 $quality = [];
                 $noPhoto = 0;
                 $noBrand = 0;
 
                 foreach ($this->listings($seller, $marketplace) as $listing) {
-                    $item = $this->quality($listing, $seller->data_source === 'ozon');
+                    $item = $this->quality($listing, $realStore);
                     $quality[] = $item;
                     $noPhoto += $listing['photo_count'] > 0 ? 0 : 1;
                     $noBrand += filled($listing['brand']) ? 0 : 1;
@@ -170,10 +171,11 @@ class CabinetProductCardService
             $seller,
             $marketplace,
             function () use ($seller, $marketplace): array {
+                $realStore = $this->data->realMarketplaces($seller) !== [];
                 $rows = [];
 
                 foreach ($this->listings($seller, $marketplace) as $listing) {
-                    $quality = $this->quality($listing, $seller->data_source === 'ozon');
+                    $quality = $this->quality($listing, $realStore);
                     $status = CardQualityStatus::from($quality['status']);
                     $issues = count($quality['missing_keys']);
 
@@ -227,8 +229,8 @@ class CabinetProductCardService
             return null;
         }
 
-        $ozonStore = $seller->data_source === 'ozon';
-        $quality = $this->quality($listing, $ozonStore);
+        $realStore = $this->data->realMarketplaces($seller) !== [];
+        $quality = $this->quality($listing, $realStore);
         $status = CardQualityStatus::from($quality['status']);
 
         return [
@@ -269,8 +271,8 @@ class CabinetProductCardService
                 'characteristics_count' => $listing['characteristics_count'],
                 'has_seo_title' => $listing['has_seo_title'],
                 'has_seo_description' => $listing['has_seo_description'],
-                'supports_seo' => ! $ozonStore,
-                'supports_content_rating' => $ozonStore,
+                'supports_seo' => ! $realStore,
+                'supports_content_rating' => $realStore,
                 'content_rating' => $listing['content_rating'] ?? null,
                 'content_rating_formatted' => ($listing['content_rating'] ?? null) !== null
                     && (float) $listing['content_rating'] > 0
@@ -289,9 +291,9 @@ class CabinetProductCardService
      * @param  array<string, mixed>  $listing
      * @return array{percent: int, rating: int, score: int, status: string, checks: list<array<string, mixed>>, missing_keys: list<string>, hints: list<string>}
      */
-    public function quality(array $listing, bool $ozonStore = false): array
+    public function quality(array $listing, bool $realStore = false): array
     {
-        if ($ozonStore) {
+        if ($realStore) {
             $checks = [
                 $this->check(CardCheck::Title, mb_strlen((string) $listing['name']) >= 15),
                 $this->check(CardCheck::Brand, filled($listing['brand'])),

@@ -30,6 +30,26 @@ enum AdStatus: string
         };
     }
 
+    public static function fromWbStatus(int|string|null $status): self
+    {
+        if (is_string($status)) {
+            $type = self::tryFrom(mb_strtolower(trim($status)));
+
+            if ($type !== null) {
+                return $type;
+            }
+        }
+
+        return match ((int) $status) {
+            9 => self::Active,
+            11 => self::Paused,
+            7, -1 => self::Archived,
+            8 => self::Stopped,
+            4 => self::Inactive,
+            default => self::Inactive,
+        };
+    }
+
     public function label(): string
     {
         return __('mypolka.cabinet.advertising.statuses.'.$this->value);

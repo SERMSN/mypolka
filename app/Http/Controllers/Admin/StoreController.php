@@ -11,6 +11,9 @@ use App\Services\Ozon\OzonApiException;
 use App\Services\Ozon\OzonConnectionService;
 use App\Services\Ozon\OzonOperationsService;
 use App\Services\Ozon\OzonSyncDispatcher;
+use App\Services\Wb\WbApiException;
+use App\Services\Wb\WbConnectionService;
+use App\Services\Wb\WbSyncDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -60,13 +63,15 @@ class StoreController extends Controller
     public function show(Seller $store, OzonOperationsService $operations): View
     {
         $store->load(['user.subscription.plan', 'latestSyncRun.latestError'])->loadCount(['orders', 'products']);
+        $isReal = $store->usesRealData();
         $isOzon = $store->marketplace === 'ozon' && $store->data_source === 'ozon';
 
         return view('pages.admin.stores.show', [
             'title' => __('mypolka.admin.stores.showTitle'),
             'store' => $store,
-            'operations' => $isOzon ? $operations->forStore($store) : null,
+            'operations' => $isReal ? $operations->forStore($store) : null,
             'isOzon' => $isOzon,
+            'isReal' => $isReal,
             'runs' => SyncRun::query()
                 ->where('seller_id', $store->id)
                 ->with('latestError')
@@ -87,13 +92,16 @@ class StoreController extends Controller
         Request $request,
         Seller $store,
         OzonConnectionService $connection,
+        WbConnectionService $wbConnection,
         AdminAuditLogger $audit,
     ): RedirectResponse {
-        if (! $this->isOzon($store)) {
+        if (! $this->isReal($store)) {
             return $this->storeRedirect($store)->with('error', __('mypolka.stores.connection.unsupported'));
         }
 
-        $result = $connection->check($store);
+        $result = $store->isWildberries()
+            ? $wbConnection->check($store)
+            : $connection->check($store);
         $audit->log($request->user('admin'), 'admin.stores.check', $store, [
             'ok' => $result['ok'],
             'message' => $result['message'],
@@ -109,9 +117,10 @@ class StoreController extends Controller
         Request $request,
         Seller $store,
         OzonSyncDispatcher $dispatcher,
+        WbSyncDispatcher $wbDispatcher,
         AdminAuditLogger $audit,
     ): RedirectResponse {
-        if (! $this->isOzon($store)) {
+        if (! $this->isReal($store)) {
             return $this->storeRedirect($store)->with('error', __('mypolka.stores.syncCatalog.unsupported'));
         }
 
@@ -120,8 +129,8 @@ class StoreController extends Controller
         }
 
         try {
-            $run = $dispatcher->dispatch($store, 'catalog', 'manual');
-        } catch (OzonApiException $exception) {
+            $run = $this->dispatchSync($store, 'catalog', 'manual', $dispatcher, $wbDispatcher);
+        } catch (OzonApiException|WbApiException $exception) {
             report($exception);
 
             return $this->storeRedirect($store)->with('error', __('mypolka.stores.syncCatalog.failed'));
@@ -143,11 +152,12 @@ class StoreController extends Controller
         Seller $store,
         SyncRun $run,
         OzonSyncDispatcher $dispatcher,
+        WbSyncDispatcher $wbDispatcher,
         AdminAuditLogger $audit,
     ): RedirectResponse {
         abort_unless($run->seller_id === $store->id, 404);
 
-        if (! $this->isOzon($store)) {
+        if (! $this->isReal($store)) {
             return $this->storeRedirect($store)->with('error', __('mypolka.stores.operations.unsupported'));
         }
 
@@ -156,8 +166,8 @@ class StoreController extends Controller
         }
 
         try {
-            $queued = $dispatcher->dispatch($store, $run->type, $run->mode);
-        } catch (OzonApiException $exception) {
+            $queued = $this->dispatchSync($store, $run->type, $run->mode, $dispatcher, $wbDispatcher);
+        } catch (OzonApiException|WbApiException $exception) {
             report($exception);
 
             return $this->storeRedirect($store)->with('error', __('mypolka.stores.operations.retry.failed'));
@@ -180,21 +190,24 @@ class StoreController extends Controller
         Request $request,
         Seller $store,
         OzonSyncDispatcher $dispatcher,
+        WbSyncDispatcher $wbDispatcher,
         AdminAuditLogger $audit,
     ): RedirectResponse {
         $type = (string) $request->input('type', '');
 
-        if (! $this->isOzon($store)) {
+        if (! $this->isReal($store)) {
             return $this->storeRedirect($store)->with('error', __('mypolka.stores.operations.unsupported'));
         }
 
-        if ($type === '' || ! config('ozon.sync.types.'.$type.'.enabled', false)) {
+        $configPrefix = $store->isWildberries() ? 'wb' : 'ozon';
+
+        if ($type === '' || ! config($configPrefix.'.sync.types.'.$type.'.enabled', false)) {
             return $this->storeRedirect($store)->with('error', __('mypolka.stores.operations.reconcile.unsupported'));
         }
 
         try {
-            $queued = $dispatcher->dispatch($store, $type, 'reconciliation');
-        } catch (OzonApiException $exception) {
+            $queued = $this->dispatchSync($store, $type, 'reconciliation', $dispatcher, $wbDispatcher);
+        } catch (OzonApiException|WbApiException $exception) {
             report($exception);
 
             return $this->storeRedirect($store)->with('error', __('mypolka.stores.operations.reconcile.failed'));
@@ -212,9 +225,21 @@ class StoreController extends Controller
         return $this->storeRedirect($store)->with('status', __('mypolka.stores.operations.reconcile.queued'));
     }
 
-    private function isOzon(Seller $store): bool
+    private function isReal(Seller $store): bool
     {
-        return $store->marketplace === 'ozon' && $store->data_source === 'ozon';
+        return $store->usesRealData();
+    }
+
+    private function dispatchSync(
+        Seller $store,
+        string $type,
+        string $mode,
+        OzonSyncDispatcher $dispatcher,
+        WbSyncDispatcher $wbDispatcher,
+    ): ?SyncRun {
+        return $store->isWildberries()
+            ? $wbDispatcher->dispatch($store, $type, $mode)
+            : $dispatcher->dispatch($store, $type, $mode);
     }
 
     private function storeRedirect(Seller $store): RedirectResponse

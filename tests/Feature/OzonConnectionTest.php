@@ -163,7 +163,7 @@ test('a new Ozon store receives Ozon data source and Performance credentials', f
     Http::assertSentCount(4);
 });
 
-test('a new non-Ozon store uses an empty data source and does not send credentials to Ozon', function () {
+test('a new Wildberries store uses the WB data source and does not call Ozon', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -176,7 +176,7 @@ test('a new non-Ozon store uses an empty data source and does not send credentia
 
     $store = $user->stores()->where('store_name', 'WB Store')->first();
 
-    expect($store->data_source)->toBe('none')
+    expect($store->data_source)->toBe('wb')
         ->and($store->connection_status)->toBe('unchecked');
 });
 

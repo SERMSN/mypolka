@@ -61,6 +61,6 @@ class StoreOperationsController extends Controller
     private function ensureOwnedOzonStore(Request $request, Seller $store): void
     {
         abort_unless($store->user_id === $request->user()->id, 404);
-        abort_unless($store->marketplace === 'ozon' && $store->data_source === 'ozon', 404);
+        abort_unless($store->usesRealData(), 404);
     }
 }

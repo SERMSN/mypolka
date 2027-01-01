@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Cash-flow ledger derived from demo orders or Ozon accrual rows.
+ * Cash-flow ledger derived from demo orders or synced finance accrual rows.
  */
 class CabinetFinanceService
 {
@@ -230,8 +230,8 @@ class CabinetFinanceService
      */
     private function buildTransactions(Seller $seller, ?CabinetPeriod $period): array
     {
-        if ($seller->data_source === 'ozon') {
-            return $this->ozonTransactions($seller, $period);
+        if ($this->data->realMarketplaces($seller) !== []) {
+            return $this->realTransactions($seller, $period);
         }
 
         $accounts = $this->data->accounts($seller);
@@ -371,18 +371,18 @@ class CabinetFinanceService
     /**
      * @return list<array<string, mixed>>
      */
-    private function ozonTransactions(Seller $seller, ?CabinetPeriod $period = null): array
+    private function realTransactions(Seller $seller, ?CabinetPeriod $period = null): array
     {
-        $config = config('marketplaces.ozon');
-        $label = __($config['short_label'] ?? $config['label']);
+        $marketplaces = $this->data->realMarketplaces($seller);
+        $storeIds = $this->data->realStoreIds($seller);
         $stores = Seller::query()
-            ->whereIn('id', $seller->dataStoreIds())
+            ->whereIn('id', $storeIds)
             ->get()
             ->keyBy('id');
 
         $accruals = DB::table('finance_accruals')
-            ->whereIn('seller_id', $seller->dataStoreIds())
-            ->where('marketplace', 'ozon')
+            ->whereIn('seller_id', $storeIds)
+            ->whereIn('marketplace', $marketplaces)
             ->when($period !== null, function ($query) use ($period): void {
                 [$from, $to] = $period->range();
                 $query->whereBetween('accrual_date', [$from->toDateString(), $to->toDateString()]);
@@ -397,6 +397,7 @@ class CabinetFinanceService
                 'accrual_date',
                 'type_id',
                 'type_name',
+                'category',
                 'amount',
                 'sku',
             ]);
@@ -413,26 +414,30 @@ class CabinetFinanceService
         }
 
         return $accruals
-            ->map(function (object $accrual) use ($seller, $stores, $label): array {
+            ->map(function (object $accrual) use ($seller, $stores): array {
+                $marketplace = (string) $accrual->marketplace;
+                $config = config('marketplaces.'.$marketplace);
+                $label = __($config['short_label'] ?? $config['label']);
                 $occurredAt = CarbonImmutable::parse($accrual->accrual_date)->setTime(12, 0);
-                $type = FinanceType::fromOzonTypeId((int) $accrual->type_id);
+                $type = $this->financeTypeForAccrual($accrual);
                 $store = $stores->get($accrual->seller_id);
                 $storeName = $store !== null
                     ? $store->store_name.' · '.$label
                     : $seller->store_name.' · '.$label;
-                $accountId = 'ozon-'.$accrual->seller_id;
+                $accountId = $marketplace.'-'.$accrual->seller_id;
 
                 return [
-                    'id' => 'ozon-accrual-'.$accrual->id,
+                    'id' => $marketplace.'-accrual-'.$accrual->id,
                     'occurred_at' => $occurredAt,
                     'date' => $occurredAt->toDateString(),
                     'type' => $type->value,
                     'amount' => round((float) $accrual->amount, 2),
                     'account_id' => $accountId,
                     'store' => $storeName,
-                    'marketplace' => 'ozon',
+                    'marketplace' => $marketplace,
                     'document' => sprintf(
-                        'OZON-%s-%s',
+                        '%s-%s-%s',
+                        $marketplace === 'ozon' ? 'OZON' : 'WB',
                         $accrual->accrual_id ?: $accrual->id,
                         $accrual->type_id ?? 0,
                     ),
@@ -441,6 +446,19 @@ class CabinetFinanceService
             })
             ->values()
             ->all();
+    }
+
+    private function financeTypeForAccrual(object $accrual): FinanceType
+    {
+        if ((string) $accrual->marketplace === 'wildberries') {
+            return FinanceType::fromWbType(
+                $accrual->category ?? null,
+                $accrual->type_name ?? null,
+                $accrual->type_id ?? null,
+            );
+        }
+
+        return FinanceType::fromOzonTypeId((int) ($accrual->type_id ?? 0));
     }
 
     /**

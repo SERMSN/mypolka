@@ -6,10 +6,10 @@
 The seller cabinet now covers stage 1 (overview, orders, products, stocks, finance), stage 2
 (advertising, prices, reviews, alerts), stage 3 (unit economics, product cards, reports) and
 account-level multi-store management. Demo-store cabinet data is deterministic per store and
-read-only; Ozon-source stores read their synced catalog, postings, finance, advertising and
-reviews from local tables.
-Demo review replies and resolved alerts are kept in the current browser session; Ozon replies
-and Ozon alert resolutions are persisted locally.
+read-only; Ozon- and Wildberries-source stores read their synced catalog, postings, finance,
+advertising and reviews from local tables.
+Demo review replies and resolved alerts are kept in the current browser session; Ozon and WB
+replies and alert resolutions are persisted locally.
 
 ## Roadmap
 
@@ -26,8 +26,10 @@ and Ozon alert resolutions are persisted locally.
    Stage 8.0–8.4 are closed: DB-backed business settings, seeded subscription plans,
    trial creation, existing-account backfill, subscription lifecycle and store/marketplace
    limits, product limits, expired mode and subscription UI. Remaining Stage 8 work is admin
-   settings; payment provider integration is a future phase. Wildberries/Yandex integration
-   and production hardening remain.
+   settings; payment provider integration is a future phase. Wildberries integration is
+   implemented (Stage 5) on top of the `mock-wb` Stage 4 mock: connection, catalog, prices,
+   stocks, orders, returns, finance, advertising, reviews, ratings, operations and cabinet pages.
+   Yandex integration and production hardening remain.
 
 ## Admin panel
 
@@ -39,7 +41,7 @@ and Ozon alert resolutions are persisted locally.
   ru and en.
 - **Admin 1.1 — closed:** seller users list/search/filters, user card with subscription and
   usage, manual store limit override, block/unblock with login protection and audit, stores
-  list/search/filters, store card with read-only API credentials, Ozon diagnostics and
+  list/search/filters, store card with read-only API credentials, API diagnostics and
   check/sync/retry/reconcile actions.
 - **Admin 1.2 — closed:** plans CRUD with RU/EN content, price and limit fields, visibility
   and deletion guards; subscriptions list/filters/card; manual plan assignment, switching,
@@ -47,7 +49,7 @@ and Ozon alert resolutions are persisted locally.
 - **Admin 1.3 — closed:** grouped settings overview and search, human-readable labels,
   typed inputs, type-aware validation, config default snapshot/reset and audit entries for
   settings updates/resets.
-- **Admin 1.4 — closed:** global Ozon sync monitor with filters and retry links, scheduler
+- **Admin 1.4 — closed:** global API sync monitor with filters and retry links, scheduler
   heartbeat and system health page (app, DB, queue, cache, storage, failed jobs, last sync).
   Theme initialization now runs from a shared head partial in app, fullscreen and admin
   layouts to prevent light/dark flashes.
@@ -69,11 +71,24 @@ mock-ozon/                            # standalone Ozon-compatible production em
 ├── tests/test_api.py                 # mock API smoke tests
 └── README.md                         # credentials, methods, reset
 
+mock-wb/                              # standalone Wildberries-compatible production emulator (Stage 4)
+├── server.py                         # WB domain host routing + Stage 4 API routes
+├── db.py                             # schema, JWT tokens, profiles and seed
+├── seed_data.py                      # WB Home catalog, prices and warehouse fixtures
+├── seed_activity.py                  # WB Home orders, finance and return activity
+├── seed_engagement.py                # WB Home ads, feedbacks and item-rating fixtures
+├── seed.py                           # initialize/reset/show-tokens CLI
+├── tests/test_api.py                 # Stage 4 mock API smoke tests
+└── README.md                         # hosts, profiles, token instructions
+
 app/
 ├── Console/Commands/AppendDemoOrders.php  # demo:append-orders for existing stores
 ├── Console/Commands/SyncOzonCatalog.php  # ozon:sync-catalog
 ├── Console/Commands/OzonSyncDispatch.php  # ozon:sync-dispatch scheduler entry point
+├── Console/Commands/WbSyncDispatch.php   # wb:sync-dispatch scheduler entry point
+├── Console/Commands/SyncWbCatalog.php    # wb:sync-catalog
 ├── Jobs/RunOzonSync.php                   # queued Ozon sync executor
+├── Jobs/RunWbSync.php                     # queued WB sync executor
 ├── Helpers/MenuHelper.php              # sidebar items and inline SVG icons
 ├── Http/
 │   ├── Controllers/                    # page controllers (dashboard, orders, products, advertising, stocks, prices, reviews, alerts, finance, unit economics, product cards, reports, stores, profile)
@@ -86,6 +101,7 @@ app/
 │   ├── Cabinet/                        # fixtures, analytics, overview, finance, advertising, prices, reviews, alerts, counters, unit economics, product cards, reports
 │   ├── Media/AvatarStore.php           # profile-avatar storage and reference-safe deletion
 │   ├── Ozon/                            # Seller/Performance clients, connection checks, catalog/price/stock/order/return/finance/advertising/reviews sync, operations, dispatcher/runner/scheduler
+│   ├── Wb/                              # WB client, connection, catalog/price/stock/order/return/finance/advertising/reviews/ratings sync, dispatcher/runner/scheduler
 │   ├── Sync/SyncRecorder.php            # sync progress, error and status persistence
 │   ├── Stores/                         # active/all-stores context and per-account store limit
 │   ├── Orders/                         # orders table row presenter and KPI summary
@@ -104,6 +120,7 @@ config/
 ├── app.php                             # available_locales = ['en', 'ru']
 ├── marketplaces.php                    # labels, brand colors and dot classes
 ├── ozon.php                            # Ozon URLs, timeouts, sync, retry and rate-limit settings
+├── wb.php                              # WB per-API URLs, sync, retry and reconciliation settings
 ├── stores.php                          # store limit configuration
 └── page-meta.php                       # route <title>/<meta description> translation keys
 
@@ -138,6 +155,7 @@ resources/
 routes/web.php                          # pages, stores, auth, locale switch, seller APIs
 tests/Feature/                          # Pest feature tests for auth, APIs, pages, exports, localization and brand
 docs/ozon-integration-spec.md           # Stage 4 Ozon integration specification
+docs/wb-integration-spec.md             # Stage 5 Wildberries integration specification
 ```
 
 ## Application Routes
@@ -203,10 +221,10 @@ JSON endpoints:
 
 - `GET /stores`, `GET /stores/create`, `POST /stores`;
 - `GET /stores/{store}/edit`, `PATCH /stores/{store}`;
-- `POST /stores/{store}/check` (Ozon connection check);
-- `POST /stores/{store}/sync-catalog` (queues an Ozon catalog sync);
-- `GET /stores/{store}/operations` (Ozon sync diagnostics, runs, errors, retry and reconciliation);
-- `GET /sync` (All stores Ozon sync overview: latest runs and errors per Ozon store; the sidebar
+- `POST /stores/{store}/check` (API connection check for Ozon/WB);
+- `POST /stores/{store}/sync-catalog` (queues an Ozon/WB catalog sync);
+- `GET /stores/{store}/operations` (sync diagnostics, runs, errors, retry and reconciliation);
+- `GET /sync` (All stores API sync overview: latest runs and errors per real store; the sidebar
   links here when All stores is selected);
 - `GET /api/stores/{store}/operations/runs`, `/errors` (paged/filterable/sortable operations tables);
 - `POST /stores/{store}/sync-runs/{run}/retry`;
@@ -219,15 +237,15 @@ JSON endpoints:
 - `GET /admin` (admin dashboard; requires the `admin.dashboard` permission);
 - `GET /admin/users`, `GET /admin/users/{user}` and user block/unblock/store-limit actions
   (admin users view/manage permissions);
-- `GET /admin/stores`, `GET /admin/stores/{store}` and Ozon check/sync/retry/reconcile actions
-  (admin stores view/manage permissions);
+- `GET /admin/stores`, `GET /admin/stores/{store}` and Ozon/WB check/sync/retry/reconcile
+  actions (admin stores view/manage permissions);
 - `GET /admin/plans`, plan create/edit/update/delete actions (admin plans view/manage
   permissions);
 - `GET /admin/subscriptions`, `GET /admin/subscriptions/{user}` and subscription
   assign/extend/end-date/revoke actions (admin subscriptions view/manage permissions);
 - `GET /admin/settings`, `GET /admin/settings/{group}`, update and per-setting reset actions
   (admin settings view/manage permissions);
-- `GET /admin/sync` (global Ozon sync monitor and retry links; admin sync view permission);
+- `GET /admin/sync` (global API sync monitor and retry links; admin sync view permission);
 - `GET /admin/system` (system health; admin system view permission);
 - `GET /admin/admins`, create/edit/update/delete administrator actions (admin admins
   view/manage permissions);
@@ -248,11 +266,11 @@ Product cost routes:
 - **Blade**, **Tailwind CSS v4** (no `tailwind.config.js`), **Alpine.js 3**, **Vite 7**, **ApexCharts**.
 - **MySQL 8**, Redis and Mailpit via Laravel Sail/Docker.
 - **Queue/scheduler:** database queue with Sail `queue` and `scheduler` services;
-  `QUEUE_CONNECTION=database`. The scheduler runs `ozon:sync-dispatch` every minute; configured
-  Ozon types are catalog daily, prices/stocks hourly, orders every 15 minutes, returns every 30
-  minutes, finance hourly, advertising hourly and reviews hourly. Each type is reconciled weekly
-  by default (`OZON_SYNC_RECONCILIATION_MINUTES`); the operations page can queue a chosen type
-  immediately.
+  `QUEUE_CONNECTION=database`. The scheduler runs `ozon:sync-dispatch` and `wb:sync-dispatch`
+  every minute. Configured Ozon/WB types are catalog daily, prices/stocks hourly, orders every
+  15 minutes, returns every 30 minutes, finance hourly, advertising hourly and reviews hourly
+  (WB also has ratings). Each type is reconciled weekly by default; the operations page can queue
+  a chosen type immediately.
 - **Pest** feature tests use in-memory SQLite; the running application uses MySQL.
 - No React, Vue, Livewire, Filament or Inertia. Do not add Composer/NPM dependencies without approval.
 
@@ -276,17 +294,16 @@ Product cost routes:
   `Seller::dataStoreIds()` (never the negative id directly) for seller-scoped Ozon queries, and
   return one account row per underlying store. This keeps Products, Prices, Stocks, Finance,
   Reviews, Advertising, product cards, unit economics and alerts filtered by the shared
-  marketplace/store filters. Real non-Ozon marketplace integration is not implemented yet:
-  WB/Yandex stores created now use `data_source = none` and contribute no real data until their
-  own data source and service support are added.
+  marketplace/store filters. Wildberries stores use `data_source = wb`; Yandex stores still use
+  `data_source = none` and contribute no real data until Yandex support is added.
 - `StoreRequest` requires exactly one marketplace for every created/edited store. The store form
   no longer offers “All marketplaces”; registration does not create a store. Existing legacy rows with `marketplace = null` remain
   readable and show “Marketplace not set” until edited; `CabinetDataService::marketplaceKeys()`
   still treats such a legacy store as all channels. A placeholder store created by
   `User::ensureSeller()` uses the first configured marketplace.
   Once a store has a marketplace, the marketplace and store name are locked in the form and
-  ignored by `StoreController@update`; for Ozon stores the name is the API company name from
-  `OzonConnectionService`.
+  ignored by `StoreController@update`; for Ozon and WB stores the name is the API seller name
+  from the respective connection service.
 - API connection fields: `api_key` is cast `encrypted` and hidden from model serialization;
   `client_id` is plain. Each marketplace in `config/marketplaces.php` declares
   `connection.api_key` / `connection.client_id`; currently Ozon is the only marketplace that
@@ -296,9 +313,9 @@ Product cost routes:
   password-only and is never prefilled after saving; a blank field preserves the saved key.
   `StoreController@update` preserves applicable values when a PATCH omits them.
 - Each store has an explicit `data_source`: `demo` for seeded Demo Seller stores, `ozon` for new
-  Ozon stores, `none` for new non-Ozon stores or stores not using demo fixtures. Only `demo`
-  stores get generated catalog/accounts/warehouses/advertising fixtures; `ozon` stores read the
-  `products` table and `none` stores show empty states.
+  Ozon stores, `wb` for Wildberries stores, `none` for other stores. Only `demo` stores get
+  generated catalog/accounts/warehouses/advertising fixtures; real-source stores read synced
+  tables and other stores show empty states.
 - Ozon connection check is implemented in `App\Services\Ozon\OzonConnectionService` using
   `OzonClient` and `POST /stores/{store}/check`. It calls `/v1/roles` and `/v1/seller/info`,
   stores company/currency/subscription/key-expiry plus key-role methods and `roles_checked_at`
@@ -309,9 +326,9 @@ Product cost routes:
   `performance_connection_status`/`performance_connection_error`/`performance_checked_at`; a
   Performance failure does not invalidate the Seller connection. The Performance token is cached
   per store and cleared when Performance credentials or the data source change. The check is
-  available only for Ozon-source stores. Seller API base URL, timeout, retry and rate-limit
-  defaults live in `config/ozon.php` and are seeded into the `ozon` settings group; local
-  `.env` points to `http://mock-ozon:8090` before seeding.
+  available for real Ozon/WB sources. Seller API base URL, timeout, retry and rate-limit
+  defaults live in `config/ozon.php` and `config/wb.php`; local `.env` points Ozon to
+  `http://mock-ozon:8090` and WB to the mock-wb domain aliases before seeding.
 - Ozon catalog sync is implemented in `App\Services\Ozon\OzonCatalogSyncService`: product list
   pagination, info, attributes, descriptions, content rating and category tree are fetched,
   normalized and upserted into `products`. The sync is idempotent, marks products missing from a
@@ -419,10 +436,11 @@ Product cost routes:
   `supports_seo=false`, `supports_content_rating=true`, raw content rating and media presence;
   missing `content_rating` renders as missing/`—`, not a random value. Demo cards keep their
   existing 9-check SEO/cost checklist.
-- Ozon sync type defaults: catalog daily, prices/stocks hourly, orders every 15 minutes, returns
-  every 30 minutes, finance hourly, advertising hourly and reviews hourly. Initial/incremental windows and
-  frequencies are configured under `ozon.sync.types.*` with `OZON_SYNC_*_MINUTES` /
-  `OZON_SYNC_*_LOOKBACK_DAYS`; the scheduler dispatches one due type per store per minute.
+- Ozon/WB sync type defaults: catalog daily, prices/stocks hourly, orders every 15 minutes,
+  returns every 30 minutes, finance hourly, advertising hourly and reviews hourly; WB also has
+  ratings. Initial/incremental windows and frequencies are configured under `ozon.sync.types.*`
+  and `wb.sync.types.*` with the corresponding `*_MINUTES` / `*_LOOKBACK_DAYS` env variables;
+  the scheduler dispatches due types per store per minute.
 - `sync_runs` and `sync_errors` are generic sync state tables (`seller_id`, `marketplace`, type,
   mode, status, cursor, records, error, timestamps; errors by method/external id/code/message/
   category). `SyncErrorCategory` classifies errors into `credentials`, `permission`,
@@ -437,6 +455,11 @@ Product cost routes:
   `OzonConnectionService` checks Seller/Performance access; `OzonSyncDispatcher`, `OzonSyncRunner`
   and `OzonSyncScheduler` own queued/scheduled syncs; `App\Services\Sync\SyncRecorder` persists
   progress, errors and final status.
+- `App\Services\Wb` mirrors the Ozon sync architecture for Wildberries: `WbClient`,
+  `WbConnectionService`, catalog/price/stock/order/return/finance/advertising/reviews/ratings
+  sync services, `WbSyncDispatcher`, `WbSyncRunner`, `WbSyncScheduler`, `RunWbSync`,
+  `wb:sync-dispatch` and `wb:sync-catalog`. WB rows use the generic data tables with
+  `marketplace = wildberries`.
 - `App\Services\Stores\StoreContext` supports single-store mode and the “All stores” selection
   (`StoreContext::ALL_STORES`, session value `all`). `StoreContext::aggregate()` builds a
   non-persisted synthetic `Seller` (negative id, aggregate store IDs) for all-stores mode;
@@ -447,7 +470,8 @@ Product cost routes:
   and `marketplace = null`, so all marketplace keys and filters are available. In single-store
   mode `User::activeStore()` is the selected store and request `marketplace()` methods force its
   marketplace; in all-stores mode `activeStore()` is null, so a marketplace query filter is
-  honoured. Requests that validate local filters with store accounts/warehouses
+  honoured. Stage 5 read services resolve each underlying real store's marketplace, so a mixed
+  Ozon + WB aggregate includes both; Ozon Performance and sync writes remain per-store. Requests that validate local filters with store accounts/warehouses
   (`StockIndexRequest`, `FinanceIndexRequest`) use `ensureSeller()` so they see the aggregate.
 - `App\Services\Stores\StoreLimit` resolves the limit from `users.store_limit`, then
   the current subscription plan's `max_stores`, then `config('stores.default_limit')` for
@@ -582,16 +606,17 @@ fields to a query builder; sortable fields are explicit closures in the API cont
 ### Services
 
 - `CabinetDataService` — seller accounts, warehouses, marketplace metadata and listing catalog.
-  For `demo` stores catalog/accounts/warehouses are deterministic fixtures; for
-  `ozon` stores the catalog reads present, non-archived rows from `products` and warehouses read
-  current `product_stock_snapshots`; Ozon accounts expose one real store/account for Finance
+  For `demo` stores catalog/accounts/warehouses are deterministic fixtures; for real
+  Ozon/WB stores the catalog reads present, non-archived rows from `products` and warehouses read
+  current `product_stock_snapshots`; real accounts expose one account per store for Finance
   filters and store breakdowns. The other generated fixture services must not run for non-demo
   stores.
 - `CabinetAnalyticsService` — comparisons, aggregates, listing sales, channel/account breakdowns,
-  ABC, top products, product rows/insights, stock rows/insights. For Ozon stores `stockRows()`
-  reads current `product_stock_snapshots` per warehouse and falls back to catalog rows before
-  the first stock sync; Ozon ad spend comes from `ad_campaign_stats` instead of the demo rate.
-- `CabinetFinanceService` — seller ledger. Demo stores derive it from orders; Ozon stores map
+  ABC, top products, product rows/insights, stock rows/insights. For real Ozon/WB stores
+  `stockRows()` reads current `product_stock_snapshots` per warehouse and falls back to catalog
+  rows before the first stock sync; ad spend comes from `ad_campaign_stats` instead of the demo
+  rate.
+- `CabinetFinanceService` — seller ledger. Demo stores derive it from orders; Ozon/WB stores map
   `finance_accruals` rows to Finance types and operations. The companion details block uses
   `Top stores` for multiple stores and `Top operations` for a single store/account.
 - `CabinetUnitEconomicsService` — store summary (5 KPI cards, price structure, growth potential),
@@ -611,18 +636,19 @@ fields to a query builder; sortable fields are explicit closures in the API cont
   with its share of orders.
 - `OverviewService` — builds the stage 1 overview payload.
 - `CabinetAdvertisingService` — demo stores use 5 seller accounts × 3 campaign types (search,
-  auto, banners) with deterministic daily metrics; Ozon stores read `ad_campaigns` and
+  auto, banners) with deterministic daily metrics; real Ozon/WB stores read `ad_campaigns` and
   `ad_campaign_stats`, including top campaigns, status/type filters and modal daily series.
 - `CabinetPriceService` — current catalog prices plus deterministic history sampling for demo
-  stores; Ozon stores use `product_price_snapshots` and fall back to the current catalog price
-  before the first snapshot.
+  stores; real Ozon/WB stores use `product_price_snapshots` and fall back to the current catalog
+  price before the first snapshot.
 - `CabinetReviewService` — two reviews per listing for demo stores with deterministic ratings,
-  localized text, authors, answers and session replies. Ozon stores read synced
-  `marketplace_reviews`/comments, reply through Ozon API, and use `reviews_unavailable` for the
-  subscription-restricted state; demo session replies are never used for Ozon stores.
-- `CabinetAlertService` — demo alerts use generated timestamps/seed resolutions; Ozon alerts are
-  derived from real stock, advertising, review and price rows plus the latest failed/partial
-  sync run per type. Ozon resolutions live in `alert_resolutions`; their alert timestamps use
+  localized text, authors, answers and session replies. Ozon/WB stores read synced
+  `marketplace_reviews`/comments, reply through the marketplace API, and use
+  `reviews_unavailable` for the restricted state; demo session replies are never used for real
+  stores.
+- `CabinetAlertService` — demo alerts use generated timestamps/seed resolutions; Ozon/WB alerts
+  are derived from real stock, advertising, review and price rows plus the latest failed/partial
+  sync run per type. Real resolutions live in `alert_resolutions`; their alert timestamps use
   actual sync-run times.
 - `CabinetDemoState` — session-scoped demo review replies and resolved demo alerts, keyed by
   seller ID. This is intentionally not in MySQL.
@@ -636,6 +662,12 @@ fields to a query builder; sortable fields are explicit closures in the API cont
   queued/scheduled catalog/price/stock/order/return/finance/advertising/reviews sync, operations
   metrics/diagnostics, CSV/ZIP report parsing, classified errors, retries/rate limits and sync
   state persistence.
+- `WbClient`, `WbConnectionService`, `WbCatalogSyncService`, `WbPriceSyncService`,
+  `WbStockSyncService`, `WbOrderSyncService`, `WbReturnSyncService`, `WbFinanceSyncService`,
+  `WbAdvertisingSyncService`, `WbReviewSyncService`, `WbRatingSyncService`,
+  `WbSyncDispatcher`, `WbSyncRunner`, `WbSyncScheduler` — the WB equivalent, plus ratings and
+  JWT category decoding. WB operations reuse `SyncRecorder`/`SyncErrorCategory` and the generic
+  operations service.
 - `StoreContext` — active-store resolution, all-stores mode and the synthetic aggregate store
   scope (including the `current()`/`isAll()`/`activateAll()` API).
 - `StoreLimit` — per-account store creation limit for the future subscription layer.
@@ -944,12 +976,14 @@ Important Alpine details:
   `$this->travelTo(...)` for deterministic period/review/price tests.
 - Do not hardcode demo data into tests; build sellers/orders through the factories and helpers.
 - Ozon integration mock: the workspace-root `mock-ozon/` service runs in the `sail` network as
-  `http://mock-ozon:8090` and has two persistent SQLite stores selected by credentials. Nordic
-  Home Mock simulates 100 products and 50 orders per day from 01.07.2026; AutoDrive Mock simulates
-  40 automotive products and 1–10 orders per day from 01.10.2026. Both include returns, finance,
-  reviews and campaign statistics. Run its tests with
-  `python3 -m unittest discover -s mock-ozon/tests -v`; do not use real Ozon credentials in
-  automated tests.
+  `http://mock-ozon:8090` and has persistent SQLite stores selected by credentials. Run its tests
+  with `python3 -m unittest discover -s mock-ozon/tests -v`; do not use real Ozon credentials in
+  automated tests. The new `mock-wb/` Stage 4 service runs as `http://mock-wb:8090` with WB domain
+  host aliases, JWT tokens, two profiles and seeded catalog/orders/finance/returns/ads/reviews; run its tests with
+  `python3 -m unittest discover -s mock-wb/tests -v`. The Stage 5 app integration uses
+  `config/wb.php`, `app/Services/Wb`, `RunWbSync`, `wb:sync-dispatch`/`wb:sync-catalog`, and
+  `docs/wb-integration-spec.md`. Mixed Ozon/WB all-stores aggregation, marketplace filters,
+  report exports and admin WB store cards/actions are covered by feature tests.
 - Browser QA scripts live in the workspace-root `.preview/qa-stage2/` (outside the app) and use
   the local Playwright install from the reference project. They cover:
   - all four new pages,
@@ -1062,13 +1096,13 @@ Important Alpine details:
   `reviews_unavailable` and show the notice.
 - Don't use SEO/cost checks or `video_count` for Ozon product cards; use `has_video`,
   `content_rating` and the 8-check Ozon checklist. Never fabricate a missing content rating.
-- Don't fabricate Ozon sync-error alerts from account seeds; use the latest failed/partial run
+- Don't fabricate real marketplace sync-error alerts from account seeds; use the latest failed/partial run
   per type and real error categories.
 - Don't store Ozon alert resolutions only in the session; single-store Ozon alerts use
   `alert_resolutions` (demo/aggregate scopes may use `CabinetDemoState`).
 - Don't ignore the sync run mode: reconciliation must bypass incremental lookbacks and manual
   retry must reuse the failed run's type/mode.
-- Don't run an Ozon sync synchronously inside a user HTTP request; create a `sync_runs` row and
+- Don't run an Ozon/WB sync synchronously inside a user HTTP request; create a `sync_runs` row and
   dispatch `RunOzonSync`. Don't allow more than one active sync run for a store.
 - Don't conflate Seller and Performance connection state; keep `connection_status` and
   `performance_connection_status` separate, and don't fail the Seller check because Performance
@@ -1163,7 +1197,7 @@ Important Alpine details:
 3. Keep validation attribute labels in the relevant FormRequest.
 4. Add/adjust a localization test when the key is user-facing.
 
-### Add an Ozon sync type
+### Add an Ozon/WB sync type
 
 1. Add the type to `config/ozon.php` under `sync.types` (enabled/frequency) and seed its
    settings rows for existing installations (`SettingsService::seedDefaults()`).

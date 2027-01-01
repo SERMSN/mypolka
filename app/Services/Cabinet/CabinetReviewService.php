@@ -8,6 +8,8 @@ use App\Models\Seller;
 use App\Services\Ozon\OzonApiException;
 use App\Services\Ozon\OzonClient;
 use App\Services\Subscriptions\ProductAccessService;
+use App\Services\Wb\WbApiException;
+use App\Services\Wb\WbClient;
 use App\Support\Cabinet\CabinetPeriod;
 use App\Support\Format;
 use App\Support\Ui\BadgeVariants;
@@ -15,7 +17,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 /**
- * Per-seller review fixtures plus session-scoped demo replies.
+ * Per-seller reviews: demo fixtures, session-scoped demo replies and synced
+ * marketplace reviews.
  */
 class CabinetReviewService
 {
@@ -71,7 +74,8 @@ class CabinetReviewService
             ];
         }
 
-        $unavailable = $seller->data_source === 'ozon' && (bool) $seller->reviews_unavailable;
+        $unavailable = $this->data->realMarketplaces($seller) !== []
+            && (bool) $seller->reviews_unavailable;
         $unavailableReason = $unavailable ? $seller->reviews_unavailable_reason : null;
 
         return [
@@ -127,14 +131,16 @@ class CabinetReviewService
      */
     public function rows(Seller $seller, CabinetPeriod $period, ?string $marketplace = null): array
     {
+        $isReal = $this->data->realMarketplaces($seller) !== [];
+
         return $this->cache->rememberPeriodRows(
             'reviews',
             $seller,
             $period,
             $marketplace,
-            function () use ($seller, $period, $marketplace): array {
+            function () use ($seller, $period, $marketplace, $isReal): array {
                 [$from, $to] = $period->range();
-                $replies = $seller->data_source === 'ozon' ? [] : $this->state->reviewReplies($seller);
+                $replies = $isReal ? [] : $this->state->reviewReplies($seller);
 
                 return array_values(array_map(
                     fn (array $review): array => $this->present($review, $replies[$review['id']] ?? null),
@@ -145,7 +151,7 @@ class CabinetReviewService
                     ),
                 ));
             },
-            $seller->data_source !== 'ozon',
+            ! $isReal,
         );
     }
 
@@ -155,7 +161,9 @@ class CabinetReviewService
         ?string $marketplace = null,
     ): int {
         [$from, $to] = $period->range();
-        $replies = $seller->data_source === 'ozon' ? [] : $this->state->reviewReplies($seller);
+        $replies = $this->data->realMarketplaces($seller) !== []
+            ? []
+            : $this->state->reviewReplies($seller);
 
         return count(array_filter(
             $this->baseReviews($seller),
@@ -175,24 +183,28 @@ class CabinetReviewService
 
     public function reply(Seller $seller, string $reviewId, string $answer): bool
     {
-        if ($seller->data_source === 'ozon') {
-            if ($seller->isAggregate()) {
-                $review = MarketplaceReview::query()
-                    ->whereIn('seller_id', $seller->dataStoreIds())
-                    ->where('marketplace', 'ozon')
-                    ->where('external_review_id', $reviewId)
-                    ->first();
+        $marketplaces = $this->data->realMarketplaces($seller);
 
-                if ($review === null) {
-                    return false;
-                }
+        if ($marketplaces !== []) {
+            $review = MarketplaceReview::query()
+                ->whereIn('seller_id', $this->data->realStoreIds($seller))
+                ->whereIn('marketplace', $marketplaces)
+                ->where('external_review_id', $reviewId)
+                ->first();
 
-                $store = Seller::query()->find($review->seller_id);
-
-                return $store !== null && $this->replyOzon($store, $reviewId, $answer);
+            if ($review === null) {
+                return false;
             }
 
-            return $this->replyOzon($seller, $reviewId, $answer);
+            $store = $seller->isAggregate()
+                ? Seller::query()->find($review->seller_id)
+                : $seller;
+
+            if ($store === null) {
+                return false;
+            }
+
+            return $this->replyReal($store, $review, $answer);
         }
 
         $exists = collect($this->baseReviews($seller))->contains('id', $reviewId);
@@ -209,7 +221,9 @@ class CabinetReviewService
 
     public function unansweredCount(Seller $seller): int
     {
-        $replies = $this->state->reviewReplies($seller);
+        $replies = $this->data->realMarketplaces($seller) !== []
+            ? []
+            : $this->state->reviewReplies($seller);
 
         return count(array_filter(
             $this->baseReviews($seller),
@@ -226,8 +240,8 @@ class CabinetReviewService
             return $this->baseReviews[$seller->id];
         }
 
-        if ($seller->data_source === 'ozon') {
-            $reviews = $this->ozonReviews($seller);
+        if ($this->data->realMarketplaces($seller) !== []) {
+            $reviews = $this->realReviews($seller);
             $access = $this->products->forSeller($seller);
 
             if ($access->hasLocked()) {
@@ -300,22 +314,25 @@ class CabinetReviewService
     /**
      * @return list<array<string, mixed>>
      */
-    private function ozonReviews(Seller $seller): array
+    private function realReviews(Seller $seller): array
     {
-        $config = config('marketplaces.ozon');
-        $label = __($config['short_label'] ?? $config['label']);
+        $marketplaces = $this->data->realMarketplaces($seller);
+        $storeIds = $this->data->realStoreIds($seller);
         $stores = Seller::query()
-            ->whereIn('id', $seller->dataStoreIds())
+            ->whereIn('id', $storeIds)
             ->get()
             ->keyBy('id');
 
         return MarketplaceReview::query()
-            ->whereIn('seller_id', $seller->dataStoreIds())
-            ->where('marketplace', 'ozon')
+            ->whereIn('seller_id', $storeIds)
+            ->whereIn('marketplace', $marketplaces)
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->get()
-            ->map(function (MarketplaceReview $review) use ($stores, $seller, $label): array {
+            ->map(function (MarketplaceReview $review) use ($stores, $seller): array {
+                $marketplace = (string) $review->marketplace;
+                $config = config('marketplaces.'.$marketplace);
+                $label = __($config['short_label'] ?? $config['label']);
                 $sku = (string) ($review->sku ?? '');
                 $name = $review->product_name
                     ?: __('mypolka.cabinet.reviews.unknownProduct', ['sku' => $sku !== '' ? $sku : '—']);
@@ -323,18 +340,28 @@ class CabinetReviewService
                 $storeName = $store !== null
                     ? $store->store_name.' · '.$label
                     : $seller->store_name.' · '.$label;
+                $author = __('mypolka.cabinet.reviews.customer', [
+                    'number' => 1000 + (abs((int) crc32('review|'.$review->external_review_id)) % 9000),
+                ]);
+
+                if ($marketplace === 'ozon') {
+                    $author = __('mypolka.cabinet.reviews.ozonCustomer');
+                } elseif (is_string($review->raw_payload['userName'] ?? null)
+                    && trim($review->raw_payload['userName']) !== '') {
+                    $author = trim($review->raw_payload['userName']);
+                }
 
                 return [
                     'id' => $review->external_review_id,
-                    'listing_id' => 'ozon:'.$sku,
+                    'listing_id' => $marketplace.':'.$sku,
                     'name' => $name,
                     'sku' => $sku,
                     'initials' => $this->initials($name),
                     'store' => $storeName,
-                    'marketplace' => 'ozon',
+                    'marketplace' => $marketplace,
                     'rating' => (int) $review->rating,
                     'text' => (string) ($review->text ?? ''),
-                    'author' => __('mypolka.cabinet.reviews.ozonCustomer'),
+                    'author' => $author,
                     'published_at' => $review->published_at ?? CarbonImmutable::now(),
                     'answered' => (bool) $review->answered,
                     'answer' => $review->answer_text,
@@ -347,18 +374,18 @@ class CabinetReviewService
             ->all();
     }
 
-    private function replyOzon(Seller $seller, string $reviewId, string $answer): bool
+    private function replyReal(Seller $seller, MarketplaceReview $review, string $answer): bool
     {
-        $review = MarketplaceReview::query()
-            ->where('seller_id', $seller->id)
-            ->where('marketplace', 'ozon')
-            ->where('external_review_id', $reviewId)
-            ->first();
-
-        if ($review === null) {
-            return false;
+        if ($review->marketplace === 'wildberries') {
+            return $this->replyWb($seller, $review, $answer);
         }
 
+        return $this->replyOzon($seller, $review, $answer);
+    }
+
+    private function replyOzon(Seller $seller, MarketplaceReview $review, string $answer): bool
+    {
+        $reviewId = (string) $review->external_review_id;
         $text = trim($answer);
         $client = new OzonClient($seller);
 
@@ -410,6 +437,64 @@ class CabinetReviewService
             'answer_text' => $text,
             'answer_published_at' => $now,
             'status' => 'PROCESSED',
+            'comments_amount' => $review->comments()->count(),
+            'synced_at' => $now,
+        ])->save();
+
+        $this->cache->invalidateStore($seller->getKey());
+
+        return true;
+    }
+
+    private function replyWb(Seller $seller, MarketplaceReview $review, string $answer): bool
+    {
+        $reviewId = (string) $review->external_review_id;
+        $text = trim($answer);
+        $client = new WbClient($seller);
+
+        try {
+            $client->feedbackAnswer($reviewId, $text);
+        } catch (WbApiException $exception) {
+            if ($exception->status === 403) {
+                $seller->forceFill(['reviews_unavailable' => true])->save();
+                $this->cache->invalidateStore($seller->getKey());
+            }
+
+            throw $exception;
+        }
+
+        $now = CarbonImmutable::now();
+        $commentId = $reviewId.':answer';
+
+        MarketplaceReviewComment::query()->updateOrCreate(
+            [
+                'seller_id' => $seller->id,
+                'marketplace' => 'wildberries',
+                'external_comment_id' => $commentId,
+            ],
+            [
+                'review_id' => $review->getKey(),
+                'is_owner' => true,
+                'is_published' => true,
+                'is_official' => false,
+                'is_rejected' => false,
+                'text' => $text,
+                'published_at' => $now,
+                'raw_payload' => [
+                    'id' => $commentId,
+                    'is_owner' => true,
+                    'is_published' => true,
+                    'text' => $text,
+                    'published_at' => $now->toIso8601String(),
+                ],
+                'synced_at' => $now,
+            ],
+        );
+
+        $review->forceFill([
+            'answered' => true,
+            'answer_text' => $text,
+            'answer_published_at' => $now,
             'comments_amount' => $review->comments()->count(),
             'synced_at' => $now,
         ])->save();

@@ -153,6 +153,16 @@ class Seller extends Model
         return $this->data_source === 'demo';
     }
 
+    public function usesRealData(): bool
+    {
+        return in_array($this->data_source, ['ozon', 'wb'], true);
+    }
+
+    public function isWildberries(): bool
+    {
+        return $this->marketplace === 'wildberries';
+    }
+
     public function hasApiKey(): bool
     {
         return filled($this->getRawOriginal('api_key'));
@@ -181,6 +191,10 @@ class Seller extends Model
 
     public function reviewReadAvailable(): ?bool
     {
+        if ($this->isWildberries()) {
+            return in_array('questions', (array) $this->api_methods, true);
+        }
+
         $list = $this->apiMethodAvailable('/v2/review/list');
         $comments = $this->apiMethodAvailable('/v1/review/comment/list');
 
@@ -193,6 +207,10 @@ class Seller extends Model
 
     public function reviewReplyAvailable(): ?bool
     {
+        if ($this->isWildberries()) {
+            return in_array('questions', (array) $this->api_methods, true);
+        }
+
         return $this->apiMethodAvailable('/v1/review/comment/create');
     }
 

@@ -117,7 +117,9 @@ primitives, dark/light theme store, and chart setup.
    returns and accrual finance/balance, and Stage 4.3 adds Performance campaigns/statistics and
    advertising analytics, and Stage 4.4 adds reviews/comments/replies and real Ozon product-card
    quality, and Stage 4.5 adds stock history, real Ozon alerts and sync operations.
-   Wildberries/Yandex integration, production hardening and
+   Wildberries integration is implemented in the app (Stage 5) on top of the `mock-wb` Stage 4
+   mock: connection check, catalog/prices/stocks/orders/returns/finance/advertising/reviews/
+   ratings sync, operations and all cabinet pages. Yandex integration, production hardening and
    tariffs/subscriptions on top of the `StoreLimit` hook remain. Stage 8.0–8.4 are closed:
    business settings and subscription plans are seeded in MySQL, new registrations get a
    14-day trial, existing accounts were backfilled with standard for one month and store/
@@ -400,8 +402,9 @@ Open [http://localhost](http://localhost). Mailpit is available at
 [http://localhost:8025](http://localhost:8025).
 
 If you use a fresh clone and `vendor/` already exists, `./vendor/bin/sail up -d` is enough to start
-the containers (after `.env` is present). It starts the app, MySQL, Redis, Mailpit, the mock Ozon
-API, the queue worker and the scheduler. The scheduler runs `ozon:sync-dispatch` every minute.
+the containers (after `.env` is present). It starts the app, MySQL, Redis, Mailpit, the mock Ozon and
+Wildberries APIs, the queue worker and the scheduler. The scheduler runs `ozon:sync-dispatch` and
+`wb:sync-dispatch` every minute.
 `docker compose up -d` works as well once the Sail binary and environment are in place.
 
 ## Environment notes
@@ -409,7 +412,7 @@ API, the queue worker and the scheduler. The scheduler runs `ozon:sync-dispatch`
 - `APP_NAME=myPolka`; the mail sender defaults to `noreply@mypolka.test`.
 - `DB_HOST=mysql` (container service name, not `127.0.0.1`).
 - Ports published to the host by `docker-compose.yml`: app `80`, Vite `5173`, MySQL `3306`,
-  Redis `6379`, Mailpit `1025` and `8025`, mock Ozon `8090`.
+  Redis `6379`, Mailpit `1025` and `8025`, mock Ozon `8090`, mock Wildberries `8092`.
 - `WWWUSER` / `WWWGROUP` can be adjusted in `.env` if your host user differs.
 - `CACHE_STORE=redis`, `SESSION_DRIVER=redis` and `QUEUE_CONNECTION=redis` are the `.env.example`
   defaults. The cache store uses a separate Redis database from sessions (`REDIS_CACHE_DB=1`), so
@@ -487,16 +490,56 @@ The mock is treated as the production API during Stage 4 development; it models 
 required by the current integration specification and is intended for local development, browser
 QA and parser tests.
 
+## Wildberries mock API (Stage 4 advertising, feedbacks and item rating)
+
+`docker-compose.yml` includes a standalone `mock-wb` service for developing the Wildberries
+integration. It runs on the Sail app image (Python 3.12) and uses its own SQLite database in the
+`mock-wb-data` volume. Stage 4 provides multiple WB domain hosts, JWT tokens with
+WB category/type/read-only claims, two test profiles, Content API, prices, FBS/FBO stocks,
+FBS orders, order-feed, finance v1, balance, returns, advertising, feedbacks and item-rating.
+The first profile `WB Home Mock` has 100 cards, 100 prices, warehouses and stocks, 659 orders in
+the order feed (472 FBS), 34 finance reports, 85 return claims, 4 ad campaigns, 1 080 ad-stat
+rows, 200 feedbacks, 100 item ratings and a seller balance.
+
+- Inside the Sail network: per-domain host aliases `content-api.wb-mock.test`, `marketplace-api.wb-mock.test`, `finance-api.wb-mock.test` and others; service name `mock-wb:8090`
+- From the host: `http://localhost:8092` (or `FORWARD_MOCK_WB_PORT`); API calls set the `Host` header
+- Profiles: `WB Home Mock` (Personal token, read/write, full category set needed by the app) and `WB Limited Mock` (read-only Base token without Analytics/Finance, plus an expired token)
+- Show seeded tokens: `docker compose exec mock-wb python3 seed.py --show-tokens`
+- Health: `GET /__mock/health`; reset: `POST /__mock/reset`
+- Stage 4 methods: Content, prices, stocks, FBS orders/list/status, order-feed, finance v1 reports/details, balance, buyer return claims, advertising campaigns/statistics/budgets/balance, feedbacks/counts/archive/replies and item-rating
+- Hosts, token format, credentials and tests: [mock-wb/README.md](mock-wb/README.md)
+
+Stage 4 fills the `WB Home Mock` advertising campaigns/statistics, feedbacks and item-rating in
+addition to the Stage 3 order/finance/return activity. `WB Limited Mock` intentionally has empty
+content/prices/marketplace data and no Analytics/Finance/Returns/Promotion/Feedbacks.
+
+## Wildberries app integration (Stage 5)
+
+The app now connects Wildberries stores as real data sources:
+
+- store form uses the API token only (no Client ID), `data_source = wb`;
+- connection check calls `/ping` and `/api/v1/seller-info`, decodes JWT categories from `s` and
+  expiry from `exp`;
+- sync types: catalog, prices, stocks, orders, returns, finance, advertising, reviews, ratings;
+- queue/scheduler: `wb:sync-dispatch` every minute, `wb:sync-catalog` for a catalog run;
+- WB rows use the existing products, prices, stocks, orders, returns, finance, advertising and
+  reviews tables with `marketplace = wildberries`;
+- cabinet pages, store operations, admin store card and sync monitor support WB;
+- local base URLs point at mock-wb through `WB_*_API_URL`; production defaults use WB domains.
+
+See [docs/wb-integration-spec.md](docs/wb-integration-spec.md).
+
 ## Tests
 
 ```bash
 ./vendor/bin/sail artisan test
 ```
 
-The mock Ozon service has its own Python test suite:
+The mock Ozon and Wildberries services have their own Python test suites:
 
 ```bash
 python3 -m unittest discover -s mock-ozon/tests -v
+python3 -m unittest discover -s mock-wb/tests -v
 ```
 
 Ozon feature coverage includes connection checks (Seller + Performance token/campaigns), queued
@@ -507,6 +550,14 @@ reviews/comments/replies and subscription-unavailable handling, Ozon product-car
 Ozon stock history and real alert sources, persistent Ozon alert resolutions, error
 classification, role-method diagnostics, operation retry/reconciliation, duplicate-run
 protection and sync status UI.
+
+Wildberries feature coverage includes JWT category/expiry connection checks, catalog, prices,
+stocks, order-feed/FBS merging, returns, finance v1 component accruals and balance, advertising
+campaigns/statistics, reviews with replies, item ratings, dispatcher/runner/scheduler and
+store-connection sync flows. Mixed Ozon + WB all-stores coverage verifies products, prices,
+stocks, orders, finance, reviews, advertising, unit economics, reports, source filters, CSV
+exports, admin WB store cards/actions and marketplace-scoped sync-error alerts. The WB mock
+suite also guards against future-dated order-feed timestamps.
 
 The suite uses Laravel's testing environment with in-memory SQLite (as configured in `phpunit.xml`),
 so it does not touch the MySQL database. It covers registration (email/phone/INN uniqueness and
@@ -521,7 +572,7 @@ and a readable XLSX worksheet), the period resolver, the orders
 page/API (search, page sizes, sorting, filters, KPI cards and tenant isolation), multi-store accounts
 (store CRUD, one-marketplace validation, All stores aggregation, store limits, API connection
 fields and marketplace-specific field visibility, active-store scoping and ownership, including
-All stores aggregation of real Ozon-source stores), demo
+All stores aggregation of real Ozon/WB-source stores), demo
 order appending, one-heading page rendering, localization (session/cookie switching and Russian
 copy), marketplace color consistency, p-dot favicon assets, and profile updates including
 read-only email/phone/INN, name and profile-avatar upload/removal. Settings coverage verifies
@@ -545,10 +596,22 @@ mock-ozon/
 ├── tests/test_api.py                         # Mock API smoke tests
 └── README.md                                 # Credentials, methods and reset instructions
 
+mock-wb/
+├── server.py                                 # WB-compatible HTTP API and host routing
+├── db.py                                     # SQLite schema, JWT tokens, profiles and seed
+├── seed_data.py                              # WB Home catalog, prices and warehouse fixtures
+├── seed_activity.py                          # WB Home orders, finance and return activity
+├── seed_engagement.py                        # WB Home ads, feedbacks and item-rating fixtures
+├── seed.py                                   # DB initialize/reset/token CLI
+├── tests/test_api.py                         # Stage 4 mock API smoke tests
+└── README.md                                 # Hosts, profiles and token instructions
+
 app/
 ├── Console/Commands/AppendDemoOrders.php     # demo:append-orders for demo-source stores only
 ├── Console/Commands/OzonSyncDispatch.php     # ozon:sync-dispatch scheduler entry point
+├── Console/Commands/WbSyncDispatch.php       # wb:sync-dispatch scheduler entry point
 ├── Jobs/RunOzonSync.php                      # queued Ozon sync runner
+├── Jobs/RunWbSync.php                        # queued WB sync runner
 ├── Http/Controllers/Api/OrderController.php  # async orders endpoint
 ├── Http/Controllers/Api/Cabinet/             # overview, products, stocks, finance, stage 2 and stage 3 JSON APIs
 ├── Http/Controllers/Auth/                    # session auth + password reset controllers

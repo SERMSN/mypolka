@@ -39,8 +39,8 @@ class DashboardController extends Controller
                 'key' => 'ozon_stores',
                 'label' => __('mypolka.admin.dashboard.cards.ozon_stores'),
                 'value' => Format::number(Seller::query()
-                    ->where('marketplace', 'ozon')
-                    ->where('data_source', 'ozon')
+                    ->whereIn('marketplace', ['ozon', 'wildberries'])
+                    ->whereIn('data_source', ['ozon', 'wb'])
                     ->count()),
                 'hint' => __('mypolka.admin.dashboard.cards.ozon_stores_hint'),
                 'icon' => 'box',

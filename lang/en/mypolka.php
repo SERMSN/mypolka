@@ -620,9 +620,9 @@ return [
                 'change_answer' => 'Change answer',
             ],
             'availability' => [
-                'unavailable' => 'Reviews are unavailable for this Ozon store. Check the Ozon subscription or API key permissions.',
+                'unavailable' => 'Reviews are unavailable for this store. Check the subscription and API key permissions.',
                 'reasons' => [
-                    'subscription' => 'Reviews are unavailable because the Ozon subscription does not include review access.',
+                    'subscription' => 'Reviews are unavailable because the store subscription does not include review access.',
                     'permission' => 'Reviews are unavailable because the API key does not have review access.',
                     'credentials' => 'Ozon rejected the API key while reading reviews. Check the connection settings.',
                 ],
@@ -1356,8 +1356,8 @@ return [
                 'users_hint' => 'registered accounts',
                 'stores' => 'Stores',
                 'stores_hint' => 'all connected stores',
-                'ozon_stores' => 'Ozon stores',
-                'ozon_stores_hint' => 'with Ozon data source',
+                'ozon_stores' => 'API stores',
+                'ozon_stores_hint' => 'with an API data source',
                 'products' => 'Products',
                 'products_hint' => 'current catalog',
                 'active_subscriptions' => 'Active subscriptions',
@@ -1473,6 +1473,7 @@ return [
             'empty' => 'No stores found.',
             'dataSources' => [
                 'ozon' => 'Ozon API',
+                'wb' => 'WB API',
                 'demo' => 'Demo data',
             ],
             'filters' => [
@@ -1507,9 +1508,9 @@ return [
                 'checkedAt' => 'Connection checked',
             ],
             'connection' => [
-                'title' => 'Ozon connection',
+                'title' => 'API connection',
                 'readOnlyHint' => 'Credentials are shown read-only. They cannot be edited here.',
-                'unsupported' => 'This store is not connected to the Ozon API.',
+                'unsupported' => 'This store is not connected to an API.',
                 'clientId' => 'Client ID',
                 'performanceClientId' => 'Performance Client ID',
                 'apiKey' => 'API key',
@@ -1526,7 +1527,7 @@ return [
                 'errorsCount' => 'Total errors',
                 'keyExpiresAt' => 'Key expires at',
                 'keyExpired' => 'Expired',
-                'subscription' => 'Ozon subscription',
+                'subscription' => 'API subscription',
                 'rolesCheckedAt' => 'Roles checked at',
                 'methodsCount' => 'API methods',
                 'reviewRead' => 'Review reading',
@@ -1764,7 +1765,7 @@ return [
                 ],
                 'ozon' => [
                     'label' => 'Ozon',
-                    'description' => 'Ozon connection and synchronization parameters.',
+                    'description' => 'API connection and synchronization parameters.',
                 ],
                 'cabinet' => [
                     'label' => 'Cabinet',
@@ -1889,10 +1890,10 @@ return [
         ],
         'sync' => [
             'title' => 'Synchronization',
-            'subtitle' => 'Global monitoring of Ozon synchronization across all stores.',
+            'subtitle' => 'Global monitoring of API synchronization across all stores.',
             'lastSuccess' => 'Last successful synchronization',
             'cards' => [
-                'stores' => 'Ozon stores',
+                'stores' => 'API stores',
                 'storesHint' => 'Connected: :connected',
                 'activeRuns' => 'Active runs',
                 'activeRunsHint' => 'Queued and running',
@@ -1913,14 +1914,14 @@ return [
                 'apply' => 'Apply',
                 'reset' => 'Reset',
             ],
-            'storesTitle' => 'Ozon stores',
+            'storesTitle' => 'API stores',
             'storesHint' => 'Connection state and latest synchronizations.',
             'openStores' => 'All stores',
             'runsTitle' => 'Latest sync runs',
             'errorsTitle' => 'Latest sync errors',
             'retry' => 'Retry',
             'open' => 'Open',
-            'emptyStores' => 'No Ozon stores found.',
+            'emptyStores' => 'No API stores found.',
             'emptyRuns' => 'No runs found.',
             'emptyErrors' => 'No errors found.',
             'table' => [
@@ -1971,7 +1972,7 @@ return [
                 'storageTotal' => 'Total disk',
                 'free' => 'Free',
                 'lastSuccess' => 'Last successful synchronization',
-                'ozonStores' => 'Ozon stores',
+                'ozonStores' => 'API stores',
             ],
             'application' => [
                 'title' => 'Application',
@@ -2194,7 +2195,7 @@ return [
                     'logout' => 'Signed out',
                 ],
                 'stores' => [
-                    'check' => 'Ozon connection checked',
+                    'check' => 'API connection checked',
                     'sync_catalog' => 'Catalog sync started',
                     'retry' => 'Sync retried',
                     'reconcile' => 'Reconciliation started',
@@ -2295,10 +2296,10 @@ return [
             ],
             'check' => 'Check connection',
             'saveAndCheck' => 'Save and check',
-            'unsupported' => 'Connection check is available only for Ozon stores.',
-            'missingCredentials' => 'Enter the Ozon Client ID and API key to check the connection.',
-            'success' => 'Ozon connection established.',
-            'failed' => 'Could not connect to Ozon. Check the credentials and try again.',
+            'unsupported' => 'Connection check is available only for stores with an API data source.',
+            'missingCredentials' => 'Enter the API key (and Client ID for Ozon) to check the connection.',
+            'success' => 'API connection established.',
+            'failed' => 'Could not connect to the API. Check the credentials and try again.',
             'company' => 'Company',
             'subscription' => 'Subscription',
             'keyExpires' => 'Key expires',
@@ -2317,20 +2318,20 @@ return [
         'syncCatalog' => [
             'button' => 'Sync catalog',
             'success' => 'Catalog synced: :count products.',
-            'failed' => 'Could not sync the Ozon catalog. Check the connection and try again.',
-            'unsupported' => 'Catalog sync is available only for Ozon stores.',
-            'connectFirst' => 'Check the Ozon connection before syncing the catalog.',
+            'failed' => 'Could not sync the catalog. Check the connection and try again.',
+            'unsupported' => 'Catalog sync is available only for stores with an API data source.',
+            'connectFirst' => 'Check the store connection before syncing the catalog.',
             'queued' => 'Catalog sync queued. The result will appear here shortly.',
             'alreadyRunning' => 'A sync is already in progress for this store.',
             'lastSynced' => 'Last sync',
             'neverSynced' => 'Not synced yet',
         ],
         'operations_all' => [
-            'subtitle' => 'Latest runs and errors for every Ozon store in the account.',
-            'stores' => 'Ozon stores',
+            'subtitle' => 'Latest runs and errors for every API store in the account.',
+            'stores' => 'API stores',
             'stores_hint' => 'stores with sync operations',
-            'empty_title' => 'No Ozon stores',
-            'empty_text' => 'Add an Ozon store to see synchronization operations.',
+            'empty_title' => 'No API stores',
+            'empty_text' => 'Add a store with an API data source to see synchronization operations.',
             'open_operations' => 'All store operations',
             'open_store' => 'Store settings',
             'performance' => 'Performance',
@@ -2339,7 +2340,7 @@ return [
             'button' => 'Sync operations',
             'title' => 'Sync operations',
             'subtitle' => 'Sync runs, errors and diagnostics for this store.',
-            'unsupported' => 'Sync operations are available only for Ozon stores.',
+            'unsupported' => 'Sync operations are available only for stores with an API data source.',
             'back' => 'Back to stores',
             'cards' => [
                 'last_success' => 'Last successful sync',
@@ -2458,6 +2459,7 @@ return [
             'finance' => 'Finance',
             'advertising' => 'Advertising',
             'reviews' => 'Reviews',
+            'ratings' => 'Ratings',
             'reconciliation' => 'Full reconciliation',
         ],
         'statuses' => [
@@ -2714,7 +2716,7 @@ return [
             ],
             'stores' => [
                 'title' => 'Stores · myPolka',
-                'description' => 'Connected stores, connections and Ozon synchronization in myPolka.',
+                'description' => 'Connected stores, connections and API synchronization in myPolka.',
             ],
             'plans' => [
                 'title' => 'Plans · myPolka',
@@ -2730,7 +2732,7 @@ return [
             ],
             'sync' => [
                 'title' => 'Synchronization · myPolka',
-                'description' => 'Global Ozon synchronization monitoring in myPolka.',
+                'description' => 'Global API synchronization monitoring in myPolka.',
             ],
             'system' => [
                 'title' => 'System health · myPolka',
@@ -2751,7 +2753,7 @@ return [
         ],
         'sync' => [
             'title' => 'Synchronization · myPolka',
-            'description' => 'Latest Ozon sync runs and errors for every store in the account.',
+            'description' => 'Latest API sync runs and errors for every store in the account.',
         ],
     ],
     'orders' => [

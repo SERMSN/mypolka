@@ -14,10 +14,8 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
- * Per-seller demo dataset for the parts of the cabinet that have no database
- * tables of their own yet (marketplace listings, stores, warehouses, stock and
- * finance metadata). The data is deterministic for a seller so every cabinet
- * gets its own stable view.
+ * Per-seller cabinet read model: deterministic demo fixtures for demo stores
+ * and synced marketplace rows for real stores.
  */
 class CabinetDataService
 {
@@ -156,20 +154,28 @@ class CabinetDataService
             return $this->accounts[$seller->id];
         }
 
-        if ($seller->data_source === 'ozon') {
-            $marketplaceConfig = config('marketplaces.ozon');
-            $label = __($marketplaceConfig['short_label'] ?? $marketplaceConfig['label']);
-            $stores = $seller->isAggregate()
-                ? Seller::query()->whereIn('id', $seller->aggregateStoreIds())->orderBy('id')->get()
-                : collect([$seller]);
+        $realStores = $this->realStores($seller);
 
-            return $this->accounts[$seller->id] = $stores
-                ->map(fn (Seller $store): array => [
-                    'id' => 'ozon-'.$store->id,
-                    'marketplace' => 'ozon',
-                    'name' => $store->store_name.' · '.$label,
-                    'weight' => 1.0,
-                ])
+        if ($realStores->isNotEmpty()) {
+            return $this->accounts[$seller->id] = $realStores
+                ->map(function (Seller $store): ?array {
+                    $marketplace = $this->realMarketplace($store);
+
+                    if ($marketplace === null) {
+                        return null;
+                    }
+
+                    $marketplaceConfig = config('marketplaces.'.$marketplace);
+                    $label = __($marketplaceConfig['short_label'] ?? $marketplaceConfig['label']);
+
+                    return [
+                        'id' => $marketplace.'-'.$store->id,
+                        'marketplace' => $marketplace,
+                        'name' => $store->store_name.' · '.$label,
+                        'weight' => 1.0,
+                    ];
+                })
+                ->filter()
                 ->values()
                 ->all();
         }
@@ -208,20 +214,22 @@ class CabinetDataService
             return $this->warehouses[$seller->id];
         }
 
-        if ($seller->data_source === 'ozon') {
+        $marketplaces = $this->realMarketplaces($seller);
+
+        if ($marketplaces !== []) {
             return $this->warehouses[$seller->id] = ProductStockSnapshot::query()
-                ->whereIn('seller_id', $seller->dataStoreIds())
-                ->where('marketplace', 'ozon')
+                ->whereIn('seller_id', $this->realStoreIds($seller))
+                ->whereIn('marketplace', $marketplaces)
                 ->current()
-                ->select('warehouse_id', 'warehouse_name')
+                ->select('warehouse_id', 'warehouse_name', 'marketplace')
                 ->distinct()
                 ->orderBy('warehouse_name')
                 ->get()
                 ->mapWithKeys(fn (ProductStockSnapshot $row): array => [
                     (string) $row->warehouse_id => [
                         'id' => (string) $row->warehouse_id,
-                        'marketplace' => 'ozon',
-                        'name' => $row->warehouse_name ?: __('mypolka.cabinet.warehouses.ozon'),
+                        'marketplace' => (string) $row->marketplace,
+                        'name' => $row->warehouse_name ?: __('mypolka.cabinet.warehouses.'.$row->marketplace),
                     ],
                 ])
                 ->all();
@@ -261,6 +269,65 @@ class CabinetDataService
     }
 
     /**
+     * Stores whose synced marketplace data backs this seller scope.
+     *
+     * @return Collection<int, Seller>
+     */
+    private function realStores(Seller $seller): Collection
+    {
+        if ($seller->isAggregate()) {
+            return Seller::query()
+                ->whereIn('id', $seller->dataStoreIds())
+                ->whereIn('data_source', ['ozon', 'wb'])
+                ->orderBy('id')
+                ->get();
+        }
+
+        return $seller->usesRealData() ? collect([$seller]) : collect();
+    }
+
+    /**
+     * Marketplace key for a store that reads synced data.
+     */
+    public function realMarketplace(Seller $store): ?string
+    {
+        if (! $store->usesRealData()) {
+            return null;
+        }
+
+        if (in_array($store->marketplace, ['ozon', 'wildberries'], true)) {
+            return $store->marketplace;
+        }
+
+        return $store->data_source === 'wb' ? 'wildberries' : 'ozon';
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function realMarketplaces(Seller $seller): array
+    {
+        return $this->realStores($seller)
+            ->map(fn (Seller $store): ?string => $this->realMarketplace($store))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function realStoreIds(Seller $seller): array
+    {
+        return $this->realStores($seller)
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
      * The seller's marketplace listings.
      *
      * @return array<string, array<string, mixed>>
@@ -271,10 +338,10 @@ class CabinetDataService
             return $this->catalogs[$seller->id];
         }
 
-        if ($seller->data_source === 'ozon') {
+        if ($this->realMarketplaces($seller) !== []) {
             return $this->catalogs[$seller->id] = $this->filterCatalog(
                 $seller,
-                $this->ozonCatalog($seller),
+                $this->realCatalog($seller),
             );
         }
 
@@ -457,12 +524,13 @@ class CabinetDataService
     /**
      * @return array<string, array<string, mixed>>
      */
-    private function ozonCatalog(Seller $seller): array
+    private function realCatalog(Seller $seller): array
     {
-        $storeIds = $seller->dataStoreIds();
+        $storeIds = $this->realStoreIds($seller);
+        $marketplaces = $this->realMarketplaces($seller);
         $products = Product::query()
             ->whereIn('seller_id', $storeIds)
-            ->where('marketplace', 'ozon')
+            ->whereIn('marketplace', $marketplaces)
             ->where('is_present', true)
             ->where('archived', false)
             ->orderBy('name')
@@ -472,8 +540,6 @@ class CabinetDataService
             return [];
         }
 
-        $marketplace = 'ozon';
-        $marketplaceConfig = config('marketplaces.'.$marketplace);
         $costOverrides = $this->costMap($seller);
         $storesById = Seller::query()->whereIn('id', $storeIds)->get()->keyBy('id');
         $listings = [];
@@ -485,6 +551,18 @@ class CabinetDataService
                 continue;
             }
 
+            $productStore = $storesById->get($product->seller_id);
+            $marketplace = (string) $product->marketplace;
+
+            if (! in_array($marketplace, $marketplaces, true)) {
+                $marketplace = $productStore !== null ? $this->realMarketplace($productStore) : null;
+            }
+
+            if ($marketplace === null) {
+                continue;
+            }
+
+            $marketplaceConfig = config('marketplaces.'.$marketplace);
             $listingId = $marketplace.':'.$sku;
             $price = $product->price !== null ? (float) $product->price : null;
             $cost = $costOverrides[$sku] ?? ($product->cost !== null ? (float) $product->cost : null);
@@ -492,8 +570,9 @@ class CabinetDataService
                 ? round(($price - $cost) / $price * 100, 1)
                 : null;
             $category = $product->type_name ?: ($product->category_name ?: '—');
-            $categoryKey = $product->category_id ? 'ozon-'.$product->category_id : 'ozon-other';
-            $productStore = $storesById->get($product->seller_id);
+            $categoryKey = $product->category_id
+                ? $marketplace.'-'.$product->category_id
+                : $marketplace.'-other';
 
             $listings[$listingId] = [
                 'id' => $listingId,
@@ -508,7 +587,7 @@ class CabinetDataService
                 'dot_class' => $marketplaceConfig['dot_class'],
                 'color' => $marketplaceConfig['color'],
                 'seller_id' => (int) $product->seller_id,
-                'account_id' => 'ozon-'.$product->seller_id,
+                'account_id' => $marketplace.'-'.$product->seller_id,
                 'account_name' => $productStore?->store_name ?? $seller->store_name,
                 'warehouse_id' => null,
                 'warehouse_name' => '',

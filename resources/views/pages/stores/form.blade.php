@@ -129,7 +129,7 @@
                         </div>
                     </div>
 
-                    @if ($isEdit && $store?->data_source === 'ozon')
+                    @if ($isEdit && $store?->usesRealData())
                         <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-800 dark:bg-white/3">
                             <div class="flex flex-wrap items-center gap-2">
                                 <x-ui.badge variant="light" :color="$store->connectionStatusColor()" size="sm">
@@ -377,7 +377,7 @@
                     </x-ui.button>
                     @if (! $isEdit || $store?->data_source !== 'demo')
                         <x-ui.button type="submit" name="check" value="1" variant="outline"
-                            x-show="marketplace === 'ozon'" x-cloak>
+                            x-show="marketplace === 'ozon' || marketplace === 'wildberries'" x-cloak>
                             {{ __('mypolka.stores.connection.saveAndCheck') }}
                         </x-ui.button>
                     @endif

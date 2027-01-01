@@ -39,6 +39,31 @@ enum AdType: string
         };
     }
 
+    /**
+     * WB campaigns use placement lists; type 8 is the automatic campaign.
+     *
+     * @param  array<int, string>|string|null  $placements
+     */
+    public static function fromWbPlacements(array|string|null $placements, int|string|null $typeId = null): self
+    {
+        $values = array_map(
+            static fn ($placement): string => mb_strtolower(trim((string) $placement)),
+            is_array($placements) ? $placements : ($placements !== null ? [$placements] : []),
+        );
+        $placement = $values[0] ?? '';
+
+        return match ($placement) {
+            'search' => self::Search,
+            'recommendations', 'recommendation' => self::Banner,
+            'combined' => self::Auto,
+            default => match ((int) $typeId) {
+                8 => self::Auto,
+                9 => self::Search,
+                default => self::Other,
+            },
+        };
+    }
+
     public function label(): string
     {
         return __('mypolka.cabinet.advertising.types.'.$this->value);

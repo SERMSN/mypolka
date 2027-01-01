@@ -80,8 +80,8 @@ class SystemHealthService
             ],
             'sync' => [
                 'ozon_stores' => Seller::query()
-                    ->where('marketplace', 'ozon')
-                    ->where('data_source', 'ozon')
+                    ->whereIn('marketplace', ['ozon', 'wildberries'])
+                    ->whereIn('data_source', ['ozon', 'wb'])
                     ->count(),
                 'last_success' => $lastSuccess !== null ? Carbon::parse($lastSuccess) : null,
             ],

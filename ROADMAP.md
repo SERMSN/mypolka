@@ -118,9 +118,35 @@
 - Admin UI for settings and plans
 - Payment provider integration remains a future phase
 
+### Wildberries mock API — Stage 4 (advertising, feedbacks and item rating)
+
+- Standalone `mock-wb` service in the Sail network with its own SQLite volume
+- Host aliases for Common, Content, Prices, Marketplace, Analytics, Finance, Promotion, Feedbacks, Returns and Statistics APIs
+- JWT tokens with WB category/type/read-only claims and two profiles (full Personal and limited read-only Base)
+- Health/reset, `/ping`, `/api/v1/seller-info`, token CLI and tests
+- `WB Home Mock`: 100 cards, 100 prices, 2 seller warehouses, 3 WB warehouses, 500 current stock rows and 7 days of stock history
+- Content cards/categories/characteristics/brands, prices and FBS/FBO stock endpoints
+- FBS orders, order-feed, finance v1 reports/details, balance and buyer return claims
+- Advertising campaigns, flat statistics, actual spend, budgets and balance; feedbacks/counts/archive/replies and item-rating
+- `WB Home Mock` activity: 659 orders in order-feed (472 FBS), 34 finance reports, 1 156 details, 85 return claims, 4 ad campaigns, 1 080 ad-stat rows, 200 feedbacks, 100 item ratings and a seller balance
+- `WB Limited Mock` intentionally has no catalog/order/finance data and no Analytics/Finance/Returns/Promotion/Feedbacks
+
+### Wildberries app integration — Stage 5 (closed)
+
+- WB store connection: API token, `/ping`, `/api/v1/seller-info`, JWT category and expiry decoding
+- `data_source = wb`; store form, connection panel, check/sync/operations and admin support
+- Sync types: catalog, prices, stocks, orders, returns, finance, advertising, reviews, ratings
+- Queue/scheduler: `wb:sync-dispatch`, `wb:sync-catalog`, `RunWbSync`, retries, reconciliation
+- WB rows in products, prices, stocks, orders, returns, finance, advertising and reviews tables
+- Cabinet pages, unit economics, product cards, alerts, counters and reports read WB data
+- WB review replies through `/api/v1/feedbacks/answer`
+- Local mock-wb base URLs via `WB_*_API_URL`; production defaults use WB domains
+- Stage 5 spec: `docs/wb-integration-spec.md`
+
 ### Remaining roadmap
 
-- Real Wildberries and Yandex Market API integration
+- Yandex Market API integration
+- Production hardening: backups, monitoring, CI and deployment
 - Production hardening: backups, monitoring, CI and deployment
 
 ## Admin panel — in progress
